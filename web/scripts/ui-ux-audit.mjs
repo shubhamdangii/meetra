@@ -1887,7 +1887,19 @@ try {
        await expect(p.locator('header.site-header')).toHaveAttribute('data-customer-theme',route);
        await expect(p.locator('footer.site-footer')).toHaveCSS('background-color','rgb(242, 245, 250)');
        await expect(p.locator('footer.site-footer .foot-wave')).toBeHidden();
-       if(route==='host' && width<768) await expect(p.locator('nav.tabbar')).toHaveCSS('background-color','rgb(21, 52, 87)');
+       if(route==='host') {
+         const hero=p.locator('.creator-hero'), how=p.locator('.creator-how');
+         await expect(hero).toBeVisible();
+         await expect(hero).toHaveCSS('background-image','linear-gradient(130deg, rgb(237, 245, 255) 0%, rgb(255, 255, 255) 57%, rgb(220, 238, 255) 100%)');
+         await expect(how).toHaveCSS('background-color','rgb(237, 245, 255)');
+         const banner=p.locator('div[role="status"]').filter({hasText:/^STAGING · Test environment/});
+         if(await banner.count()) await expect(banner).toHaveCSS('background-color','rgb(35, 74, 133)');
+         const profileCss=await readFile('src/app/route-styles/host-profile.css','utf8');
+         const navigationCss=await readFile('src/components/host/host-navigation.css','utf8');
+         assert.doesNotMatch(profileCss,/#(?:596345|56663e|eef1e8|d3d9c9|c9d0be)\b/i,'Host cover and profile legacy olive colors');
+         assert.doesNotMatch(navigationCss,/#(?:385628|343c27|69735c|fbfaf2|fff8dc)\b/i,'Host navigation legacy olive colors');
+         if(width<768) await expect(p.locator('nav.tabbar')).toHaveCSS('background-color','rgb(21, 52, 87)');
+       }
        assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Role route overflows');
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/'+route+'-blue-'+width+'.png',animations:'disabled',scale:'css'});
      }

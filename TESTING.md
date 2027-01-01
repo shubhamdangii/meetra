@@ -1,3 +1,7 @@
+## Host olive palette correction – 1 January 2027 IST
+- [x] Baseline public normal staging `4db6021`: 390/1366 Chromium Host page rendered olive staging banner, pale olive hero and How it works surface; screenshots saved in owner Library. No horizontal overflow or JS page errors on these read-only restricted-network captures.
+- [ ] Candidate: run existing full release build and Chromium/WebKit 390/1366 Host palette checks (banner, hero and process section), source guards for picker/navigation and existing booking/QR regression. Check exact deployed revision and actual mobile then desktop screenshots; signed-in User, Host, Admin audit pending authorized role sessions. No production or data changes.
+
 ## 1 January 2027 IST – Minglos brand assets and navigation
 
 - [x] [Staging 53108175430](https://github.com/shubhamdangii/meetra-staging/actions/runs/53108175430) on c9f1cf30a0fd2d2d3df44fddcc61315385cc8e45 passed build and search audit, [132 Chromium and 128 WebKit checks](https://github.com/shubhamdangii/meetra-staging/actions/runs/53108175430/job/164457015779), [15 isolated booking, payment and QR checks](https://github.com/shubhamdangii/meetra-staging/actions/runs/53108175430/job/164457015764) and [Pages with an exact revision check](https://github.com/shubhamdangii/meetra-staging/actions/runs/53108175430/job/164460287716).

@@ -95,7 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
-        {IS_STAGING && <div role="status" style={{background:"#304404",color:"#fff",textAlign:"center",padding:"6px 10px",fontSize:12}}>STAGING · Test environment · Test bookings only · Do not transfer money</div>}
+        {IS_STAGING && <div role="status" style={{background:"#234a85",color:"#fff",textAlign:"center",padding:"6px 10px",fontSize:12}}>STAGING · Test environment · Test bookings only · Do not transfer money</div>}
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
           <PublicEventLinks events={eventPaths} hosts={hostPaths} memories={memoryPaths}>
