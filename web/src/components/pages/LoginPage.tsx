@@ -32,11 +32,21 @@ export default function LoginPage() {
   const params = useSearchParams();
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
+  const [phoneLayout, setPhoneLayout] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const update = () => setPhoneLayout(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   const errText = params.get("error_description") || params.get("error");
   const cameBack = params.has("code");
   const resetMode = params.get("reset") === "1";   // came back from a "reset password" email
   const showWa = CONFIG.loginWithWhatsApp;
+  const inlineWhatsApp = phoneLayout && showWa && auth.enabled;
 
   // Already logged in → go on, exactly once. (Running again when the profile loaded used to throw away
   // the saved "next" page and bounce people to /profile/ instead of back to the plan they were booking.)
@@ -136,6 +146,17 @@ export default function LoginPage() {
               <motion.section key="reset" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
                 <NewPassword onDone={() => router.replace(auth.takeNext("/"))} />
               </motion.section>
+            ) : inlineWhatsApp ? (
+              <section key="phone-sign-in" className="login-phone-first">
+                <div className="login-brand-mark login-brand-mobile"><SplitWordmark animated={false} /></div>
+                <h1>Sign in</h1>
+                <p className="login-intro">Use WhatsApp to sign in or create an account.</p>
+                <WhatsAppOtp compact />
+                {CONFIG.loginWithGoogle && <button className="provider provider-google" type="button" disabled={busy} onClick={google}><GoogleIcon /> Continue with Google</button>}
+                <button className="linkish login-email-toggle" type="button" aria-expanded={emailOpen} aria-controls="phone-email-login" onClick={() => setEmailOpen(open => !open)}>{emailOpen ? "Hide email sign-in" : "Use email instead"}</button>
+                <div id="phone-email-login" hidden={!emailOpen}><EmailBox /></div>
+                {msg && <p className="form-msg err" role="status">{msg}</p>}
+              </section>
             ) : !waOpen ? (
               <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -168,7 +189,7 @@ export default function LoginPage() {
 }
 
 /* Supabase issues and verifies the code. The signed staging Auth hook delivers it via Renflair. */
-function WhatsAppOtp({ onBack }: { onBack: () => void }) {
+function WhatsAppOtp({ onBack, compact = false }: { onBack?: () => void; compact?: boolean }) {
   const auth = useAuth();
   const [phone, setPhone] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -207,13 +228,14 @@ function WhatsAppOtp({ onBack }: { onBack: () => void }) {
     finally { lock.current = false; setBusy(false); }
   }
   return <>
-    <h1>Log in with WhatsApp</h1>
+    {!compact && <h1>Log in with WhatsApp</h1>}
     {!sentTo ? <>
-      <p className="login-intro">Enter your number and we’ll send you a verification code on WhatsApp.</p>
+      {!compact && <p className="login-intro">Enter your number and we’ll send you a verification code on WhatsApp.</p>}
       <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void send(); }} noValidate>
         <div className="field"><label htmlFor="wa-phone">WhatsApp number</label><div className="phone-row"><span>+91</span><input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={20} placeholder="10-digit mobile number" value={phone} disabled={busy} onChange={e => setPhone(whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div></div>
-        <p className="fine">New to Minglos? Verify your number to create an account. Already use Google or email? Verify your WhatsApp number in Profile first to keep your existing plans.</p>
-        <button type="submit" className="btn btn-ink btn-block" disabled={busy || wait > 0}>{busy ? "Sending…" : wait > 0 ? `Try again in ${wait}s` : "Send WhatsApp code"}</button>
+        {!compact && <p className="fine">New to Minglos? Verify your number to create an account. Already use Google or email? Verify your WhatsApp number in Profile first to keep your existing plans.</p>}
+        <button type="submit" className="btn btn-ink btn-block" disabled={busy || wait > 0}>{busy ? "Sending…" : wait > 0 ? `Try again in ${wait}s` : compact ? "Get my code on WhatsApp" : "Send WhatsApp code"}</button>
+        {compact && <p className="fine login-phone-note">We’ll send a 6-digit code. Use your verified number to keep your existing plans.</p>}
       </form>
     </> : <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void verify(); }} noValidate>
       <p className="login-intro">We sent a code to <b>+91 ••••••{sentTo.slice(-4)}</b>. Enter it to continue.</p>
@@ -222,7 +244,7 @@ function WhatsAppOtp({ onBack }: { onBack: () => void }) {
       <div className="login-wa-actions"><button className="linkish" type="button" disabled={busy || wait > 0} onClick={() => void send()}>{wait > 0 ? `Resend in ${wait}s` : "Resend code"}</button><button className="linkish" type="button" disabled={busy} onClick={() => { setSentTo(null); setToken(""); setNote(""); }}>Change number</button></div>
     </form>}
     <p className="form-msg err" role="status">{note}</p>
-    <p className="login-wa-actions"><button className="linkish" type="button" disabled={busy} onClick={onBack}>Back</button></p>
+    {onBack && <p className="login-wa-actions"><button className="linkish" type="button" disabled={busy} onClick={onBack}>Back</button></p>}
   </>;
 }
 

@@ -1321,7 +1321,10 @@ try {
      const response=await p.goto(new URL('login/',base).href,{waitUntil:'domcontentloaded',timeout:30000});
      assert.ok(response?.ok());
      const card=p.locator('.login-layout .auth-card');
-     await expect(card.getByRole('heading',{name:'Log in or sign up',exact:true})).toBeVisible({timeout:15000});
+     await p.waitForLoadState('networkidle');
+     await expect(card.getByRole('heading',{name:/^(Sign in|Log in or sign up)$/})).toBeVisible({timeout:15000});
+     const emailToggle=card.getByRole('button',{name:'Use email instead',exact:true});
+     if(await emailToggle.isVisible()) await emailToggle.click();
      await expect(card.locator('.login-intro')).toHaveCount(1);
      await expect(card.locator(width < 768 ? '.login-brand-mobile [data-minglos-wordmark]' : '.login-brand-desktop')).toBeVisible();
      if(width < 768) await expect(card.locator('.login-brand-desktop')).toBeHidden();
@@ -1413,6 +1416,9 @@ try {
      });
      const p=await open(ctx,'login/');
      const card=p.locator('.login-layout .auth-card');
+     await p.waitForLoadState('networkidle');
+     const emailToggle=card.getByRole('button',{name:'Use email instead',exact:true});
+     if(await emailToggle.isVisible()) await emailToggle.click();
      await card.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');
      await card.getByLabel('Password',{exact:true}).fill('fixture-password');
      await card.getByRole('button',{name:'Log in →',exact:true}).click();
@@ -1444,18 +1450,20 @@ try {
      p=await ctx.newPage(); p.on('pageerror',e=>errors.push(e.message)); await p.clock.setFixedTime(new Date());
      await p.goto(new URL('login/#whatsapp-test',base).href,{waitUntil:'domcontentloaded'});
      const card=p.locator('.login-layout .auth-card');
-     await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible({timeout:15000});
-     const wa=card.getByRole('button',{name:'Continue with WhatsApp'});
-     if(!await wa.isVisible()){
+     await p.waitForLoadState('networkidle');
+     const inline=card.locator('.login-phone-first');
+     const phoneFirst=await inline.isVisible();
+     const wa=card.getByRole('button',{name:'Continue with WhatsApp',exact:true});
+     if(!phoneFirst && !await wa.isVisible()){
        assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1','Expected staging WhatsApp feature flag enabled');
-       await expect(wa).toHaveCount(0); assert.equal(calls.length,0); return;
+       assert.equal(calls.length,0); return;
      }
-     phase='open WhatsApp form'; await wa.click();
-     await expect(card.getByRole('heading',{name:'Log in with WhatsApp'})).toBeVisible();
-     const send=card.getByRole('button',{name:'Send WhatsApp code'});
+     phase='open WhatsApp form';
+     if(!phoneFirst) await wa.click();
+     const send=card.getByRole('button',{name:/^(Get my code on WhatsApp|Send WhatsApp code)$/});
      await send.click(); await expect(card.getByRole('status').filter({hasText:'Enter a valid 10-digit'})).toBeVisible();
      await card.getByLabel('WhatsApp number').fill('9876543210');
-     await expect(card.getByText('New to Minglos?',{exact:false})).toBeVisible();
+     await expect(card.getByText(phoneFirst?'Use your verified number':'New to Minglos?',{exact:false})).toBeVisible();
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-phone-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
      phase='send code'; await send.click();
      await expect(card.getByLabel('Verification code')).toBeVisible();
@@ -1477,10 +1485,15 @@ try {
      await card.getByRole('button',{name:'Resend code'}).click();
      await expect.poll(()=>calls.filter(c=>c.endpoint==='otp').length).toBe(2);
      phase='change number'; await card.getByRole('button',{name:'Change number'}).click(); await expect(card.getByLabel('WhatsApp number')).toBeVisible();
-     phase='back to login'; await card.getByRole('button',{name:'Back',exact:true}).click(); await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible({timeout:15000});
-     await wa.click(); await card.getByLabel('WhatsApp number').fill('9876543210');
+     phase='back to login';
+     if(!phoneFirst){
+       await card.getByRole('button',{name:'Back',exact:true}).click();
+       await wa.click();
+     }
+     await card.getByLabel('WhatsApp number').fill('9876543210');
      await expect(card.getByRole('button',{name:/Try again in/})).toBeDisabled();
-     await p.reload(); await expect(wa).toBeVisible(); await wa.click();
+     await p.reload();
+     if(!phoneFirst){await expect(wa).toBeVisible();await wa.click();}
      await card.getByLabel('WhatsApp number').fill('9876543210');
      await expect(card.getByRole('button',{name:/Try again in/})).toBeDisabled();
      assert.equal(calls.filter(c=>c.endpoint==='otp').length,2,'Reload or back bypassed browser cooldown');
@@ -1521,10 +1534,13 @@ try {
      });
      const p=await open(ctx,'login/#whatsapp-test');p.on('pageerror',e=>errors.push(e.message));
      const card=p.locator('.login-layout .auth-card'),wa=card.getByRole('button',{name:'Continue with WhatsApp'});
-     await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible({timeout:15000});
-     if(!await wa.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1');return}
-     await wa.click();await card.getByLabel('WhatsApp number').fill(phone.slice(2));
-     await card.getByRole('button',{name:'Send WhatsApp code'}).click();
+     await p.waitForLoadState('networkidle');
+     if(!await card.locator('.login-phone-first').isVisible()){
+       if(!await wa.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1');return}
+       await wa.click();
+     }
+     await card.getByLabel('WhatsApp number').fill(phone.slice(2));
+     await card.getByRole('button',{name:/^(Get my code on WhatsApp|Send WhatsApp code)$/}).click();
      await expect(card.getByLabel('Verification code')).toBeVisible();
      assert.equal(calls[0][1].create_user,true,'Native phone OTP must support safe first-time signup');
      assert.equal(calls[0][1].phone,'+'+phone);

@@ -18,11 +18,16 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
     });
     await run('no hanging gift',async ctx=>{const p=await open(ctx,'');await expect(p.locator('#main #deck')).toBeVisible();await shot(p,'home',width);await expect(p.getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(0)});
     await run('no random scroll popup',async ctx=>{const p=await open(ctx,'');await expect(p.locator('#main [data-ticket-card="week"]').first()).toBeVisible();await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await p.waitForTimeout(1200);await expect(p.getByRole('button',{name:'Dismiss plan suggestions',includeHidden:true})).toHaveCount(0);await expect(p.locator('dialog[open]')).toHaveCount(0)});
-    await run('green WhatsApp below email login',async ctx=>{
-      const p=await open(ctx,'login/#whatsapp-test');const wa=p.getByRole('button',{name:'Continue with WhatsApp',exact:true});await expect(wa).toBeVisible();await shot(p,'login',width);
-      await expect(wa).toHaveCSS('background-color','rgb(18, 140, 74)');await expect(wa).toHaveCSS('color','rgb(255, 255, 255)');
-      const button=await wa.boundingBox(),email=await p.locator('.email-box').boundingBox();assert.ok(button.y>=email.y+email.height,'WhatsApp belongs below the email login form');
-      await wa.scrollIntoViewIfNeeded();await shot(p,'whatsapp',width);
+    await run('WhatsApp first with expandable email login',async ctx=>{
+      const p=await open(ctx,'login/');const card=p.locator('.login-phone-first');
+      const phone=card.getByLabel('WhatsApp number'),send=card.getByRole('button',{name:'Get my code on WhatsApp',exact:true});
+      const toggle=card.getByRole('button',{name:'Use email instead',exact:true});
+      await expect(phone).toBeVisible();await expect(send).toBeVisible();
+      await expect(card.locator('.email-box')).toBeHidden();
+      assert.ok((await send.boundingBox()).y<(await toggle.boundingBox()).y,'WhatsApp must come before email');
+      await shot(p,'login',width);
+      await toggle.tap();await expect(card.getByLabel('Email',{exact:true})).toBeVisible();
+      await shot(p,'login-email',width);
     });
     await run('current login menu',async ctx=>{
       const p=await open(ctx,'login/');await p.waitForLoadState('networkidle');await p.locator('header').getByRole('button',{name:'Menu',exact:true}).tap();const dialog=p.getByRole('dialog',{name:'More',exact:true});await expect(dialog).toBeVisible();await shot(p,'login-menu',width);

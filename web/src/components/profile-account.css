@@ -178,3 +178,16 @@
   .login-layout .login-brand-desktop {display:none}
   .login-layout .login-brand-mobile {display:flex;justify-content:center;width:100%}
 }
+
+@media (max-width:767px) {
+  .login-layout .auth-card .login-phone-first :is(h1,.login-intro) {text-align:left}
+  .login-phone-first .login-intro {margin-bottom:16px}
+  .login-phone-first .wa-otp-form {gap:10px;margin-top:0}
+  .login-phone-first .wa-otp-form .field {margin:0}
+  .login-phone-first .wa-otp-form .phone-row {border-color:#778fa9;border-radius:12px}
+  .login-phone-first .wa-otp-form .btn {min-height:48px;border-radius:24px}
+  .login-phone-first .login-phone-note {margin:0;line-height:1.4}
+  .login-phone-first .form-msg:empty {display:none}
+  .login-phone-first .provider-google {margin-top:14px;width:100%}
+  .login-layout .login-phone-first .login-email-toggle {display:block;margin:8px auto 0;font-weight:750;text-decoration:none}
+}
