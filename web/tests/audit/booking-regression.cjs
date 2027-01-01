@@ -17,7 +17,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  const server=http.createServer((req,res)=>{let name=new URL(req.url,base).pathname;const prefix=process.env.BOOKING_BASE_PATH||'';if(prefix&&name.startsWith(prefix+'/'))name=name.slice(prefix.length);if(name.endsWith('/'))name+='index.html';const file=path.resolve(root,'out','.'+decodeURIComponent(name));if(!file.startsWith(path.join(root,'out')+path.sep))return res.writeHead(403).end();fs.readFile(file,(e,d)=>{res.writeHead(e?404:200,{'Content-Type':({'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream'});res.end(e?'Missing':path.extname(file)==='.html' ? d.toString().replaceAll('; upgrade-insecure-requests', '') : d)})});await new Promise(r=>server.listen(port,'127.0.0.1',r));
  const c=process.env.CHROMIUM_MODULE ? (await import(process.env.CHROMIUM_MODULE)).default : null;
  const browser=process.env.EXPLORE_WEBKIT ? await webkit.launch(process.env.WEBKIT_EXECUTABLE ? {executablePath:process.env.WEBKIT_EXECUTABLE} : {}) : await chromium.launch({executablePath:process.env.HOST_CHROMIUM_PATH || await c?.executablePath(),args:c?.args});const errors=[];
- async function fixture({logged=true,verified=false,emailVerified=true,width=390,loadFail=false,meFail=false,touch=false,skipInitial=false}={}){
+ async function fixture({logged=true,verified=false,emailVerified=true,width=390,loadFail=false,meFail=false,touch=false,skipInitial=false,teamAccess=null}={}){
   const state={users:[user(0),user(1)],private:[pri(0),pri(1)],saves:[],saveFail:false,delay:0,logoutFail:false,loadFail,meFail,photoFail:false,photoLinkedFail:false,uploads:0,removes:0,questFail:false,loginFail:false,passwordFail:false,memoryFail:false,reviewFail:false,ownReviewFail:false,reviewWrites:[],ownReview:null,permissionReads:0,canEdit:false};
   state.tribes=[[],[]];state.watch=[];state.savedAlerts=true;state.rooms=[];state.bookingsFail=false;state.bookings=[];state.writes=[];state.count=0;state.zeroCancel=false;state.requestFail=false;state.checkoutMode='success';state.orders=0;state.verifies=0;
   const now=Date.now();
@@ -76,7 +76,8 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     else data=state.bookings[0]?.paid_at?{payment_status:'paid',request:state.bookings[0]}:{payment_status:'created'};
    }
    else if(op==='community_rooms')data=state.rooms;
-   else if(op==='my_team_access')data={is_super:false,cities:[]};
+   else if(op==='my_team_access')data=teamAccess??{is_super:false,cities:[]};
+   else if(op==='admin_mobile_inbox')data={unlocked:true,seats:{count:2,oldest_at:null},hosts:{count:1,oldest_at:null},approvals:{count:1,oldest_at:null},members:{count:3,oldest_at:null}};
    else if(op==='save_my_profile'){
     state.saves.push(body);if(state.delay)await new Promise(r=>setTimeout(r,state.delay));
     if(state.saveFail){status=400;data={message:'Save unavailable',code:'P0001'}}else{Object.assign(state.users[i],body.p_public);Object.assign(state.private[i],body.p_private);data=null}
@@ -133,6 +134,68 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  async function close(f){if(process.env.EXPLORE_WEBKIT) await f.page.waitForLoadState('networkidle');f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
+ await check("Admin customer phone parity and preserved inbox",async()=>{
+   const prefix=process.env.BOOKING_BASE_PATH||"";
+   const customerRoutes=["/","/events/","/swipe/","/saved/"];
+   const engine=process.env.EXPLORE_WEBKIT?'webkit':'chromium';
+   const setCity=ctx=>ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('jaipur')));
+   const capture=async(page,name)=>{if(process.env.ADMIN_PARITY_SHOTS){fs.mkdirSync(process.env.ADMIN_PARITY_SHOTS,{recursive:true});await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:path.join(process.env.ADMIN_PARITY_SHOTS,`${name}-${engine}-390.png`),animations:'disabled',scale:'css'});}};
+   const guest=await fixture({logged:false,width:390,skipInitial:true});
+   try {
+     await setCity(guest.ctx);
+     await guest.page.goto(base+prefix+"/");
+     await expect(guest.page.getByRole("link",{name:"Log in or sign up"})).toBeVisible();
+     await expect(guest.page.locator("header.site-header")).toHaveClass(/mg-compact-header/);
+     await expect(guest.page.getByRole("navigation",{name:"Main (mobile)"}).getByRole("button",{name:"Menu"})).toBeVisible();
+     await capture(guest.page,"synthetic-guest");
+   } finally {await close(guest);}
+   for(const teamAccess of [{is_super:true,cities:[]},{is_super:false,cities:["jaipur"]}]){
+     const f=await fixture({width:390,skipInitial:true,teamAccess});
+     const p=f.page,header=p.locator("header.site-header"),bar=p.getByRole("navigation",{name:"Main (mobile)"});
+     try {
+       await setCity(f.ctx);
+       for(const route of customerRoutes){
+         await p.goto(base+prefix+route);
+         const account=header.getByRole("button",{name:/Your account/});
+         await expect(account).toBeVisible();
+         await expect(header).toHaveAttribute("data-customer-ui","");
+         if(route==="/") await capture(p,teamAccess.is_super?"synthetic-main-admin":"synthetic-city-admin");
+         await account.click();
+         await expect(p.getByRole("menuitem",{name:/Admin desk|City desk/})).toBeVisible();
+         await expect(header).toHaveAttribute("data-customer-ui","");
+         await expect(header).toHaveClass(/mg-compact-header/);
+         await expect(bar.getByRole("link",{name:"Your plans"})).toBeVisible();
+         await expect(bar.getByRole("button",{name:"Menu"})).toBeVisible();
+         await expect(bar.getByRole("link",{name:"Home",exact:true})).toBeHidden();
+         await expect(bar.getByRole("link",{name:"Account",exact:false})).toHaveCount(0);
+         await p.getByRole("menuitem",{name:"Admin inbox"}).click();
+         const inbox=p.getByRole("dialog",{name:"Admin inbox"});
+         await expect(inbox).toBeVisible();
+         await expect(inbox.getByRole("link",{name:/Seat requests/})).toBeVisible();
+         await expect(inbox.getByRole("link",{name:/Host applications/})).toBeVisible();
+         await expect(inbox.getByRole("link",{name:"Full admin desk"})).toHaveAttribute("href",/\/admin\/$/);
+         if(teamAccess.is_super) await expect(inbox.getByRole("link",{name:/Approvals/})).toBeVisible();
+         else await expect(inbox.getByRole("link",{name:/Approvals/})).toHaveCount(0);
+         await inbox.getByRole("button",{name:"Close admin inbox"}).click();
+         await expect(inbox).toHaveCount(0);
+         await expect(account).toBeFocused();
+       }
+       await p.setViewportSize({width:768,height:844});
+       await expect(header).not.toHaveClass(/mg-compact-header/);
+       await expect(header).not.toHaveAttribute("data-customer-ui","");
+       await expect(bar.getByRole("link",{name:/Account/})).toBeVisible();
+       await p.setViewportSize({width:1366,height:900});
+       await expect(header).not.toHaveClass(/mg-compact-header/);
+       await expect(bar).toBeHidden();
+       await p.setViewportSize({width:390,height:844});
+       await p.goto(base+prefix+"/admin/");
+       await expect(header.getByRole("button",{name:/Your account/})).toBeVisible();
+       await expect(header).not.toHaveClass(/mg-compact-header/);
+       await expect(bar.getByRole("link",{name:/Account/})).toBeVisible();
+     } finally {await close(f);}
+   }
+ });
+
  await check("Community discovery: Familiar Faces relocated to Explore without exposing guest data",async()=>{
    const prefix=process.env.BOOKING_BASE_PATH||"";
    const guest=await fixture({logged:false,skipInitial:true});
