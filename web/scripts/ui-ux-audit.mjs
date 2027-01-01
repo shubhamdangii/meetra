@@ -1555,6 +1555,9 @@ try {
        await expect(header).toHaveCSS('background-image',/linear-gradient/);
        await expect(p.locator('footer.site-footer .foot-heading').first()).toHaveCSS('color','rgb(35, 74, 133)');
        if(route==='games/'){
+         await expect(root.locator('.games-hero h1')).toHaveCSS('color','rgb(21, 52, 87)');
+         await expect(root.getByRole('link',{name:/Create or join an online room/})).toHaveCSS('background-color','rgb(35, 74, 133)');
+         await expect(root.locator('.game-filter-tabs .pill.on')).toHaveCSS('color','rgb(255, 255, 255)');
          const city=header.locator('.city-btn');
          if(device)await city.tap();else await city.click();
          const dialog=p.getByRole('dialog',{name:'Choose your city'});

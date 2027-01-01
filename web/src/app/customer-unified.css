@@ -59,7 +59,7 @@ body:has(header[data-customer-theme]) #main :is(.profile-jump,.mg-game-discovery
   border-color:#dce4ef;background:#f1f4f9;color:#435d7a;
 }
 body:has(header[data-customer-theme]) #main :is(.profile-jump a,.hp2-h span,.hp2-ini,.hp2-av) {background:#edf5ff;color:#234a85;border-color:#dce4ef}
-body:has(header[data-customer-theme]) #main .santa .santa-del {color:#c8195f}
+body:has(header[data-customer-theme]) #main .santa-del {color:#c8195f}
 body:has(header[data-customer-theme]) #main .hp2-cover {background:#dceeff}
 body:has(header[data-customer-theme]) #main .hp2-sum {background:#234a85;color:#fff}
 body:has(header[data-customer-theme]) #main .hp2-sum :is(small,.hp-dist span) {color:#dfebfa}
@@ -128,7 +128,8 @@ body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.accoun
     border-bottom-color:transparent;box-shadow:0 4px 14px #1534571b;
   }
   body header.site-header[data-customer-theme]:not(.home-header) [data-minglos-wordmark] {color:#fff}
-  body header.site-header[data-customer-theme]:not(.home-header) .nav-links > :is(a,.more-nav > button) {color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header) .nav-links > a,
+  body header.site-header[data-customer-theme]:not(.home-header) .nav-links > .more-nav > button {color:#fff}
   body header.site-header[data-customer-theme]:not(.home-header) .nav-links > a:hover {background:#ffffff24;color:#fff}
   body header.site-header[data-customer-theme]:not(.home-header) .nav-pill {background:#153457;box-shadow:none}
   body header.site-header[data-customer-theme]:not(.home-header) .nav-right :is(.city-btn,.login-btn,.avatar-btn,.menu-btn) {
@@ -162,4 +163,19 @@ body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.accoun
     background:#f2f5fa;color:#254867;border-top:1px solid #dce4ef;
   }
   body:has(header[data-customer-theme="host-profile"]) #main + footer.site-footer .foot-heading {color:#234a85}
+}
+
+/* Use actual sapphire actions rather than the inherited legacy neon hover.
+   Keep status, destructive actions, WhatsApp and game play states separate. */
+body:has(header[data-customer-theme]) #main :is(.page-hero,.pf-premium,.welcome-card,.hp2,.ticket-wrap,[data-ui-polish="games"],[data-ui-polish="room-lobby"],[data-ui-polish="room-guest"],[data-ui-polish="santa-lobby"],[data-ui-polish="partners"],[data-ui-polish="legal"],[data-ui-polish="about"],[data-ui-polish="guide-index"],[data-ui-polish="guide-article"]) :is(.btn-sun,.btn-ink):not(:disabled):not(.wa) {
+  background:#234a85;color:#fff;border-color:#234a85;box-shadow:none;
+}
+body:has(header[data-customer-theme]) #main :is(.page-hero,.pf-premium,.welcome-card,.hp2,.ticket-wrap,[data-ui-polish="games"],[data-ui-polish="room-lobby"],[data-ui-polish="room-guest"],[data-ui-polish="santa-lobby"],[data-ui-polish="partners"],[data-ui-polish="legal"],[data-ui-polish="about"],[data-ui-polish="guide-index"],[data-ui-polish="guide-article"]) :is(.btn-sun,.btn-ink):not(:disabled):not(.wa):hover {
+  background:#153457;color:#fff;border-color:#153457;box-shadow:none;
+}
+body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .game-filter-tabs .pill.on {
+  background:#234a85;border-color:#234a85;color:#fff;
+}
+body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .game-filter-tabs .pill:not(.on) {
+  background:#fff;border-color:#dce4ef;color:#234a85;
 }
