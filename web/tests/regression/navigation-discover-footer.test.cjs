@@ -60,7 +60,7 @@ assert.match(chrome, /<CityPicker footer/);
 assert.match(footer, /\.footer \.cityLink \{[^}]*min-height:\s*32px/);
 const landing = fs.readFileSync("src/app/landing-desktop.css", "utf8");
 assert.doesNotMatch(chrome, /<svg className="foot-wave"/);
-assert.match(footer, /background:\s*linear-gradient\(to bottom,\s*var\(--footer-surface,\s*#fff\),\s*transparent\)/);
+assert.match(footer, /background:\s*linear-gradient\(to bottom,\s*var\(--footer-surface,\s*#fff\)\s*2px,\s*transparent\)/);
 console.log("Page history restoration, responsive photo display, fallback and compact city footer: PASS");
 
 if (process.argv.includes("--browser")) {

@@ -8,14 +8,15 @@
   background:#edf5fc;
   color:var(--footer-text);
   margin-top:0;
+  overflow:visible;
   padding-top:clamp(32px,5vw,64px);
   padding-bottom:calc(32px + env(safe-area-inset-bottom));
   font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 }
 .footer:global(.site-footer)::before {
   content:"";
-  position:absolute;inset:0 0 auto;height:clamp(16px,4vw,44px);
-  background:linear-gradient(to bottom,var(--footer-surface,#fff),transparent);
+  position:absolute;inset:-1px 0 auto;height:clamp(16px,4vw,44px);
+  background:linear-gradient(to bottom,var(--footer-surface,#fff) 2px,transparent);
   pointer-events:none;
 }
 .linkArea {min-width:0}
