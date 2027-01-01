@@ -475,3 +475,21 @@
   :global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price) {flex-wrap:wrap;white-space:normal;overflow:visible;text-overflow:clip}
   :global(#main .explore[data-simple-explore]) .ticketList :global(.card-stats) {align-items:flex-start;padding:2px 4px}
 }
+
+/* On ultra-narrow phones the third column leaves too little room for the
+   meaningful copy. Keep the cover and the two existing 44px controls in one
+   ticket stub so the title, date, venue, price and capacity share a wider lane. */
+@media(max-width:374px) {
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) {
+    --simple-cover:68px;--ticket-stub:68px;grid-template-columns:68px minmax(0,1fr);
+    column-gap:6px;min-height:160px;padding:5px 7px 5px 0;
+  }
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.poster) {
+    width:56px;margin:0 6px;align-self:center;
+  }
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::before,
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket])::after {left:61px}
+  :global(#main .explore[data-simple-explore]) .ticketList :global([data-ticket-perforation]) {left:68px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.save-btn) {inset:5px auto auto 12px}
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList :global(.x-card-action) {inset:auto auto 5px 12px}
+}

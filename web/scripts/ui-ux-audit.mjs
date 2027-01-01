@@ -321,7 +321,7 @@ try {
      const paidGeometry=await paid.evaluate(card=>{
        const cardRect=card.getBoundingClientRect();
        const rows=[...card.querySelectorAll('.event-card-heading h3,.event-card-heading .when,.card-place,.cf-price,.card-stats')].filter(e=>e.getBoundingClientRect().height>0);
-       return {height:cardRect.height,clipped:rows.filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.textContent)};
+       return {height:cardRect.height,width:cardRect.width,bodyWidth:card.querySelector('.card-body').getBoundingClientRect().width,clipped:rows.filter(e=>e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1).map(e=>e.textContent),rows:rows.map(e=>({text:e.textContent,w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height}))};
      });
      assert.ok(paidGeometry.height<=(width<768?180:125),'Explore ticket is oversized: '+JSON.stringify(paidGeometry));
      if(width<768) assert.deepEqual(paidGeometry.clipped,[],'Long phone ticket information is clipped');
