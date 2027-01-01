@@ -36,11 +36,37 @@ let browser,tx=false,baselineEnforced;
 const allowed=new Set(['me','my_team_access','my_host','admin_security_status']);
 const actors={};
 
+
+// Owner approved only these three synthetic staging identities, and only if mismatch.
+async function syncThree(){
+ const targets=[roles.host,roles.admin,roles.subadmin];
+ const suitable=Buffer.byteLength(pw)<=72&&Buffer.byteLength(pw)>=16&&[/[a-z]/,/[A-Z]/,/[0-9]/,/[^A-Za-z0-9]/].every(r=>r.test(pw));
+ let phase='start';try{
+  assert.equal(process.env.GITHUB_REPOSITORY,'shubhamdangii/meetra-staging');assert.ok(suitable);
+  await db.query('begin');await db.query("set local log_parameter_max_length=0; set local log_parameter_max_length_on_error=0; set local lock_timeout='5s'; set local statement_timeout='45s'");
+  phase='guard';const g=await first("select to_regclass('staging_provisioning.applied') is not null marker,private.host_promotion_channel_on('email') email_on,private.host_promotion_channel_on('whatsapp') wa_on,private.subadmin_email_on() sub_on");
+  assert.ok(g.marker&&!g.email_on&&!g.wa_on&&!g.sub_on);
+  phase='verify';await rows("select id from auth.users where email=any($1::text[]) for update",[targets]);
+  const verify=async()=>rows(`select u.email,u.id::text id,(u.email_confirmed_at is not null and u.deleted_at is null and (u.banned_until is null or u.banned_until<now()) and u.role='authenticated' and u.aud='authenticated' and coalesce(u.raw_app_meta_data->'providers' ? 'email',false) and (select count(*) from auth.identities i where i.user_id=u.id and i.provider='email')=1) ready,
+  case when left(u.encrypted_password,4) in ('$2a$','$2b$','$2y$') and length(u.encrypted_password)=60 then extensions.crypt($1,u.encrypted_password)=u.encrypted_password else null end matches,
+  (select count(*)::int from auth.mfa_factors m where m.user_id=u.id) factors from auth.users u where u.email=any($2::text[]) order by u.email`,[pw,targets]);
+  const before=await verify();assert.equal(before.length,3);
+  assert.ok(before.every(x=>x.ready&&typeof x.matches==='boolean'&&actors[Object.keys(roles).find(k=>roles[k]===x.email)].auth_id===x.id),'QA identity readiness');
+  for(const r of before)status('PASS','Credential diagnostic '+Object.keys(roles).find(k=>roles[k]===r.email),'Password '+(r.matches?'matches':'mismatch confirmed')+'; authenticator factors '+r.factors);
+  const wrong=before.filter(x=>!x.matches);if(wrong.length){
+   phase='sync';const changed=await rows("update auth.users set encrypted_password=extensions.crypt($1,extensions.gen_salt('bf',12)),updated_at=now() where id=any($2::uuid[]) and email=any($3::text[]) returning id::text",[pw,wrong.map(x=>x.id),wrong.map(x=>x.email)]);
+   assert.equal(changed.length,wrong.length);
+  }
+  phase='confirm';const after=await verify();assert.ok(after.every(x=>x.matches===true));
+  assert.deepEqual(before.map(({matches,...rest})=>rest),after.map(({matches,...rest})=>rest));
+  await db.query('commit');status('PASS','Scoped QA password sync','Updated '+wrong.length+'/3 mismatched QA accounts; existing MFA and normal user unchanged');
+ }catch(e){await db.query('rollback').catch(()=>{});status('FAIL','Scoped QA password sync','Guard/database operation failed at '+phase);throw Error('Scoped QA sync not completed');}
+}
 async function login(role){
  const ctx=await browser.newContext({viewport:{width:1366,height:850},serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await ctx.newPage();
- let phase='navigate',tokenStatuses=[];
- page.on('response',r=>{if(r.url().startsWith(api+'/auth/v1/token')) tokenStatuses.push(r.status());});
+ let phase='navigate',tokenStatuses=[],tokenCodes=[];
+ page.on('response',async r=>{if(r.url().startsWith(api+'/auth/v1/token')){tokenStatuses.push(r.status());if(r.status()>=400)try{const body=await r.json();const code=String(body.error_code??body.code??'unknown');tokenCodes.push(/^[a-z0-9_]{1,60}$/.test(code)?code:'unknown')}catch{}}});
  await ctx.route('**/*',route=>{
   const req=route.request(),u=new URL(req.url());
   if(u.origin!==api&&u.origin!==origin)return route.abort();
@@ -74,7 +100,7 @@ async function login(role){
  }catch(e){
   let form=false,gate=false,alert=false;try{form=await page.locator('#em').isVisible();gate=await page.getByRole('button',{name:'Log in with email instead',exact:true}).isVisible();alert=await page.locator('[role=alert]').count()>0;}catch{}
   await ctx.close();
-  throw Error('phase='+phase+' token_http='+JSON.stringify(tokenStatuses)+' emailForm='+form+' emailOption='+gate+' alert='+alert);
+  throw Error('phase='+phase+' token_http='+JSON.stringify(tokenStatuses)+' token_codes='+JSON.stringify(tokenCodes)+' emailForm='+form+' emailOption='+gate+' alert='+alert);
  }
 }
 async function liveRole(role){
@@ -90,7 +116,7 @@ async function liveRole(role){
    await a.page.goto(base+'profile/',{waitUntil:'domcontentloaded'});
    await a.page.getByRole('heading',{name:/Your Minglos ID|My profile|Your profile/i}).first().waitFor({state:'visible',timeout:15000});
    await a.page.goto(base+'saved/',{waitUntil:'domcontentloaded'});
-   await a.page.getByText(/Your plans|Your bookings|Your passes/i).first().waitFor({state:'visible',timeout:15000});
+   await a.page.getByRole('heading',{name:'Your plans & passes',exact:true}).waitFor({state:'visible',timeout:15000});
   });
   await check('User Become IRL Host entry',async()=>{
    await a.page.goto(base+'host/',{waitUntil:'domcontentloaded'});
@@ -147,18 +173,21 @@ async function lifecycle(){
    assert.ok(denied,'Password-only promotion not rejected by expected security guard');
   });
  }
- await db.query('update private.admin_security_config set enforced=false where singleton');
+ assert.equal(baselineEnforced,false,'Existing staging database enforcement is active; leave unchanged');
  const draft=await step('Admin creates a hostless synthetic event (transaction)',()=>asRole('admin',async()=>{
-  const e=await first("insert into public.custom_plans(title,city_slug,category,starts_on,time_label,area,price,price_type,seats,emoji,blurb,steps,tags,status,host_id,starts_at,ends_at,event_type,image_url) values($1,'ahmedabad','games',(now()+interval '90 days')::date,'6 pm','QA only',0,'free',2,'QA','Synthetic staging QA only',array['Test'],array['Staging'],'draft',null,now()+interval '90 days',now()+interval '90 days 2 hours',(select event_type from public.custom_plans where category='games' and event_type is not null limit 1),'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp') returning id,plan_ref",[stageTitle]);
-  assert.ok(e?.id&&e.plan_ref,'Draft missing');return e;
+  const starts=new Date(Date.now()+70*864e5),ends=new Date(starts.getTime()+2*3600e3);
+  const payload={title:stageTitle,city_slug:'ahmedabad',category:'games',host_id:null,starts_at:starts.toISOString(),ends_at:ends.toISOString(),booking_closes_at:ends.toISOString(),area:'QA only',price:0,price_type:'free',seats:2,emoji:'🎲',blurb:'Synthetic staging QA only. No actual event.',steps:['Test'],tags:['Staging'],event_type:'board-games',image_url:'https://shubhamdangii.github.io/meetra-staging/images/brand/host-cover.webp',address:'Synthetic staging only',audience:'mixed'};
+  const d=await first("select public.admin_save_event_draft(null,$1::jsonb) id",[JSON.stringify(payload)]);
+  assert.ok(d?.id,'Draft missing');return d;
  }));
  let published=false,oldHost=null,request=null;
+ if(draft){const e=await first('select id,plan_ref,status from public.custom_plans where id=$1',[draft.id]);assert.equal(e.status,'draft');draft.plan_ref=e.plan_ref;}
  if(draft){
-  published=!!await step('Admin publishes event through approval RPC',()=>asRole('admin',async()=>{
-    await rows("select public.admin_submit_request('event','create',$1::bigint,'{}'::jsonb,'QA publish rollback')",[draft.id]);
-    const e=await first('select status,host_id from public.custom_plans where id=$1',[draft.id]);
+  published=!!await step('Admin publishes event through approval RPC',async()=>{
+    await asRole('admin',()=>rows("select public.admin_submit_request('event','create',$1::bigint,null,'QA publish rollback')",[draft.id]));
+    const e=await first('select status,host_id,plan_ref from public.custom_plans where id=$1',[draft.id]);draft.plan_ref=e.plan_ref;
     assert.equal(e?.status,'approved','Event not approved');assert.equal(e?.host_id,null,'Hostless event incorrectly assigned');
-  }));
+  });
  }
  if(published){
   oldHost=await step('Assign existing QA host, verify event ownership',async()=>{
@@ -174,7 +203,7 @@ async function lifecycle(){
   request=await step('Normal user seat request on assigned test event',async()=>{
     // Only the designated normal test account, only in rollback transaction.
     await rows("update public.user_private set phone=coalesce(phone,'+916000000000'),email=$2,email_verified_at=coalesce(email_verified_at,now()),whatsapp_ok=false where user_id=$1",[actors.user.member_id,roles.user]);
-    return asRole('user',async()=>{const r=await first("insert into public.plan_requests(plan_ref,user_id,party_size,icebreaker,status) values($1,$2,1,'Synthetic staging seat request','pending') returning id,status",[draft.plan_ref,actors.user.member_id]);assert.equal(r.status,'pending');return r;});
+    return asRole('user',async()=>{const r=await first("insert into public.plan_requests(plan_ref,party_size,icebreaker,status) values($1,1,'Synthetic staging seat request','pending') returning id,status",[draft.plan_ref]);assert.equal(r.status,'pending');return r;});
   });
   if(request)await step('Assigned host approves user and booking is approved',()=>asRole('host',async()=>{
    const o=await first("select to_jsonb(r) result from public.review_event_seat_request($1::bigint,$2,'pending',1,'approved',null) r",[request.id,draft.plan_ref]);assert.equal(o?.result?.outcome,'approved','Host approval did not complete');
@@ -184,19 +213,19 @@ async function lifecycle(){
   const existing=await first("select id,status from public.host_applications where user_id=$1 and status in ('applied','shortlisted','call_scheduled','trial','waitlisted')",[actors.user.member_id]);
   if(existing)return {...existing,note:'Existing open QA application reused without persistent change'};
   await rows("update public.user_private set phone=coalesce(phone,'+916000000000') where user_id=$1",[actors.user.member_id]);
-  return asRole('user',async()=>{const a=await first("insert into public.host_applications(user_id,city_slug,pitch) values($1,'ahmedabad','Synthetic application; rollback only') returning id,status",[actors.user.member_id]);assert.equal(a.status,'applied');return a;});
+  await asRole('user',()=>rows("insert into public.host_applications(city_slug,pitch) values('ahmedabad','Synthetic application; rollback only')"));const a=await first('select id,status from public.host_applications where user_id=$1 order by id desc limit 1',[actors.user.member_id]);assert.equal(a.status,'applied');return a;
  });
  let promoted=null;
- if(app){
+ {
   promoted=await step('Admin makes user a host through real promotion RPC',()=>asRole('admin',async()=>{
    const r=await first("select public.admin_promote_user_to_host($1::uuid,$2::uuid,'ahmedabad','Staging QA rollback host promotion') result",[actors.user.member_id,actors.user.auth_id]);
    assert.equal(r?.result?.created,true,'Promotion not newly created');assert.ok(r.result.host_id,'Host id missing');return r.result;
   }));
   if(promoted)await step('Promoted user sees active host identity and approval notice',async()=>{
    const h=await first('select status from public.host_profiles where id=$1 and user_id=$2',[promoted.host_id,actors.user.member_id]);assert.equal(h?.status,'active','New host inactive');
-   const a=await first('select status from public.host_applications where id=$1',[app.id]);assert.equal(a?.status,'approved','Host application not approved');
+   if(app){const a=await first('select status from public.host_applications where id=$1',[app.id]);assert.equal(a?.status,'approved','Host application not approved');}
    const n=await first("select count(*)::int n from public.admin_notifications where user_id=$1 and kind='host_app_approved'",[actors.user.member_id]);assert.ok(n.n>0,'Approval notification missing');
-   await asRole('user',async()=>{const m=await first('select public.my_host() as result');assert.equal(String(m?.result?.id),String(promoted.host_id),'Host RPC not updated')});
+   await asRole('user',async()=>{const m=await first('select to_jsonb(r) as result from public.my_host() r');assert.equal(String(m?.result?.id),String(promoted.host_id),'Host RPC not updated')});
   });
  }
  if(published&&promoted){
