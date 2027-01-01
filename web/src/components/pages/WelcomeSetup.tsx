@@ -1,4 +1,5 @@
 "use client";
+import { SplitWordmark } from "../ApprovedMinglosUi";
 // /profile/?welcome=1: the short setup a member sees right after their first login. Name, photo, mobile and
 // city (Instagram optional), a progress bar, then on to the page they wanted or Explore. "Skip for now" is
 // always there; the full profile page stays at /profile/.
@@ -130,8 +131,7 @@ export function WelcomeSetup() {
   return (
     <section className="wrap welcome">
       <motion.form className="welcome-card" data-ui-polish="welcome" onSubmit={save} noValidate initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="brand-auth-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp?v=4`} alt="" width={150} height={150} />
+        <div className="welcome-brand"><SplitWordmark animated={false} /></div>
         <span className="eyebrow">Welcome to Minglos</span>
         <h1>Complete your profile</h1>
         <p className="welcome-sub">Takes a minute. Hosts see this when you ask for a seat.</p>

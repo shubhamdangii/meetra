@@ -690,9 +690,10 @@ export function Header() {
   const home = path === "/";
   const { team } = useAuth();
   // Preserve specialised workflows and Akash's admin inbox navigation.
-  const customerUi = !team && !/^\/(admin|host|host-profile|chat)(?:\/|$)/.test(path ?? "");
-  // Styling only: public host profiles use the customer palette without changing their navigation.
-  const customerTheme = !team && !/^\/(admin|host|chat)(?:\/|$)/.test(path ?? "") ? (path?.split("/")[1] || "home") : undefined;
+  const customerUi = !team && !/^\/(admin|host-profile)(?:\/|$)/.test(path ?? "");
+  // Workspace routes share brand colours without changing role navigation.
+  const workspace = /^\/(admin|host|chat)(?:\/|$)/.test(path ?? "");
+  const customerTheme = !team || workspace ? (path?.split("/")[1] || "home") : undefined;
   const compact = !team && !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? "");
   const hostSt = useHostStatus();
   const [desktop, setDesktop] = useState(false);

@@ -1737,13 +1737,18 @@ try {
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/remaining-profile-'+(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png',animations:'disabled'});
    }finally{await member.close()}
  });
- await check('Remaining customer theme keeps staff route isolated',async()=>{
-   const ctx=await context(1366,true,false,1,'polish');
+ for(const width of [390,1366]) await check('Host and Chat use Minglos blue at '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'polish');
    try{
      const p=await open(ctx,'host/');
-     const header=p.locator('header.site-header');
-     await expect(header).not.toHaveAttribute('data-customer-theme',/./);
-     assert.notEqual(await p.locator('#main').evaluate(el=>getComputedStyle(el).getPropertyValue('--ink').trim()),'#153457','Customer palette reached host workspace');
+     for(const route of ['host','chat']){
+       if(route==='chat') await p.goto(new URL('chat/',base).href);
+       await expect(p.locator('header.site-header')).toHaveAttribute('data-customer-theme',route);
+       await expect(p.locator('footer.site-footer')).toHaveCSS('background-color','rgb(242, 245, 250)');
+       await expect(p.locator('footer.site-footer .foot-wave')).toBeHidden();
+       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Role route overflows');
+       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/'+route+'-blue-'+width+'.png',animations:'disabled',scale:'css'});
+     }
    }finally{await ctx.close()}
  });
  for(const width of [320,390,768,1366]) await check('Unified customer UI at '+width+'px',async()=>{
@@ -2110,6 +2115,8 @@ try {
          await expect(root.locator('#phone')).toBeVisible();
        }else if(marker==='welcome'){
          await expect(root.getByRole('heading',{name:'Complete your profile'})).toBeVisible();
+         await expect(root.locator('.welcome-brand [data-minglos-wordmark]')).toBeVisible();
+         await expect(root.locator('img[src*="primary.webp"]')).toHaveCount(0);
        }else{
          await expect(root.getByRole('heading',{name:'Join friends'})).toBeVisible();
          await expect(root.getByRole('button',{name:'Join room'})).toBeVisible();

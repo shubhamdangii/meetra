@@ -316,3 +316,23 @@ body:has(header[data-customer-theme]) #main :is(.pf-premium,.hp2,.page-hero,[dat
   @media(min-width:1100px) {body .site-header.mg-desktop-glass {--sheet:min(1000px,calc(100% - 48px))}}
   @media(prefers-reduced-motion:reduce) {.home-nav-glass {transition:none}}
 }
+
+/* Role routes keep their own navigation and security controls. */
+body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="chat"])) .site-footer .foot-wave {display:none}
+.welcome-card .welcome-brand {display:flex;justify-content:center;margin-bottom:8px}
+body:has(header[data-customer-theme="host"]) :is(.hd,.tabbar),
+body:has(header[data-customer-theme="admin"]) :is(.admin-security-page,.admin-security-dialog,.tabbar) {
+  --ink:#153457;--ink-2:#435d7a;--muted:#48617d;--olive:#234a85;--olive-2:#153457;
+  --sun:#dceeff;--neon:#dceeff;--bd:#dce4ef;--soft:#edf5ff;--sage:#edf5ff;--sage-2:#f6faff;
+}
+@media(max-width:767px) {
+  body header.site-header[data-customer-theme="admin"] {
+    background:linear-gradient(118deg,#234a85,#2d65ad);color:#fff;border:0;
+  }
+  body header.site-header[data-customer-theme="admin"] [data-minglos-wordmark] {color:#fff}
+  body header.site-header[data-customer-theme="admin"] .nav-right :is(.avatar-btn,.login-btn,.menu-btn) {background:#153457;color:#fff;border-color:#ffffff70}
+  body:has(header[data-customer-theme="admin"]) #main + footer.site-footer {
+    --olive:#edf5fc;--footer-text:#254867;--footer-heading:#234a85;--footer-line:#c8dbed;
+    background:#f2f5fa;color:#254867;border-top:0;
+  }
+}
