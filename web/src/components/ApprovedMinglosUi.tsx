@@ -29,18 +29,27 @@ export function ticketFacts(e: MeetEvent) {
   };
 }
 
-/** Original approved header wordmark. Its fixed outer box prevents nav layout shift. */
+/** Keep the M-i overlap on the left of the original activity slot. Its fixed outer box prevents nav layout shift. */
 export function SplitWordmark({ animated = true }: { animated?: boolean }) {
-  if (!animated) return <span className={styles.wordmark} data-minglos-wordmark role="img" aria-label="Minglos">minglos</span>;
   const sprite = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/brand/wordmark-motion.webp";
   return <span className={styles.wordmark} data-minglos-wordmark role="img" aria-label="Minglos">
-    <span aria-hidden="true">min</span>
-    <span className={styles.wordmarkSlot} data-wordmark-slot aria-hidden="true">
+    <svg className={styles.min} viewBox="0 -3 324 215" aria-hidden="true" focusable="false">
+      <g fill="currentColor"><path d="M214 59H252V72C258 62 270 56 285 56C310 56 322 72 322 98V157H282V104C282 94 278 89 269 89C260 89 254 95 254 106V157H214Z"/>
+      <path d="M179.777 59H207V157H192.695Z"/>
+      <path fill="#FFD23B" d="M173.321 10.019A21.7 21.7 0 1 1 177.963 45.239Z"/>
+      <path transform="rotate(-7.5 95 99)" d="M12 18H64L96 79L127 18H178V174H131V94L107 138H84L59 94V174H12Z"/></g>
+    </svg>
+    {animated && <span className={styles.wordmarkSlot} data-wordmark-slot aria-hidden="true">
       {["0% 0%", "100% 0%", "0% 100%", "100% 100%"].map((position, index) =>
         <span key={position} className={styles.wordmarkElement} data-wordmark-icon style={{ "--element-delay": `${index * 1.05}s`, "--art-position": position, "--art-image": `url("${sprite}")` } as CSSProperties} />
       )}
-    </span>
-    <span aria-hidden="true">glos</span>
+    </span>}
+    <svg className={styles.glos} viewBox="324 -3 378 215" aria-hidden="true" focusable="false">
+      <g fillRule="evenodd" fill="currentColor"><path d="M400 59H439V144C439 183 416 202 380 202C360 202 343 197 330 187L345 161C355 168 366 172 378 172C394 172 401 165 401 151V146C393 154 384 157 371 157C346 157 326 136 326 107C326 77 346 56 371 56C384 56 394 61 400 69Z M401 107C401 96 394 88 383 88C372 88 365 96 365 107C365 118 372 125 383 125C394 125 401 118 401 107Z"/>
+      <path d="M446 21H487V157H446Z"/>
+      <path d="M549 56C583 56 607 78 607 108C607 138 582 160 549 160C516 160 491 138 491 108C491 78 516 56 549 56Z M549 88C538 88 530 96 530 108C530 119 538 128 549 128C560 128 568 119 568 108C568 96 560 88 549 88Z"/>
+      <path d="M651 160C633 160 615 155 603 146L617 122C630 130 642 134 654 134C659 134 662 132 662 129C662 125 657 124 642 120C621 115 608 108 608 89C608 68 625 56 652 56C669 56 685 60 698 68L685 92C674 86 663 82 652 82C647 82 644 84 644 87C644 90 650 92 664 95C687 101 698 108 698 126C698 147 680 160 651 160Z"/></g>
+    </svg>
   </span>;
 }
 

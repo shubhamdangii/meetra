@@ -54,12 +54,12 @@ export const metadata: Metadata = {
   openGraph: { ...OPEN_GRAPH, title: HOME_TITLE, description: HOME_DESCRIPTION },
   twitter: { ...TWITTER, title: HOME_TITLE, description: HOME_DESCRIPTION },
   // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
-  icons: { icon: [{ url: `${BASE}/favicon.ico?v=2`, sizes: "any" }, { url: `${BASE}/favicon.svg?v=2`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png?v=2`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/favicon-192x192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png?v=3` },
+  icons: { icon: [{ url: `${BASE}/favicon.ico?v=4`, sizes: "any" }, { url: `${BASE}/favicon.svg?v=4`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png?v=4`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/favicon-192x192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png?v=4` },
   referrer: "strict-origin-when-cross-origin",
-  manifest: `${BASE}/manifest.webmanifest`,
+  manifest: `${BASE}/manifest.webmanifest?v=4`,
   appleWebApp: { capable: true, title: CONFIG.brand, statusBarStyle: "default" },
 };
-export const viewport: Viewport = { themeColor: "#304404", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-visual" };
+export const viewport: Viewport = { themeColor: "#234a85", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-visual" };
 
 // Content Security Policy: the browser refuses anything not listed here (blocks injected
 // scripts, unknown trackers, framing tricks). GitHub Pages can't send security headers,

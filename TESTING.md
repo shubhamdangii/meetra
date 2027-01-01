@@ -1,3 +1,10 @@
+## 1 January 2027 IST – Minglos brand assets and navigation
+
+- [x] Local typecheck and unit suite passed with 133 checks and one existing skip. The 134-page staging export passed the guide and search audit. Validate favicon links and sizes, 512 px Organization logo, manifest icons, noindex and both 1200 × 630 generic share images on each export.
+- [x] Local isolated Chromium passed 21 focused footer, home, login and simulated WhatsApp checks. The centered wordmark showed each of the four icons and closed without shifting at 320, 360, 390, 430, 768, 1024 and 1366 px. Reduced motion leaves the name joined.
+- [x] Reproduced the left-aligned login animation crossing the city button at 320 px. Added an open-state test at 1300 ms for the phone layout. Check both SVG halves against the viewport and city button with motion enabled, then return to reduced motion for the login tests.
+- [x] Verified the ZIP directory and all ten guide images. Site-only art changes leave event photos, real OTP delivery, role permissions, booking flows and production deployment outside the scope of this change.
+
 ## 1 January 2027 IST - Simpler customer UI and certificate GST identity published
 - [x] Published source `bf13304d8c2331b71a09016fc4ff9efe3832c431`; [normal release 53044429020](https://github.com/shubhamdangii/meetra-staging/actions/runs/53044429020): build/typecheck/133 units, one existing skip, 134 pages, 242/242 Chromium/WebKit UI and 15/15 isolated booking/payment/QR; Pages deploy and exact public source check succeed. Overall run fails only in its separate post-deploy audit; see below.
 - [x] Reproduced and fixed breadcrumb alignment, plain phone cards, removed gift/scroll popup, compact joined footer, current login menu and green WhatsApp below email login. Public Pixel before gap 134px; after 12px. Local focused 15/15 plus city picker 390/768/1366 passed. Normal shared footer assertions cover login, listing and About.

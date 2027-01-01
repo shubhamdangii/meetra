@@ -527,6 +527,14 @@ try {
        const shortcuts=footer.locator('nav[aria-label="Meetup shortcuts"]');
        const slogan=footer.locator('[class*="mobileSlogan"]');
        await expect(grid.locator('a.brand-footer, img[src*="primary-olive"]')).toHaveCount(0);
+       const mainLogo=grid.locator('img[src*="/images/brand/footer-logo.png"]');
+       await expect(mainLogo).toHaveCount(1);
+       if(width>=1024) {
+         await expect(mainLogo).toBeVisible();
+         await mainLogo.scrollIntoViewIfNeeded();
+         await mainLogo.evaluate(img=>img.decode());
+         assert.ok(await mainLogo.evaluate(img=>img.naturalWidth===img.naturalHeight && img.naturalWidth>=224));
+       } else await expect(mainLogo).toBeHidden();
        if(width<768) {
          await expect(shortcuts).toBeHidden();
          await expect(slogan).toBeHidden();
@@ -1317,6 +1325,20 @@ try {
      await expect(card.locator('.login-intro')).toHaveCount(1);
      await expect(card.locator(width < 768 ? '.login-brand-mobile [data-minglos-wordmark]' : '.login-brand-desktop')).toBeVisible();
      if(width < 768) await expect(card.locator('.login-brand-desktop')).toBeHidden();
+     if(width < 768){
+       const mark=p.locator('header.site-header [data-minglos-wordmark]');
+       await p.emulateMedia({reducedMotion:'no-preference'});
+       await expect(mark.locator('[data-wordmark-slot]')).not.toHaveCSS('animation-name','none');
+       const bounds=await mark.evaluate(el=>{
+         for(const a of el.getAnimations({subtree:true})){a.pause();a.currentTime=1300;}
+         const [left,right]=Array.from(el.querySelectorAll('svg'),svg=>svg.getBoundingClientRect());
+         const city=el.closest('header').querySelector('.city-btn').getBoundingClientRect();
+         return {x:left.left,end:right.right,city:city.left,gap:right.left-left.right};
+       });
+       assert.ok(bounds.gap>12 && bounds.x>=0 && bounds.end+2<=bounds.city,
+         'Open logo must fit between viewport and city button '+JSON.stringify(bounds));
+       await p.emulateMedia({reducedMotion:'reduce'});
+     }
      await expect(p.locator('.login-desktop-note')).toHaveCount(0);
      await expect(card).toHaveCSS('opacity','1');
      await expect(card).toHaveCSS('background-color','rgb(255, 255, 255)');
@@ -1750,6 +1772,8 @@ try {
      // Verify approved scoped palette, phone section order and original split wordmark.
      const wordmark=header.locator('[data-minglos-wordmark]');
      await expect(wordmark).toHaveAttribute('aria-label','Minglos');
+     await expect(wordmark.locator(':scope > svg')).toHaveCount(2);
+     await expect(wordmark.locator('svg path[fill="#FFD23B"]')).toHaveCount(1);
      await expect(wordmark.locator('[data-wordmark-icon]')).toHaveCount(4);
      await expect(header.getByRole('link',{name:/minglos home/i})).toHaveAttribute('href',/\/$/);
      await expect(p.locator('#main .feed-search')).toBeVisible();

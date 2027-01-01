@@ -1,5 +1,12 @@
 # Minglos project handoff
 
+## 1 January 2027 IST – Approved Minglos logo kit for normal staging
+
+- Owner approved the seated ticket logo, smiling ticket icon and tilted M overlapping the i. See [the brand guide and downloadable masters](docs/brand/README.md). Replaced the seven working brand files and removed the unused host-cover.webp. Git history retains the earlier artwork. The original four-icon motion sprite is unchanged.
+- The header opens between Min and glos on the original ten-second cycle. Reduced motion closes the slot. Left-aligned narrow headers reserve space for the city button. The mobile login card shows a static wordmark. The desktop footer shows the seated mark at 1024 px and above. The phone footer stays logo-free.
+- Updated search and install icons, notification badge, generic social images and image versions. The Organization logo still uses icons/icon-512.png. Event photography and private booking rules are unchanged. Normal staging remains noindex. Production and both design previews are outside this release.
+- See [test coverage](TESTING.md). The deployment workflow must pin the same source SHA for all four checkouts and the public revision check. Keep both independent preview versions unchanged.
+
 ## COMPLETED - Simpler customer phone UI and certificate-matched GST identity, with open QA findings (1 January 2027 IST)
 - Published source `bf13304d8c2331b71a09016fc4ff9efe3832c431`; hosting pin-only commit `7f9b747ee1063c5c995cf61be47d5a150b4116cd`. [Normal staging release 53044429020](https://github.com/shubhamdangii/meetra-staging/actions/runs/53044429020): build/typecheck/133 unit passes (one existing skip)/134-page export, 242/242 Chromium/WebKit UI checks, 15/15 isolated booking/payment/QR, Pages deploy 164256425825 and exact public revision verification SUCCESS. Overall workflow is red because of the separate role audit below; deployment succeeded. Production main stays `9f69c282a2e656f590f8ca20f2c156aac68dd702`; Design pin remains `96203b05023fdb4e27ec708177cb9f61a416f76e`.
 - Requested UI: aligned breadcrumb; simple phone listing/related-plan cards without ticket cutouts; hanging gift and automatic scroll popup unmounted; compact footer link rows with no blue content separator/top gap; green WhatsApp below email login; current narrow login menu. Removed redundant phone main navigation reserve before the footer, including login. Actual public Pixel reproduction measured 134px login-card/footer gap before; corrected source measures 12px. Actual purchased pass/QR flows remain intact.

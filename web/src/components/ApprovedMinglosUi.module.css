@@ -1,9 +1,15 @@
 /* Approved sapphire wordmark and ticket. Header scale is deliberately bounded. */
 .wordmark {
+  --mark-width:clamp(80px,24vw,104px);
   display:inline-flex;align-items:center;justify-content:center;flex:none;width:108px;height:44px;
   color:#234a85;font:italic 900 23px/1.08 var(--font-home-body,var(--font-display)),Arial,sans-serif;
   letter-spacing:-.085em;white-space:nowrap;vertical-align:middle;
 }
+/* Both halves keep their scale. Only the original activity slot changes width. */
+.wordmark .min,.wordmark .glos {display:block;flex:none;height:auto;max-width:none}
+.wordmark .min {width:calc(var(--mark-width) * 324 / 702)}
+.wordmark .glos {width:calc(var(--mark-width) * 378 / 702)}
+:global(.login-brand-mobile) .wordmark {--mark-width:106px;color:#173fbb}
 :global(.home-header) .wordmark {color:#fff;text-shadow:0 2px 1px #ffffff20,0 5px 14px #10274c52}
 .wordmarkSlot {position:relative;flex:0 0 auto;display:inline-block;width:0;height:1.28em;animation:split 10s cubic-bezier(.25,.74,.25,1) infinite}
 .wordmarkElement {position:absolute;top:50%;left:50%;width:1.45em;height:1.45em;opacity:0;background-image:var(--art-image);background-size:200% 200%;background-position:var(--art-position);background-repeat:no-repeat;filter:drop-shadow(0 5px 5px #11264b60);transform:translate(-50%,-42%) scale(.35);animation:pop 10s cubic-bezier(.2,.8,.2,1) infinite;animation-delay:var(--element-delay)}
@@ -11,6 +17,12 @@
 @keyframes pop {0%,7%{opacity:0;transform:translate(-50%,-35%) scale(.35) rotate(-8deg)}10%{opacity:1;transform:translate(-50%,-52%) scale(1.1) rotate(3deg)}12%,14.5%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}17%,100%{opacity:0;transform:translate(-50%,-65%) scale(.55) rotate(6deg)}}
 @media(prefers-reduced-motion:reduce){.wordmarkSlot,.wordmarkElement{animation:none}.wordmarkSlot{width:0}.wordmarkElement{display:none}}
 @media(max-width:600px){.wordmark {width:clamp(73px,24vw,100px);height:47px;font-size:clamp(16px,5.4vw,20px)}}
+
+/* Left-aligned headers need space for the open slot beside the city button. */
+@media(max-width:600px) {
+  :global(.site-header:not(.home-header,.mg-compact-header)) .wordmark {--mark-width:clamp(66px,20vw,86px)}
+  :global(.site-header:not(.home-header,.mg-compact-header)) .wordmarkSlot {font-size:clamp(12.5px,3.85vw,16.5px)}
+}
 
 /* Program-ticket layout: two rounded halves with a dotted tear line, a substantial
    photo stub, large title and a separate calendar date. No booking state changes. */

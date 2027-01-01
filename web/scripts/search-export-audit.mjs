@@ -24,6 +24,19 @@ assert.ok(home.includes("<title>Minglos · "), "Expected a middle dot after Ming
 assert.ok(home.includes("/guides/"),"homepage guide link");
 assert.ok(read("partners/index.html").includes("/guides/host-a-meetup/"),"partner hosting guide link");
 assert.ok(schema(home).some(s=>s["@graph"]?.some(x=>x["@type"]==="Organization"&&x.name==="Minglos")));
+// Keep the search, installed-app and share identities aligned on the exported site.
+const organisation=schema(home).flatMap(s=>s["@graph"] ?? []).find(x=>x["@type"]==="Organization");
+assert.equal(organisation.logo,expected+"/icons/icon-512.png");
+for (const [file,size] of [["favicon-32x32.png",32],["favicon-192x192.png",192],["icons/apple-touch-icon.png",180],["icons/icon-192.png",192],["icons/icon-512.png",512],["icons/maskable-512.png",512],["icons/notification-badge-96.png",96]]) {
+  const data = await sharp(path.join(root,file)).metadata();
+  assert.deepEqual([data.width,data.height],[size,size],file);
+}
+for(const p of ["favicon.svg?v=4","favicon.ico?v=4","favicon-32x32.png?v=4","favicon-192x192.png","icons/apple-touch-icon.png?v=4"]) assert.ok(home.includes("/"+p),p);
+assert.ok(home.includes("/share/brand-home/image.jpg?v=9"));
+for (const file of ["og.png","share/brand-home/image.jpg"]) {
+  const data = await sharp(path.join(root,file)).metadata();
+  assert.deepEqual([data.width,data.height],[1200,630],file);
+}
 const llms=read("llms.txt");
 for (const p of pages) assert.ok(llms.includes(expected+"/"+p+"/"),"AI guide link: "+p);
 assert.ok(!llms.includes("supabase.co"));
@@ -108,7 +121,7 @@ if (mode === "production") {
   for (const page of ["", "saved","ticket","login","profile","play","game","chat","event","host-profile","event-photos","guides/make-new-friends","guides/host-a-meetup","guides/board-game-meetups","guides/speed-friending","guides/date-night-ideas","guides/christmas-new-year-meetup-ideas"]) {
     const html = read((page ? page + "/" : "") + "index.html");
     const file = await checkShare(html,page || "home");
-    assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=8$/);
+    assert.match(metaImage(html), /\/share\/brand-[a-z-]+\/image\.jpg\?v=9$/);
     assert.ok(!fs.readFileSync(file).equals(logo), "generic logo used for " + page);
     if (["saved","ticket","login","profile","play","chat","event-photos"].includes(page)) assert.match(html, /<meta name="robots" content="noindex, nofollow"/);
   }

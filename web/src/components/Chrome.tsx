@@ -765,7 +765,10 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
         <div className={footerStyles.mobileSlogan} aria-hidden="true"><span>FROM SOLO TO SQUAD.</span></div>
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
-          <div className={footerStyles.brandPanel}><p><span className={footerStyles.desktopTagline}>{CONFIG.tagline}</span><span className={footerStyles.mobileTagline}><span>Hosted meetups for</span>{" "}<span>people coming solo.</span></span></p>
+          <div className={footerStyles.brandPanel}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={footerStyles.desktopMark} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/brand/footer-logo.png"} width={112} height={112} loading="lazy" decoding="async" alt="Minglos" />
+            <p><span className={footerStyles.desktopTagline}>{CONFIG.tagline}</span><span className={footerStyles.mobileTagline}><span>Hosted meetups for</span>{" "}<span>people coming solo.</span></span></p>
             <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
               <Link prefetch={false} href="/events/">Find a meetup</Link>
               <Link prefetch={false} href="/saved/">Your plans &amp; passes</Link>
