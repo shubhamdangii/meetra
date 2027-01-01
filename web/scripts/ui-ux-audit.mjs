@@ -1514,7 +1514,10 @@ try {
      const header=p.locator('header.site-header');
      const bar=header.getByRole('navigation',{name:'Main',exact:true});
      const labels=['Plans','Ideas','Things to do','Games','Guides','Partner','Host','About'];
+     const navWidth=await header.locator('.nav.wrap').evaluate(el=>el.offsetWidth);
      async function verify(label){
+       await expect(header.locator('[data-minglos-wordmark]')).toHaveCSS('color','rgb(255, 255, 255)');
+       await expect.poll(()=>header.locator('.nav.wrap').evaluate(el=>el.offsetWidth)).toBe(navWidth);
        await expect(bar.locator('a')).toHaveText(labels);
        await expect(bar).toHaveCSS('backdrop-filter',/blur/);
        await expect(bar.getByRole('link',{name:label,exact:true})).toHaveAttribute('aria-current',/page|location/);
