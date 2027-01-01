@@ -15,6 +15,9 @@ const loginOnly=process.argv.includes('--login-only');
 const baselineTypography=process.argv.includes('--typography-baseline');
 const typographyOnly=baselineTypography||process.argv.includes('--typography-only');
 const readOnly=loginOnly||typographyOnly;
+const photoTeamSnapshot=process.argv.includes('--photo-team-snapshot');
+if(photoTeamSnapshot&&(!typographyOnly||baselineTypography||loginOnly))throw Error('Photo snapshot requires --typography-only');
+const teamSnapshots=new Map(), photoResponses=new Map();
 const engine=process.env.STAGING_AUDIT_BROWSER==='webkit'?'webkit':'chromium';
 const readRpc=new Set(['me','my_team_access','my_host','host_my_events','event_catalog_verification','site_cache_version','my_push_sub_registered','my_event_photo_albums','my_saved_event_watches','my_invites','my_discover_swipes','my_familiar_faces','my_familiar_faces_enabled','my_tribes','my_community_blocks','community_rooms','community_room','public_hosts','public_host_count','public_host','host_ratings','host_tag_counts','host_support_list','admin_host_applications','admin_host_support_list','admin_city_usage','admin_security_status','admin_security_history','admin_security_sessions','event_extras','event_signup_settings','event_signup_mode','event_preview_photos','my_host_whatsapp_preference','my_saved_alert_preference','my_shared_host_events','my_waitlist_position','my_waitlist_offer','my_booking_hold_deadline','my_booking_whatsapp','my_event_staff','my_event_location','my_partner_enquiries']);
 // Staff data views use these explicitly selected read RPCs. Restrict further
@@ -30,7 +33,13 @@ const clean=s=>String(s).replaceAll(pw,'[redacted]').replace(/eyJ[A-Za-z0-9_.-]+
 const check=async(name,fn)=>{try{const note=await fn();results.push({status:'PASS',name,note:note||''});console.log('PASS | '+name+(note?' | '+note:''));}catch(e){const note=clean(e.message||e);results.push({status:'FAIL',name,note});console.log('FAIL | '+name+' | '+note);}};
 const skip=(name,note)=>{results.push({status:'BLOCKED',name,note});console.log('BLOCKED | '+name+' | '+note);};
 const unwrap=({data,error})=>{if(error)throw Error((error.code||'')+' '+error.message);return data;};
-const rpc=async(a,n,p={})=>{if(typographyOnly&&!readRpc.has(n))throw Error('Read-only audit blocked RPC '+n);return unwrap(await a.client.rpc(n,p));};
+const rpc=async(a,n,p={})=>{
+ if(photoTeamSnapshot&&n==='my_team_access'){
+   const snapshot=teamSnapshots.get(a.role);assert.ok(snapshot,'No verified QA role snapshot');return [snapshot.team];
+ }
+ if(typographyOnly&&!readRpc.has(n))throw Error('Read-only audit blocked RPC '+n);
+ return unwrap(await a.client.rpc(n,p));
+};
 const deny=async(p)=>{const r=await p;assert.ok(r.error||r.data==null||(Array.isArray(r.data)&&r.data.length===0),'Unauthorized data/action was allowed');};
 const one=x=>Array.isArray(x)?x[0]:x;
 const roles={admin:'qa-a',subadmin:'qa-s',host:'qa-h',user:'qa-u'};
@@ -39,9 +48,25 @@ async function login(role,slug){
  const email=slug+'@example.invalid';
  const ctx=await browser.newContext({viewport:{width:typographyOnly?320:1366,height:850},serviceWorkers:'block',reducedMotion:typographyOnly?'reduce':'no-preference'});contexts.push(ctx);
  if(typographyOnly)await ctx.routeWebSocket('**/*',socket=>socket.close());
- await ctx.route('**/*',r=>{
+ await ctx.route('**/*',async r=>{
    const req=r.request(),u=new URL(req.url());
    if((readOnly && u.origin!==url && u.origin!==new URL(base).origin)||(u.hostname.endsWith('.supabase.co')&&u.origin!==url)||u.hostname==='minglos.in'||u.hostname.endsWith('.razorpay.com'))return r.abort();
+   if(photoTeamSnapshot&&u.origin===url&&u.pathname==='/rest/v1/rpc/my_team_access'){
+     // Never send this request to staging. Only serve the verified account's own membership metadata.
+     const snapshot=teamSnapshots.get(role);
+     if(!snapshot)return r.abort();
+     const cors={'access-control-allow-origin':new URL(base).origin,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, apikey, content-type, x-client-info, accept-profile, content-profile, prefer'};
+     if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+     if(req.method()!=='POST')return r.abort();
+     try{
+       const headers=await req.allHeaders();
+       const token=headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
+       const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString('utf8'));
+       if(claims.sub!==snapshot.authId)return r.abort();
+     }catch{return r.abort();}
+     photoResponses.set(role,(photoResponses.get(role)||0)+1);
+     return r.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify([snapshot.team])});
+   }
    if(typographyOnly && !['GET','HEAD','OPTIONS'].includes(req.method())){
      const auth=u.origin===url&&u.pathname==='/auth/v1/token'&&req.method()==='POST';
      const rpcName=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1];
@@ -62,10 +87,17 @@ async function login(role,slug){
    phase='session_wait';await page.waitForFunction(k=>{try{return !!JSON.parse(localStorage.getItem(k)||'null')?.access_token}catch{return false}},storageKey,{timeout:25000});
    phase='session_identity';const session=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),storageKey);
    assert.equal(session.user.email,email);
+   if(photoTeamSnapshot)assert.equal(session.user.id,teamSnapshots.get(role)?.authId,'QA login does not match snapshot identity');
    phase='profile_rpc';const client=createClient(url,key,{global:{headers:{Authorization:'Bearer '+session.access_token}},auth:{persistSession:false,autoRefreshToken:false}});
    const me=one(await rpc({client},'me'));
    assert.ok(me?.id,'Profile RPC did not return member');
-   sessions[role]={client,page,ctx,me,errors};
+   if(photoTeamSnapshot){
+     assert.equal(me.id,teamSnapshots.get(role)?.userId,'QA profile does not match snapshot');
+     await page.waitForFunction(()=>document.readyState!=='loading');
+     await page.waitForTimeout(500);
+     assert.ok(photoResponses.get(role)>0,'Browser did not receive verified snapshot');
+   }
+   sessions[role]={client,page,ctx,me,errors,role};
    if(readOnly)return report('authenticated');
  }catch{
    // Fixed labels/booleans and status/code allowlists only; never emit raw auth errors.
@@ -270,7 +302,32 @@ try{
    const stable=await q("select p.proname as name from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=any($1::text[]) group by p.proname having bool_and(p.provolatile in ('s','i'))",[[...readRpc]]);
    const allowed=new Set(stable.map(x=>x.name));
    for(const name of [...readRpc])if(!allowed.has(name))readRpc.delete(name);
-   for(const name of ['me','my_team_access','my_host'])assert.ok(readRpc.has(name),'Required read-only RPC not confirmed: '+name);
+   if(photoTeamSnapshot){
+     readRpc.delete('my_team_access');
+     // Strictly read-only snapshot: same membership metadata as the current RPC,
+     // without invoking its invite-claiming branch or changing actual authorization.
+     const rows=await q(`with members as (
+       select a.id auth_id,u.id user_id,lower(a.email) email,
+         exists(select 1 from private.admin_identity_bindings b join public.main_admin_emails m on m.email=b.email where b.auth_id=a.id and b.email=lower(a.email)) is_super,
+         exists(select 1 from public.sub_admin_invites i where i.email=lower(a.email)) pending_invite
+       from auth.users a join public.users u on u.auth_id=a.id
+       where lower(a.email)=any($1::text[]) and a.email_confirmed_at is not null and not u.is_banned
+     ) select *, case when is_super then (select coalesce(array_agg(slug order by slug),'{}'::text[]) from public.cities)
+       else (select coalesce(array_agg(city_slug order by city_slug),'{}'::text[]) from public.city_admins where user_id=members.user_id) end cities
+       from members`,[Object.values(roles).map(slug=>slug+'@example.invalid')]);
+     assert.equal(rows.length,4,'Expected four confirmed, eligible QA accounts');
+     for(const [role,slug] of Object.entries(roles)){
+       const row=rows.find(x=>x.email===slug+'@example.invalid');
+       assert.ok(row&&!row.pending_invite,'Missing QA member or unclaimed invite; snapshot unavailable');
+       assert.equal(row.is_super,role==='admin','Unexpected main admin membership');
+       assert.ok(Array.isArray(row.cities),'Unexpected city scope');
+       if(role==='subadmin')assert.ok(row.cities.includes('ahmedabad'),'Expected Ahmedabad city assignment');
+       if(role==='host'||role==='user')assert.equal(row.cities.length,0,'Unexpected staff membership');
+       teamSnapshots.set(role,{authId:row.auth_id,userId:row.user_id,team:{is_super:row.is_super,cities:row.cities}});
+     }
+     console.log('PHOTO QA: verified four read-only membership snapshots; live my_team_access blocked; actual login, server permissions and MFA unchanged.');
+   }
+   for(const name of photoTeamSnapshot?['me','my_host']:['me','my_team_access','my_host'])assert.ok(readRpc.has(name),'Required read-only RPC not confirmed: '+name);
  }
  if(readOnly)await db.query('rollback');
  if(!readOnly){
@@ -286,7 +343,7 @@ try{
  for(const r of Object.keys(roles)){
    const a=sessions[r];
    if(!a){skip('Role UI '+r,'Login failed');continue;}
-   await check('Role access '+r,async()=>{
+   await check((photoTeamSnapshot?'Role membership snapshot (not live authorization) ':'Role access ')+r,async()=>{
      const team=one(await rpc(a,'my_team_access')),host=await rpc(a,'my_host');
      assert.equal(!!team?.is_super,r==='admin');
      assert.equal(!!host,r==='host');
@@ -360,6 +417,7 @@ finally{
  for(const ctx of contexts)await ctx.close().catch(()=>{});
  await browser?.close();
  await db.end().catch(()=>{});
+ if(photoTeamSnapshot)console.log('PHOTO QA: simulated team-access responses only; no live role-access claim. Counts by role '+JSON.stringify(Object.fromEntries(photoResponses)));
  console.log('AUDIT SUMMARY '+JSON.stringify(results.reduce((acc,r)=>(acc[r.status]=(acc[r.status]||0)+1,acc),{})));
  if(results.some(r=>r.status==='FAIL'||r.name.startsWith('Audit setup')||r.name.startsWith('Role UI')&&r.status==='BLOCKED'))process.exitCode=1;
 }
