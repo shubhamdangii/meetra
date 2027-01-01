@@ -421,7 +421,7 @@ function TabBar({ active, compact = false }: { active: string; compact?: boolean
 }
 
 /** Phone menu (☰): everything that isn't in the tab bar. */
-function MobileMenu({ compact = false, hideOnPhone = false, headerTrigger = false }: { compact?: boolean; hideOnPhone?: boolean; headerTrigger?: boolean }) {
+function MobileMenu({ desktopExplore = false, compact = false, hideOnPhone = false, headerTrigger = false }: { desktopExplore?: boolean; compact?: boolean; hideOnPhone?: boolean; headerTrigger?: boolean }) {
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
   const host = useHostIdentity(); const hostSt = host?.status; const isHost = hostSt === "active";
@@ -457,7 +457,7 @@ function MobileMenu({ compact = false, hideOnPhone = false, headerTrigger = fals
     };
   }, [open, compact]);
   const items = [
-    ...(compact ? [["⌂", "Home", "Featured meetups", "/"], ["◇", "Explore meetups", "Find your next plan", "/events/"], ["↗", "Things to do", "Explore your city", "/#around-city"]] : []),
+    ...(compact ? [["⌂", "Home", "Featured meetups", "/"], ["◇", "Explore meetups", "Find your next plan", "/events/"], ["↗", "Things to do", "Explore your city", "/#around-city"]] : (desktopExplore ? [["◇", "Explore meetups", "Find your next plan", "/events/"]] : [])),
     ...(isHost ? [["🎙️", "Host Dashboard", "Manage your events", HOST_DASHBOARD], ...(hostProfileHref ? [["👤", "My Host Profile", "View your public host profile", hostProfileHref]] : []), ["＋", "Create an Event", "Propose your next event", HOST_CREATE]] : []),
     ["🔥", "Discover", "Swipe through plans", "/swipe/"], ["🎲", "Party games", "Decks, Mafia, Undercover…", "/games/"],
     ["📸", "Past nights", "Photos and stories", "/past/"],
@@ -621,7 +621,9 @@ function usePageStart(path: string) {
 /** Homepage-only glass navigation. Keep actual location separate from hover/focus
  * so the sliding highlight does not change aria-current or the link destinations. */
 function HomeGlassNav({ hostSt }: { hostSt: ReturnType<typeof useHostStatus> }) {
-  const [location, setLocation] = useState("#deck");
+  const path = usePathname();
+  const home = path === "/";
+  const [section, setLocation] = useState("#deck");
   const [hover, setHover] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
@@ -635,19 +637,22 @@ function HomeGlassNav({ hostSt }: { hostSt: ReturnType<typeof useHostStatus> }) 
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("popstate", sync);
     };
-  }, []);
+  }, [home]);
   const items = [
     ["#deck", "Plans"], ["/swipe/", "Ideas"], ["#around-city", "Things to do"],
     ["/games/", "Games"], ["/guides/", "Guides"], ["/partners/", "Partner"],
     [hostSt === "active" ? HOST_DASHBOARD : "/host/", hostSt === "active" ? "Host Dashboard" : "Host"],
     ["/about/", "About"],
   ];
+  const location = home ? section : items.find(([href]) =>
+    !href.startsWith("#") && path.split("/")[1] === href.split("/")[1]
+  )?.[0];
   const preview = hover ?? focus;
   const highlighted = items.some(([href]) => href === preview) ? preview : location;
   useLayoutEffect(() => {
     const bar = nav.current;
     const link = bar?.querySelector<HTMLElement>("[data-glass-active]");
-    if (!bar || !link) return;
+    if (!bar || !link) { setBox(null); return; }
     const measure = () => {
       const next = { x: link.offsetLeft, y: link.offsetTop, width: link.offsetWidth, height: link.offsetHeight };
       setBox(prev => prev && Object.keys(next).every(key => prev[key as keyof typeof next] === next[key as keyof typeof next]) ? prev : next);
@@ -663,8 +668,8 @@ function HomeGlassNav({ hostSt }: { hostSt: ReturnType<typeof useHostStatus> }) 
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocus(null); }}>
     {box && <span aria-hidden="true" className="home-nav-glass"
       style={{ width: box.width, height: box.height, transform: `translate3d(${box.x}px,${box.y}px,0)` }} />}
-    {items.map(([href, label]) => <Link key={href} href={href}
-      aria-current={href === location ? href === "#deck" ? "page" : "location" : undefined}
+    {items.map(([href, label]) => <Link key={href} href={!home && href.startsWith("#") ? "/" + href : href}
+      aria-current={href === location ? href === "#around-city" ? "location" : "page" : undefined}
       data-glass-active={href === highlighted ? "" : undefined}
       onPointerEnter={e => { if (e.pointerType === "mouse") { setFocus(null); setHover(href); } }}
       onFocus={e => {
@@ -672,7 +677,7 @@ function HomeGlassNav({ hostSt }: { hostSt: ReturnType<typeof useHostStatus> }) 
         if (keyboard) setHover(null);
         setFocus(keyboard ? href : null);
       }}
-      onClick={() => { if (href.startsWith("#")) setLocation(href); }}>
+      onClick={() => { if (home && href.startsWith("#")) setLocation(href); }}>
       <span className="home-nav-label">{label}</span>
     </Link>)}
   </nav>;
@@ -690,6 +695,15 @@ export function Header() {
   const customerTheme = !team && !/^\/(admin|host|chat)(?:\/|$)/.test(path ?? "") ? (path?.split("/")[1] || "home") : undefined;
   const compact = !team && !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? "");
   const hostSt = useHostStatus();
+  const [desktop, setDesktop] = useState(false);
+  useLayoutEffect(() => {
+    const query = matchMedia("(min-width: 821px)");
+    const update = () => setDesktop(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const glass = home || (desktop && (!/^\/(admin|host|chat)(?:\/|$)/.test(path) || (!team && /^\/host\/?$/.test(path) && hostSt !== "active")));
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 8);
@@ -698,10 +712,10 @@ export function Header() {
   }, []);
   return (
     <>
-      <header data-customer-theme={customerTheme} data-customer-ui={customerUi ? "" : undefined} className={`site-header ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
+      <header data-customer-theme={customerTheme} data-customer-ui={customerUi ? "" : undefined} className={`site-header ${glass ? "mg-desktop-glass" : ""} ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
         <div className="wrap nav">
           <Logo animated />
-          {home ? <HomeGlassNav hostSt={hostSt} /> : <nav className="nav-links" aria-label="Main">
+          {glass ? <HomeGlassNav hostSt={hostSt} /> : <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
               <Link prefetch={false} scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
@@ -712,9 +726,9 @@ export function Header() {
           </nav>}
           <div className="nav-right">
             {!(path ?? "").startsWith("/admin") && <CityPicker />}
-            {home && <Link prefetch={false} href="/saved/" className="home-plans"><Icon d={I.plans} />My plans</Link>}
+            {glass && <Link prefetch={false} href="/saved/" aria-current={active === "saved" ? "page" : undefined} className="home-plans"><Icon d={I.plans} />My plans</Link>}
             <div className="mg-account-slot"><AccountSlot /></div>
-            <MobileMenu hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />
+            <MobileMenu desktopExplore={desktop && glass} hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />
           </div>
         </div>
       </header>

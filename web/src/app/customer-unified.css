@@ -123,20 +123,20 @@ body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.accoun
 /* Desktop/tablet: the same sapphire header and quiet footer as the phone.
    Keep current links, breakpoints, logo and all click/keyboard behavior. */
 @media(min-width:768px) {
-  body header.site-header[data-customer-theme]:not(.home-header) {
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) {
     background:linear-gradient(118deg,#234a85,#2d65ad);color:#fff;
     border-bottom-color:transparent;box-shadow:0 4px 14px #1534571b;
   }
-  body header.site-header[data-customer-theme]:not(.home-header) [data-minglos-wordmark] {color:#fff}
-  body header.site-header[data-customer-theme]:not(.home-header) .nav-links > a,
-  body header.site-header[data-customer-theme]:not(.home-header) .nav-links > .more-nav > button {color:#fff}
-  body header.site-header[data-customer-theme]:not(.home-header) .nav-links > a:hover {background:#ffffff24;color:#fff}
-  body header.site-header[data-customer-theme]:not(.home-header) .nav-pill {background:#153457;box-shadow:none}
-  body header.site-header[data-customer-theme]:not(.home-header) .nav-right :is(.city-btn,.login-btn,.avatar-btn,.menu-btn) {
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) [data-minglos-wordmark] {color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) .nav-links > a,
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) .nav-links > .more-nav > button {color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) .nav-links > a:hover {background:#ffffff24;color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) .nav-pill {background:#153457;box-shadow:none}
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) .nav-right :is(.city-btn,.login-btn,.avatar-btn,.menu-btn) {
     color:#fff;border:1px solid #ffffff72;background:#153457;
   }
-  body header.site-header[data-customer-theme]:not(.home-header) .city-btn :is(.city-label,.city-part,.caret) {color:#fff}
-  body header.site-header[data-customer-theme]:not(.home-header) :is(.account-menu,.more-pop) {color:#153457;background:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) .city-btn :is(.city-label,.city-part,.caret) {color:#fff}
+  body header.site-header[data-customer-theme]:not(.home-header,.mg-desktop-glass) :is(.account-menu,.more-pop) {color:#153457;background:#fff}
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer {
     --olive:#edf5fc;--footer-surface:#fff;--footer-text:#254867;--footer-heading:#234a85;
     --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
@@ -184,7 +184,7 @@ body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .game-filte
 body:has(header.site-header[data-customer-theme="games"]) #main [data-ui-polish="games"] .games-hero h1 {color:#153457}
 
 /* Keep the staging warning legible above the customer header. */
-body:has(header[data-customer-theme]) > div[role="status"]:first-child:has(+ .skip-to-content) {
+body:has(header[data-customer-theme]) > div[role="status"]:has(+ .skip-to-content) {
   background:#153457 !important;
   text-wrap:balance;
 }
@@ -221,4 +221,93 @@ body:has(header[data-customer-theme]) #main :is(.pf-premium,.hp2,.page-hero,[dat
   body:has(header[data-customer-theme]) #main :is(.pf-premium,.hp2,[data-ui-polish="about"],[data-ui-polish="legal"],[data-ui-polish="guide-article"]) :is([id],input,select,textarea,summary) {
     scroll-margin-block:90px calc(90px + env(safe-area-inset-bottom,0px));
   }
+}
+
+/* The landing menu also needs its layout when a visitor opens a deep link
+   directly, without downloading the landing page's route-specific styles. */
+@media (min-width:821px) {
+  body .site-header.mg-desktop-glass {
+    --display:var(--font-home-heading),Arial,sans-serif;
+    --body:var(--font-home-body),Arial,sans-serif;
+    --sheet:92%;--forest:#234a85;
+    color:white;font-family:var(--body);
+  }
+  body .site-header.mg-desktop-glass:not(.home-header) {
+    background:radial-gradient(ellipse at 78% 8%,#639add88,transparent 60%),linear-gradient(125deg,#234a85,#2d65ad 58%,#3e7fc3);
+    background-size:100vw 100vh;border-bottom:0;
+  }
+  body header.site-header.mg-desktop-glass .nav.wrap {
+    width:var(--sheet);
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+    gap: 6px;
+    min-height: 68px;
+    height: auto;
+    position: relative;
+    padding:10px 4px 0;row-gap:4px;pointer-events:auto;
+  }
+  body header.site-header.mg-desktop-glass .nav .logo { grid-column: 2; grid-row: 1; justify-self: center; }
+  body header.site-header.mg-desktop-glass .nav .logo img { width: clamp(66px,21vw,100px); height: 52px; filter: drop-shadow(0 2px 4px #122b163d); }
+  body header.site-header.mg-desktop-glass .nav .nav-right { grid-column: 3; grid-row: 1; margin: 0; position: static; justify-content: flex-end; }
+  body header.site-header.mg-desktop-glass .nav .nav-right .city-select { position: absolute; left: 0; max-width: calc(50% - 48px); }
+  body header.site-header.mg-desktop-glass .nav .nav-right .city-btn {
+    display: flex; align-items: center; gap: 5px; padding: 4px 0;
+    color: white; border: 0; background: transparent; border-radius: 10px;
+    justify-content: flex-start; text-align: left; min-width: 0; min-height: 44px;
+  }
+  body header.site-header.mg-desktop-glass .nav .city-btn .city-pin { color: #fff; width: 18px; height: 18px; flex: none; }
+  body header.site-header.mg-desktop-glass .nav .city-btn .caret { display: inline; color: #fff; }
+  body header.site-header.mg-desktop-glass .nav .city-btn .city-label { text-align: left; line-height: 1.25; }
+  body header.site-header.mg-desktop-glass .nav .city-btn .city-part { color: white; max-width: none; }
+  body header.site-header.mg-desktop-glass .nav .city-btn:hover .city-label { text-decoration: underline; text-underline-offset: 3px; }
+  body header.site-header.mg-desktop-glass .nav .nav-right .mg-account-slot { flex: none; }
+    body header.site-header.mg-desktop-glass .nav .city-btn .city-label::before {
+      content: "Your city"; display: block; color: #eaf2fd; font-size: 11px; font-weight: 500;
+    }
+
+    body header.site-header.mg-desktop-glass .nav .nav-right .city-select { top: 14px; }
+    body header.site-header.mg-desktop-glass .nav .nav-links { grid-row: 2; grid-column: 1/-1; justify-self: center; }
+    body header.site-header.mg-desktop-glass .nav .home-plans {
+      display: inline-flex; align-items: center; gap: 7px; padding: 0 16px;
+      white-space: nowrap; font-size: 14px; font-weight: 650;
+    }
+    body header.site-header.mg-desktop-glass .home-plans svg { width: 18px; height: 18px; }
+    body header.site-header.mg-desktop-glass .nav .nav-right .login-btn { font-size: 14px; }
+
+  body header.site-header.mg-desktop-glass .nav .menu-btn { display:grid; place-items:center; width:44px; height:44px; }
+  body header.site-header.mg-desktop-glass .nav .menu-btn svg { width:21px; }
+  body header.site-header.mg-desktop-glass .nav .nav-links {
+    display:flex; position:relative; grid-row:2; grid-column:1/-1; justify-self:center; max-width:100%;
+    overflow:auto; scrollbar-width:none; padding:4px; gap:2px;
+    box-shadow:inset 0 1px 1px #ffffff62,inset 0 -1px 1px #ffffff12,0 3px 12px #234c781a;
+    backdrop-filter:blur(16px);
+    border:1px solid #ffffff60; border-radius:50px; margin:0 auto 8px;
+  }
+  body header.site-header.mg-desktop-glass .nav .nav-links>a { color:white; padding:0 14px; white-space:nowrap; display:flex; align-items:center; justify-content:center; flex:none; position:relative; min-height:36px; font:500 14px/1.25 var(--display); background:none; }
+  .home-nav-label {position:relative;z-index:1}
+
+  .home-nav-glass {position:absolute;top:0;left:0;border-radius:999px;background:linear-gradient(145deg,#fff,#f1f7fc);box-shadow:0 2px 6px #234c7820,inset 0 1px 1px #fff;pointer-events:none;transition:transform .28s cubic-bezier(.2,.75,.2,1),width .28s cubic-bezier(.2,.75,.2,1)}
+    body header.site-header.mg-desktop-glass .nav .nav-right {gap:8px}
+    body header.site-header.mg-desktop-glass .nav .nav-links {margin-bottom:12px}
+
+  body header.site-header.mg-desktop-glass .nav .nav-right :is(.city-btn,.city-part,.caret,.city-pin) {color:#fff}
+  body header.site-header.mg-desktop-glass .nav .city-btn .city-label::before {color:#eaf2fd}
+  body header.site-header.mg-desktop-glass .nav .nav-right :is(.menu-btn,.avatar-btn),
+  body header.site-header.mg-desktop-glass .nav .home-plans {background:#f1f7fc;color:#234a85;border-color:#d7e4f5}
+  body header.site-header.mg-desktop-glass .nav :is(.city-btn,.logo,.menu-btn,.login-btn,.avatar-btn,.home-plans,.nav-links a):focus-visible {outline-color:#fff;outline-offset:2px}
+  body header.site-header.mg-desktop-glass .nav .nav-links {background:linear-gradient(165deg,#13345a9e,#13345a78);border-color:#ffffff78}
+  body header.site-header.mg-desktop-glass .nav .nav-right .city-btn {background:#173f72;color:#fff;border-color:#ffffff78}
+  body header.site-header.mg-desktop-glass .nav .nav-right .city-btn :is(.city-part,.caret,.city-pin) {color:#fff}
+  body header.site-header.mg-desktop-glass .nav .nav-right .login-btn {
+    min-height:44px;padding-inline:20px;background:white;color:#234a85;border:0;border-radius:30px;
+  }
+  body header.site-header.mg-desktop-glass .nav .nav-right :is(.avatar-btn,.menu-btn,.home-plans) {
+    border:1px solid #d7e4f5;border-radius:40px;min-height:44px;min-width:44px;
+  }
+  body header.site-header.mg-desktop-glass .nav .nav-links > a:is(:hover,[aria-current]) {background:none;color:white}
+  body header.site-header.mg-desktop-glass .nav .nav-links > a[data-glass-active] {color:#234a85}
+  body header.site-header.mg-desktop-glass .nav .nav-links:not([data-glass-ready]) > a[data-glass-active] {background:white}
+  body header.site-header.mg-desktop-glass .nav .home-plans[aria-current] {box-shadow:0 0 0 2px #fff}
+  @media(min-width:1100px) {body .site-header.mg-desktop-glass {--sheet:min(68%,1228px)}}
+  @media(prefers-reduced-motion:reduce) {.home-nav-glass {transition:none}}
 }

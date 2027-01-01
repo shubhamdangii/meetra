@@ -1506,6 +1506,42 @@ try {
      assert.deepEqual(errors,[]);
    }finally{await ctx.close()}
  });
+ // Follow the actual desktop menu across client navigation and direct loads.
+ await check('Landing navbar persists across laptop routes',async()=>{
+   const ctx=await context(1366,true,false,1,'schedule');
+   try {
+     const p=await open(ctx,'');
+     const header=p.locator('header.site-header');
+     const bar=header.getByRole('navigation',{name:'Main',exact:true});
+     const labels=['Plans','Ideas','Things to do','Games','Guides','Partner','Host','About'];
+     async function verify(label){
+       await expect(bar.locator('a')).toHaveText(labels);
+       await expect(bar).toHaveCSS('backdrop-filter',/blur/);
+       await expect(bar.getByRole('link',{name:label,exact:true})).toHaveAttribute('aria-current',/page|location/);
+       await expect(header.locator('.home-plans')).toBeVisible();
+       await expect(bar.locator('.home-nav-glass')).toBeVisible();
+       assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Laptop menu clipped');
+     }
+     await verify('Plans');
+     for(const [label,route] of [['Games','games/'],['Ideas','swipe/'],['Guides','guides/'],['Partner','partners/'],['About','about/']]){
+       await bar.getByRole('link',{name:label,exact:true}).click();
+       await expect(p).toHaveURL(new URL(route,base).href);
+       await verify(label);
+     }
+     await p.reload({waitUntil:'domcontentloaded'});await verify('About');
+     await p.goBack();await verify('Partner');
+     await bar.getByRole('link',{name:'Things to do',exact:true}).click();
+     await expect(p).toHaveURL(new URL('#around-city',base).href);
+     await verify('Things to do');
+     await header.locator('.home-plans').click();
+     await expect(p).toHaveURL(new URL('saved/',base).href);
+     await expect(header.locator('.home-plans')).toHaveAttribute('aria-current','page');
+     await expect(bar.locator('a')).toHaveText(labels);
+     await bar.getByRole('link',{name:'Plans',exact:true}).click();
+     await expect(p).toHaveURL(new URL('#deck',base).href);
+     await verify('Plans');
+   } finally {await ctx.close()}
+ });
  // Remaining customer visual consistency on native phone profiles and wider screens.
  // Read-only synthetic catalogue/auth fixtures. No provider, seat or data writes.
  const customerProfiles = [
