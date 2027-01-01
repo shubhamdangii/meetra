@@ -1440,7 +1440,7 @@ try {
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-phone-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
      phase='send code'; await send.click();
      await expect(card.getByLabel('Verification code')).toBeVisible();
-     assert.equal(calls[0].body.phone,'+919876543210'); assert.equal(calls[0].body.create_user,false); assert.equal(calls[0].body.channel,'sms');
+     assert.equal(calls[0].body.phone,'+919876543210'); assert.equal(calls[0].body.create_user,true,'WhatsApp OTP must allow both first-time signup and existing-account login'); assert.equal(calls[0].body.channel,'sms');
      await expect(card.getByRole('button',{name:/Resend in/})).toBeDisabled();
      await card.getByLabel('Verification code').fill('12345'); await card.getByRole('button',{name:'Verify and continue'}).click();
      await expect(card.getByRole('status').filter({hasText:'Enter the 6-digit code'})).toBeVisible();
@@ -1463,6 +1463,58 @@ try {
    }catch(e){
      if(p&&process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-failure-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'}).catch(()=>{});
      throw Error(phase+' | '+e.message);
+   }finally{await ctx.close()}
+ });
+ for (const existing of [false,true]) await check('Renflair '+(existing?'existing member keeps session and destination':'new WhatsApp member enters welcome without email'),async()=>{
+   const ctx=await context(390,true,true);
+   const id=existing?'10000000-0000-4000-8000-000000000071':'10000000-0000-4000-8000-000000000072';
+   const memberId=existing?'20000000-0000-4000-8000-000000000071':'20000000-0000-4000-8000-000000000072';
+   const phone=existing?'919876543210':'919876543211';
+   const user={id,phone,aud:'authenticated',role:'authenticated',created_at:existing?'2024-01-01T00:00:00Z':new Date().toISOString(),phone_confirmed_at:new Date().toISOString(),app_metadata:{provider:existing?'email':'phone',providers:existing?['email','phone']:['phone']},user_metadata:{},...(existing?{email:'existing-fixture@example.invalid',email_confirmed_at:'2024-01-01T00:00:00Z'}:{})};
+   const avatar=existing?new URL('images/brand/compact.webp',base).href:null, me={id:memberId,display_name:existing?'Existing Fixture':'New member',city_slug:existing?'ahmedabad':null,avatar_url:avatar,profile_score:existing?70:10,role:'member',is_host:false,profile_complete:existing,phone_verified:true,email_verified:existing};
+   const priv={full_name:existing?'Existing Fixture':null,phone:'+'+phone,email:user.email??null,instagram_url:null};
+   const calls=[],errors=[];
+   try {
+     await ctx.route('**/*',async r=>{
+       const req=r.request(),url=new URL(req.url());
+       if(!url.hostname.endsWith('.supabase.co'))return r.fallback();
+       const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':req.headers()['access-control-request-headers']||'*','Access-Control-Allow-Methods':'GET,POST,HEAD,OPTIONS'};
+       if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+       const endpoint=url.pathname.split('/').pop();
+       if(url.pathname.includes('/auth/v1/')){
+         if(endpoint==='otp'){calls.push(['otp',req.postDataJSON()]);return r.fulfill({status:200,headers,json:{}})}
+         if(endpoint==='verify'){
+           calls.push(['verify',req.postDataJSON()]);
+           const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url'),exp=Math.floor(Date.now()/1000)+3600;
+           return r.fulfill({status:200,headers,json:{access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:id,role:'authenticated',aud:'authenticated',exp,aal:'aal1',session_id:id})+'.fixture',refresh_token:'synthetic-whatsapp',expires_in:3600,expires_at:exp,token_type:'bearer',user}});
+         }
+         if(endpoint==='user'&&req.method()==='GET')return r.fulfill({status:200,headers,json:user});
+       }
+       const fixture={me,user_private:priv,users:{...me,avatar_url:avatar},my_team_access:null,my_host:null,plan_requests:[]};
+       if(Object.hasOwn(fixture,endpoint))return r.fulfill({status:200,headers,json:fixture[endpoint]});
+       return r.fallback();
+     });
+     const p=await open(ctx,'login/#whatsapp-test');p.on('pageerror',e=>errors.push(e.message));
+     const card=p.locator('.login-layout .auth-card'),wa=card.getByRole('button',{name:'Continue with WhatsApp'});
+     await expect(card.getByRole('heading',{name:'Log in or sign up'})).toBeVisible({timeout:15000});
+     if(!await wa.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1');return}
+     await wa.click();await card.getByLabel('WhatsApp number').fill(phone.slice(2));
+     await card.getByRole('button',{name:'Send WhatsApp code'}).click();
+     await expect(card.getByLabel('Verification code')).toBeVisible();
+     assert.equal(calls[0][1].create_user,true,'Native phone OTP must support safe first-time signup');
+     assert.equal(calls[0][1].phone,'+'+phone);
+     await card.getByLabel('Verification code').fill('012345');await card.getByRole('button',{name:'Verify and continue'}).click();
+     if(existing) await expect(p).toHaveURL(/\/events\//,{timeout:20000});
+     else {
+       await expect(p).toHaveURL(/\/profile\/\?welcome=1/,{timeout:20000});
+       await expect(p.getByRole('heading',{name:'Complete your profile'})).toBeVisible();
+       await expect(p.getByLabel('WhatsApp number')).toHaveAttribute('readonly','');
+       await p.getByRole('button',{name:'Skip for now'}).click();
+       await expect(p).toHaveURL(/\/events\//,{timeout:20000});
+     }
+     const stored=await p.evaluate(()=>Object.keys(localStorage).filter(k=>/^sb-.*-auth-token$/.test(k)).map(k=>JSON.parse(localStorage.getItem(k)).user?.id));
+     assert.ok(stored.length&&stored.every(v=>v===id),'OTP session must remain the verified identity');
+     assert.deepEqual(calls.map(c=>c[0]),['otp','verify']); assert.deepEqual(errors,[]);
    }finally{await ctx.close()}
  });
  await check('Renflair profile rejects mismatched OTP session',async()=>{
