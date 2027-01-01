@@ -271,7 +271,7 @@ function HostApply({ rev }: { rev: number }) {
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
                   <h1 id="host-apply-title">Host your own <span className="serif">meetup.</span></h1>
                   <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
-                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
+                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application" onClick={(event) => { if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) requestAnimationFrame(() => questionRef.current?.focus({ preventScroll: true })); }}>Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
                   <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>
                 </div>
                 <div className="creator-hero-visual" aria-label="Minglos plans in your city">
@@ -282,6 +282,43 @@ function HostApply({ rev }: { rev: number }) {
                     </figure>)}
                   </> : <div className="creator-visual-note"><span aria-hidden="true">✳</span><b>Good plans start with one idea.</b><small>Bring your people together in {cityName}.</small></div>}
                 </div>
+              </section>
+
+              <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" tabIndex={-1} aria-labelledby="host-application-title" onSubmit={submit} noValidate>
+                <div className="host-wizard-top"><span className="eyebrow">IRL Host application</span><Link className="host-wizard-time" href="/safety/#contact">Need help?</Link></div>
+                <div className="host-wizard-progress">
+                  <div><b>Step {step + 1} of {QUESTIONS.length}</b><span>{Math.round(step / QUESTIONS.length * 100)}% completed</span></div>
+                  <progress aria-label="Application form progress" value={step} max={QUESTIONS.length} />
+                </div>
+                <div className="host-wizard-question" key={question.key}>
+                  <h2 id="host-application-title" ref={questionRef} tabIndex={-1}>{question.title}</h2>
+                  <p id="h-question-hint" className="muted">{question.key === "phone" && phoneLocked ? "Your verified number. Change it from your profile." : question.hint}</p>
+                  <div className="field">
+                    {question.key === "name" && <><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} placeholder="Enter your full name" value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-question-hint h-err" : "h-question-hint"} /></>}
+                    {question.key === "city" && <><label htmlFor="h-city">City <span aria-hidden="true">*</span></label><select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-question-hint h-err" : "h-question-hint"} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => { const summary = cityEventSummary(c.slug); return <option key={c.slug} value={c.slug}>{c.name}{summary ? `, ${summary}` : ""}</option>; })}</select></>}
+                    {question.key === "phone" && <><label htmlFor="h-phone">Mobile number <span aria-hidden="true">*</span></label><div className="host-phone"><span>+91</span><input id="h-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={17} placeholder="98765 43210" value={f.phone} onChange={set("phone")} required readOnly={phoneLocked} aria-invalid={bad === "phone" || undefined} aria-describedby={bad === "phone" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
+                    {question.key === "email" && <><label htmlFor="h-email">Email <small className="muted">(optional)</small></label><input id="h-email" type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set("email")} aria-invalid={bad === "email" || undefined} aria-describedby={bad === "email" ? "h-question-hint h-err" : "h-question-hint"} /></>}
+                    {question.key === "instagram" && <><label htmlFor="h-insta">Instagram username <small className="muted">(optional)</small></label><div className="host-phone"><span>@</span><input id="h-insta" autoCapitalize="none" maxLength={60} placeholder="yourname" value={f.instagram} onChange={set("instagram")} aria-invalid={bad === "instagram" || undefined} aria-describedby={bad === "instagram" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
+                    {question.key === "reason" && <><label htmlFor="h-why">Your reason <small className="muted">(optional)</small></label><textarea id="h-why" aria-describedby="h-question-hint" rows={4} maxLength={500} placeholder="I'd love to host..." value={f.reason} onChange={set("reason")} /><small className="muted host-wizard-count">{f.reason.length}/500</small></>}
+                  </div>
+                  {err && <p id="h-err" className="form-msg err" role="alert">{err}</p>}
+                </div>
+                <div className="host-wizard-actions">
+                  <button className="btn btn-white" type="button" disabled={busy || step === 0} onClick={() => go(step - 1)}>← Back</button>
+                  <button className="btn btn-sun" type="submit" disabled={busy}>{busy ? "Sending…" : last ? "Submit application →" : "Continue →"}</button>
+                </div>
+                {question.optional && !last && <button className="host-wizard-skip linkish" type="button" disabled={busy} onClick={() => { setF(x => ({ ...x, [question.key]: "" })); go(step + 1); }}>Skip for now</button>}
+                {last && <p className="fine">Your reason is optional. You can submit without adding one.</p>}
+                {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link> when you submit.</> : "You'll log in first to complete your application."}</p>}
+              </motion.form>
+
+              <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
+                <div className="creator-section-heading"><h2 id="creator-how-title">How to become a host</h2></div>
+                <ol className="creator-timeline">
+                  <li><span>1</span><div><b>Applied</b><small>Share your name, city and mobile number. Email, Instagram and your reason are optional.</small></div></li>
+                  <li><span>2</span><div><b>Call</b><small>Talk with the Minglos team about hosting.</small></div></li>
+                  <li><span>3</span><div><b>Approved</b><small>Once a Minglos admin approves you, your Host Desk opens.</small></div></li>
+                </ol>
               </section>
 
               {(upcomingRealCount > 0 || (hostCount.loaded && hostCount.data > 0)) && <section className="creator-live-stats" aria-label="Minglos in your city">
@@ -307,16 +344,7 @@ function HostApply({ rev }: { rev: number }) {
                 </Link>)}</div>
               </section>}
 
-              <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
-                <div className="creator-section-heading"><h2 id="creator-how-title">How to become a host</h2></div>
-                <ol className="creator-timeline">
-                  <li><span>1</span><div><b>Applied</b><small>Share your name, city and mobile number. Email, Instagram and your reason are optional.</small></div></li>
-                  <li><span>2</span><div><b>Call</b><small>Talk with the Minglos team about hosting.</small></div></li>
-                  <li><span>3</span><div><b>Approved</b><small>Once a Minglos admin approves you, your Host Desk opens.</small></div></li>
-                </ol>
-              </section>
-
-              {realReviews.length > 0 && <section className="creator-section creator-reviews" aria-labelledby="creator-reviews-title">
+{realReviews.length > 0 && <section className="creator-section creator-reviews" aria-labelledby="creator-reviews-title">
                 <div className="creator-section-heading"><span className="eyebrow">Guest notes</span><h2 id="creator-reviews-title">The little moments stay with people.</h2><p>Real feedback from guests at Minglos plans.</p></div>
                 <div className="creator-review-grid">{realReviews.map((review, i) => <figure key={`${review.plan_ref}-${review.created_at}-${i}`}><span aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(Math.max(0, Math.min(5, review.rating)))}</span><blockquote>“{review.comment}”</blockquote><figcaption>{review.first_name}{review.event_title ? ` · ${review.event_title}` : " · Minglos guest"}</figcaption></figure>)}</div>
               </section>}
@@ -327,37 +355,6 @@ function HostApply({ rev }: { rev: number }) {
                 <details className="host-apply-faq"><summary>What happens after I apply?</summary><p>The Minglos team reviews your application and contacts you for a quick conversation and verification.</p></details>
                 <details className="host-apply-faq"><summary>Can I host in my city?</summary><p>Choose any city currently available in the application form. If your city isn’t listed, contact the team and tell us where you’d like to host.</p></details>
               </section>
-
-              
-
-            <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" aria-labelledby="host-application-title" onSubmit={submit} noValidate>
-              <div className="host-wizard-top"><span className="eyebrow">IRL Creator application</span><Link className="host-wizard-time" href="/safety/#contact">Need help?</Link></div>
-              <div className="host-wizard-progress">
-                <div><b>Step {step + 1} of {QUESTIONS.length}</b><span>{Math.round(step / QUESTIONS.length * 100)}% completed</span></div>
-                <progress aria-label="Application form progress" value={step} max={QUESTIONS.length} />
-              </div>
-              <div className="host-wizard-question" key={question.key}>
-                <span className="host-wizard-number" aria-hidden="true">{String(step + 1).padStart(2, "0")}</span>
-                <h2 id="host-application-title" ref={questionRef} tabIndex={-1}>{question.title}</h2>
-                <p id="h-question-hint" className="muted">{question.key === "phone" && phoneLocked ? "Your verified number. Change it from your profile." : question.hint}</p>
-                <div className="field">
-                  {question.key === "name" && <><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} placeholder="Enter your full name" value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-question-hint h-err" : "h-question-hint"} /></>}
-                  {question.key === "city" && <><label htmlFor="h-city">City <span aria-hidden="true">*</span></label><select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-question-hint h-err" : "h-question-hint"} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => { const summary = cityEventSummary(c.slug); return <option key={c.slug} value={c.slug}>{c.name}{summary ? `, ${summary}` : ""}</option>; })}</select></>}
-                  {question.key === "phone" && <><label htmlFor="h-phone">Mobile number <span aria-hidden="true">*</span></label><div className="host-phone"><span>+91</span><input id="h-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={17} placeholder="98765 43210" value={f.phone} onChange={set("phone")} required readOnly={phoneLocked} aria-invalid={bad === "phone" || undefined} aria-describedby={bad === "phone" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
-                  {question.key === "email" && <><label htmlFor="h-email">Email <small className="muted">(optional)</small></label><input id="h-email" type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set("email")} aria-invalid={bad === "email" || undefined} aria-describedby={bad === "email" ? "h-question-hint h-err" : "h-question-hint"} /></>}
-                  {question.key === "instagram" && <><label htmlFor="h-insta">Instagram username <small className="muted">(optional)</small></label><div className="host-phone"><span>@</span><input id="h-insta" autoCapitalize="none" maxLength={60} placeholder="yourname" value={f.instagram} onChange={set("instagram")} aria-invalid={bad === "instagram" || undefined} aria-describedby={bad === "instagram" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
-                  {question.key === "reason" && <><label htmlFor="h-why">Your reason <small className="muted">(optional)</small></label><textarea id="h-why" aria-describedby="h-question-hint" rows={4} maxLength={500} placeholder="I'd love to host..." value={f.reason} onChange={set("reason")} /><small className="muted host-wizard-count">{f.reason.length}/500</small></>}
-                </div>
-                {err && <p id="h-err" className="form-msg err" role="alert">{err}</p>}
-              </div>
-              <div className="host-wizard-actions">
-                <button className="btn btn-white" type="button" disabled={busy || step === 0} onClick={() => go(step - 1)}>← Back</button>
-                <button className="btn btn-sun" type="submit" disabled={busy}>{busy ? "Sending…" : last ? "Submit application →" : "Continue →"}</button>
-              </div>
-              {question.optional && !last && <button className="host-wizard-skip linkish" type="button" disabled={busy} onClick={() => { setF(x => ({ ...x, [question.key]: "" })); go(step + 1); }}>Skip for now</button>}
-              {last && <p className="fine">Your reason is optional. You can submit without adding one.</p>}
-              {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link> when you submit.</> : "You'll log in first to complete your application."}</p>}
-            </motion.form>
             </div>
           )}
       </AnimatePresence>
