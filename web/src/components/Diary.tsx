@@ -223,6 +223,27 @@ export function DiaryCards({ rows, showCommunityCovers = false }: { rows: DiaryR
   );
 }
 
+/** Compact archive entries for meetups without a shared photo album. */
+export function PastListingRows({ rows }: { rows: readonly DiaryRow[] }) {
+  const { memories } = usePublicContentPaths();
+  return (
+    <ul className="past-listing-rows">
+      {rows.map(d => (
+        <li key={d.plan_ref}>
+          <Link className="past-listing-row" href={memories[d.plan_ref] ?? `/past/?diary=${encodeURIComponent(d.plan_ref)}`}>
+            <div className="past-listing-copy">
+              <b>{d.title}</b>
+              <small>{DAY(new Date(d.starts_at))}{d.area ? ` · ${d.area}` : ""} · {cityName(d.city_slug)}</small>
+            </div>
+            <span className="past-listing-status">No photos yet</span>
+            <span className="past-listing-arrow" aria-hidden="true">›</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** One plan's diary: photos grouped into moments by time. */
 export function DiaryView({ planRef, initialSummary }: { planRef: string; initialSummary?: React.ReactNode }) {
   const auth = useAuth(); const { toast, byId, upcoming } = useApp();

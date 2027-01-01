@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { DiaryCards, DiaryView, useHostedMemories } from "../Diary";
+import { DiaryCards, DiaryView, PastListingRows, useHostedMemories } from "../Diary";
 import { useApp } from "../AppProvider";
 import { CityScope } from "../CityScope";
 import { selectPastHighlights } from "@/lib/pastHighlights";
@@ -39,7 +39,7 @@ function CityPastList({ city }: { city: string }) {
         {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : total
           ? <>
               {albums.length > 0 ? <section aria-label="Meetup photo albums"><h3>Photo albums</h3><DiaryCards rows={albums} /></section> : <p>No public meetup photos yet.</p>}
-              {listings.length > 0 && <section aria-label="Past meetup listings" style={{marginTop: 24}}><h3>Past meetup listings</h3><p>These are previous approved event listings without shared photos.</p><DiaryCards rows={listings} /></section>}
+              {listings.length > 0 && <section aria-label="Past meetup listings" style={{marginTop: 24}}><h3>Past meetup listings</h3><p>These are previous approved event listings without shared photos.</p><PastListingRows rows={listings} /></section>}
             </>
           : <Empty title="No past events yet.">Past approved meetup listings and photos will appear here.</Empty>}
       </section>

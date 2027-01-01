@@ -672,7 +672,7 @@ function LandingCarouselRail({ cards, related, today, counts, now, desktop = fal
     onWheelCapture={event => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) primeCarouselSound(); }}>
     <div className={desktop ? "laptop-plan-ring" : "deck-fan deck-circular"}>
       <PlanActions event={event} />
-      <Suspense fallback={<div className="skeleton deck-skel" aria-hidden="true" />}><CircularCarousel
+      <Suspense fallback={<div className="skeleton deck-skel" aria-hidden="true"><span className="deck-loading-label">Loading plans…</span></div>}><CircularCarousel
         items={cards.map(item => ({
           src: item.event.id==="x1139-bhilwara-20261226" ? (process.env.NEXT_PUBLIC_BASE_PATH??"")+"/images/events/bollytech-bhilwara-20261226/ring.webp" : carouselImage(coverOf(item.event) ?? ""),
           title: short(item.title),
@@ -983,7 +983,7 @@ function CityFeed() {
     <section id="deck" className="feed-deck">
       <div className="feed-heading"><h2>Next 7 days</h2><Link href="/events/?when=week">See all</Link></div>
       {catalogError ? <div className="deck-empty" role="alert">Events couldn’t load. <button onClick={()=>location.reload()}>Retry</button></div>
-        : !ready || !customLoaded ? <div className="skeleton deck-skel" role="status" aria-label="Loading events"/>
+        : !ready || !customLoaded ? <div className="skeleton deck-skel" role="status" aria-label="Loading events"><span className="deck-loading-label">Loading plans…</span></div>
         : cards.length ? <LandingCarouselRail key={JSON.stringify(cards.map(c=>c.id))} desktop={desktop} cards={cards} related={list} today={today} counts={counts} now={now}/>
         : <div className="deck-empty">No events in the next 7 days.</div>}
     </section>

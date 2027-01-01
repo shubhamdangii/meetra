@@ -696,8 +696,11 @@ export function Header() {
   const workspace = /^\/(admin|host|chat)(?:\/|$)/.test(path ?? "");
   const routeTheme = path?.split("/")[1] || "home";
   const customerTheme = !team || workspace || routeTheme === "profile" ? routeTheme : undefined;
-  const compact = !team && !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? "");
   const hostSt = useHostStatus();
+  // The public application shares customer navigation; confirmed hosts and
+  // unresolved host access keep their specialised workspace navigation.
+  const publicHostEntry = /^\/host\/?$/.test(path ?? "") && hostSt === "none";
+  const compact = !team && (publicHostEntry || !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? ""));
   // Render the approved desktop navigation from the first paint. Phone CSS hides
   // desktop-only controls until the layout effect resolves the viewport.
   const [desktop, setDesktop] = useState(true);

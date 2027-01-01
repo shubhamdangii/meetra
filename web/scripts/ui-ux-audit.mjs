@@ -100,7 +100,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
         }
         if(landing==='polish'){
           const archived=sample.custom_plans.find(p=>p.id===989);
-          sample.custom_plans.push(plan(995,'ahmedabad','Previous Chai Meetup',-3),plan(996,'jaipur','Previous Jaipur Meetup',-3));
+          sample.custom_plans.push(plan(995,'ahmedabad','Previous Chai Meetup',-3),plan(996,'jaipur','Previous Jaipur Meetup',-3),plan(997,'ahmedabad','Staging audit 1797178216068 hostless',-3),plan(999,'ahmedabad','STAGING FOUR ROLE TEST A',-4));
           const cover=new URL('images/recaps/shaam-mastani-past/1.webp',base).href;
           const second=new URL('images/recaps/shaam-mastani-past/2.webp',base).href;
           sample.photo_diaries=[{...archived,photos:2,cover,first_at:archived.starts_at,last_at:archived.ends_at}];
@@ -212,6 +212,18 @@ try {
        });
        return {count:pending.count,position:pending.position,inside:pending.inside};
      },{message:'Exactly one visible in-flow catalogue placeholder must remain inside its section'}).toEqual({count:1,position:'relative',inside:true});
+     const label=loading.locator('.deck-loading-label:visible');
+     await expect(label).toHaveText('Loading plans…');
+     await expect(label).toBeVisible();
+     const labelLayout=await label.evaluate(el=>{
+       const r=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect(),range=document.createRange();
+       range.selectNodeContents(el);const text=range.getBoundingClientRect();
+       return {inFlow:getComputedStyle(el).position==='static',inside:r.left>=parent.left-1&&r.right<=parent.right+1&&r.left>=0&&r.right<=innerWidth,
+         centered:Math.abs((r.left+r.right-parent.left-parent.right)/2)<2,
+         textFits:text.left>=r.left-1&&text.right<=r.right+1&&text.left>=0&&text.right<=innerWidth+1};
+     });
+     assert.deepEqual(labelLayout,{inFlow:true,inside:true,centered:true,textFits:true},'Loading label clipped or misaligned at '+width+'px');
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await deck.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/catalogue-loading-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
      release();
      const rail=deck.getByRole('region',{name:'Upcoming events'});
      await expect(rail).toHaveAttribute('data-ready','',{timeout:20000});
@@ -538,6 +550,16 @@ try {
      await expect(albums.getByRole('link').filter({hasText:'Finished Meetup'})).toBeVisible({timeout:20000});
      await expect(listings.getByRole('link').filter({hasText:'Previous Chai Meetup'})).toContainText('No photos yet');
      await expect(listings).not.toContainText('Previous Jaipur Meetup');
+     await expect(past.locator('#main')).not.toContainText(/Staging audit|STAGING FOUR ROLE TEST/i);
+     await expect(albums.locator('.diary-card img')).toBeVisible();
+     const listing=listings.getByRole('link').filter({hasText:'Previous Chai Meetup'});
+     await expect(listing).toHaveClass('past-listing-row');
+     await expect(listing.locator('img,.memory-photo-unavailable')).toHaveCount(0);
+     const geometry=await listing.evaluate(el=>{
+       const box=el.getBoundingClientRect(),copy=el.querySelector('.past-listing-copy');
+       return {height:box.height,fits:box.left>=-1&&box.right<=innerWidth+1&&copy.scrollWidth<=copy.clientWidth+1};
+     });
+     assert.ok(geometry.height>=44&&geometry.height<=120&&geometry.fits,'Photo-less archive row should be compact and readable: '+JSON.stringify(geometry));
      assert.ok(await past.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
      await past.close();
      for(const route of ['contact/','privacy/','safety/']){
@@ -1906,6 +1928,14 @@ try {
      const root=p.locator('.creator-page'),hero=root.locator('.creator-hero'),form=root.locator('#host-application'),how=root.locator('#creator-how');
      await expect(hero).toBeVisible({timeout:15000});
      await expect(form).toBeVisible();
+     if(width<768) {
+       await expect(p.locator('header.site-header')).toHaveClass(/mg-compact-header/);
+       const nav=p.getByRole('navigation',{name:'Main (mobile)'});
+       await expect(nav).toHaveClass(/mg-compact-tabs/);
+       await expect(nav.getByRole('link',{name:'Your plans',exact:true})).toBeVisible();
+       await expect(nav.getByRole('button',{name:'Menu',exact:true})).toBeVisible();
+       await expect(nav.getByRole('link')).toHaveCount(1);
+     }
      await expect(how).toBeVisible();
      await expect(root.locator('.creator-hero + #host-application + #creator-how')).toHaveCount(1);
      await expect(root.locator('#host-application')).toHaveCount(1);
@@ -1982,7 +2012,7 @@ try {
          const navigationCss=await readFile('src/components/host/host-navigation.css','utf8');
          assert.doesNotMatch(profileCss,/#(?:596345|56663e|eef1e8|d3d9c9|c9d0be)\b/i,'Host cover and profile legacy olive colors');
          assert.doesNotMatch(navigationCss,/#(?:385628|343c27|69735c|fbfaf2|fff8dc)\b/i,'Host navigation legacy olive colors');
-         if(width<768) await expect(p.locator('nav.tabbar')).toHaveCSS('background-color','rgb(21, 52, 87)');
+         if(width<768) await expect(p.locator('nav.mg-compact-tabs')).toHaveCSS('background-color','rgb(248, 251, 255)');
        }
        assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Role route overflows');
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/'+route+'-blue-'+width+'.png',animations:'disabled',scale:'css'});

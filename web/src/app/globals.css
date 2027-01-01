@@ -2594,6 +2594,7 @@ h1,h2,h3,h4,.eyebrow,.lib-title,.q-card h3{text-wrap:balance}
 .deck-rest-in{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 18px;border-radius:18px;background:var(--cream);text-align:center;font-weight:700;font-size:14px;line-height:1.2}
 .deck-rest-in b{font-family:var(--display);font-weight:800;font-size:30px;line-height:1}
 .deck-skel{position:absolute;left:50%;bottom:0;width:clamp(150px,19vw,280px);aspect-ratio:3/4;translate:-50% 0;border-radius:22px}
+.deck-loading-label{display:none}
 .deck-empty{max-width:520px;margin:32px auto 0}
 .deck-info{text-align:center;margin-top:44px}
 .deck-info h3{font-size:clamp(22px,2.4vw,32px);letter-spacing:-.035em}
