@@ -215,14 +215,14 @@ try {
      const label=loading.locator('.deck-loading-label:visible');
      await expect(label).toHaveText('Loading plans…');
      await expect(label).toBeVisible();
-     const labelLayout=await label.evaluate(el=>{
+     await expect.poll(()=>label.evaluate(el=>{
        const r=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect(),range=document.createRange();
        range.selectNodeContents(el);const text=range.getBoundingClientRect();
-       return {inFlow:getComputedStyle(el).position==='static',inside:r.left>=parent.left-1&&r.right<=parent.right+1&&r.left>=0&&r.right<=innerWidth,
+       return {inFlow:getComputedStyle(el).position==='static',
+         inside:parent.left>=-1&&parent.right<=innerWidth+1&&r.left>=parent.left-1&&r.right<=parent.right+1&&r.left>=0&&r.right<=innerWidth,
          centered:Math.abs((r.left+r.right-parent.left-parent.right)/2)<2,
          textFits:text.left>=r.left-1&&text.right<=r.right+1&&text.left>=0&&text.right<=innerWidth+1};
-     });
-     assert.deepEqual(labelLayout,{inFlow:true,inside:true,centered:true,textFits:true},'Loading label clipped or misaligned at '+width+'px');
+     }),{message:'Loading label and its parent must remain fully in viewport during hydration at '+width+'px'}).toEqual({inFlow:true,inside:true,centered:true,textFits:true});
      if(process.env.UI_AUDIT_SCREENSHOT_DIR) await deck.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/catalogue-loading-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
      release();
      const rail=deck.getByRole('region',{name:'Upcoming events'});

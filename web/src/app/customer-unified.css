@@ -378,3 +378,8 @@ body:has(header[data-customer-theme="host"]) .hd .hs-overview-stats > div {
   body .site-header.mg-desktop-glass .nav > .nav-links,
   body .site-header.mg-desktop-glass .nav-right > :is(.home-plans,.more-nav) {display:none}
 }
+
+/* The phone loading pill must not appear in the pinned desktop skeleton. */
+@media (min-width:768px) {
+  #main #deck .deck-loading-label {display:none}
+}
