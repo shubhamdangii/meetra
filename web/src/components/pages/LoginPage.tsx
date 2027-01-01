@@ -238,13 +238,13 @@ function WhatsAppOtp({ onBack }: { onBack: () => void }) {
     {!sentTo ? <>
       <p className="login-intro">Enter your number to get a 6-digit verification code on WhatsApp.</p>
       <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void send(); }} noValidate>
-        <div className="field"><label htmlFor="wa-phone">WhatsApp number</label><div className="phone-row"><span>+91</span><input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={20} placeholder="10-digit mobile number" value={phone} disabled={busy} onChange={e => setPhone(whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div></div>
+        <div className="field"><label htmlFor="wa-phone">WhatsApp number</label><div className="phone-row"><span>+91</span><input id="wa-phone" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={20} placeholder="10-digit mobile number" value={phone} disabled={busy} onChange={e => { setPhone(whatsappContact(e.target.value)?.slice(3) ?? e.target.value); setNote(""); }} /></div></div>
         <p className="fine login-phone-note">New to Minglos? This creates an account. Already a member? Use a verified WhatsApp number to keep your existing plans, or log in with your original method.</p>
         <button type="submit" className="btn btn-ink btn-block" disabled={busy || wait > 0}>{busy ? "Sending…" : wait > 0 ? `Try again in ${wait}s` : "Send WhatsApp code"}</button>
       </form>
     </> : <form className="wa-otp-form" onSubmit={e => { e.preventDefault(); void verify(); }} noValidate>
       <p className="login-intro">We sent a code to <b>+91 ••••••{sentTo.slice(-4)}</b>. Enter it to continue.</p>
-      <div className="field"><label htmlFor="wa-otp">Verification code</label><input id="wa-otp" className="wa-otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={token} disabled={busy} onChange={e => setToken(e.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
+      <div className="field"><label htmlFor="wa-otp">Verification code</label><input id="wa-otp" className="wa-otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={token} disabled={busy} onChange={e => { setToken(e.target.value.replace(/\D/g, "").slice(0, 6)); setNote(""); }} /></div>
       <button type="submit" className="btn btn-ink btn-block" disabled={busy}>{busy ? "Please wait…" : "Verify and continue"}</button>
       <div className="login-wa-actions"><button className="linkish" type="button" disabled={busy || wait > 0} onClick={() => void send()}>{wait > 0 ? `Resend in ${wait}s` : "Resend code"}</button><button className="linkish" type="button" disabled={busy} onClick={() => { setSentTo(null); setToken(""); setNote(""); }}>Change number</button></div>
     </form>}
@@ -294,9 +294,9 @@ function EmailBox({ onBack }: { onBack?: () => void }) {
         <button key={m} type="button" disabled={busy} role="tab" aria-selected={mode === m} className={mode === m ? "on" : ""} onClick={() => { setMode(m); setNote(null); }}>{l}</button>
       ))}</div>}
       {mode === "forgot" && <p className="login-reset-copy"><b>Reset your password.</b> We&apos;ll email you a link.</p>}
-      <div className="field"><label htmlFor="em">Email</label><input id="em" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
+      <div className="field"><label htmlFor="em">Email</label><input id="em" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setNote(null); }} placeholder="you@example.com" required /></div>
       {mode !== "forgot" && <div className="field"><label htmlFor="pw">Password</label>
-        <div className="pw-wrap"><input id="pw" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : "Enter your password"} required />
+        <div className="pw-wrap"><input id="pw" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={pw} onChange={(e) => { setPw(e.target.value); setNote(null); }} minLength={8} placeholder={mode === "signup" ? "At least 8 characters" : "Enter your password"} required />
           <button type="button" className="pw-eye" onClick={() => setShow((x) => !x)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}>{show ? "Hide" : "Show"}</button></div></div>}
       {mode === "login" && <div className="login-email-actions login-forgot"><button type="button" className="linkish" disabled={busy} onClick={() => { setMode("forgot"); setNote(null); }}>Forgot password?</button></div>}
       {mode === "signup" && <label className="check" style={{ margin: "4px 0 10px" }}><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /><span>I&apos;m 18 or older and agree to the <Link href="/about/#terms" style={{ textDecoration: "underline" }}>terms</Link></span></label>}
