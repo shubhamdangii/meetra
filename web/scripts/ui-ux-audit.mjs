@@ -1503,6 +1503,7 @@ try {
      const send=card.getByRole('button',{name:/^(Get my code on WhatsApp|Send WhatsApp code)$/});
      await send.click(); await expect(card.getByRole('status').filter({hasText:'Enter a valid 10-digit'})).toBeVisible();
      await card.getByLabel('WhatsApp number').fill('9876543210');
+     await expect(card.getByRole('status').filter({hasText:'Enter a valid 10-digit'})).toHaveCount(0);
      await expect(card.getByText('New to Minglos?',{exact:false})).toBeVisible();
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/renflair-phone-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled'});
      phase='send code'; await send.click();
