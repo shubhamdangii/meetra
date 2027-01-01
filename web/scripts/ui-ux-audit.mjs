@@ -1749,6 +1749,7 @@ try {
        await expect(p.locator('header.site-header')).toHaveAttribute('data-customer-theme',route);
        await expect(p.locator('footer.site-footer')).toHaveCSS('background-color','rgb(242, 245, 250)');
        await expect(p.locator('footer.site-footer .foot-wave')).toBeHidden();
+       if(route==='host' && width<768) await expect(p.locator('nav.tabbar')).toHaveCSS('background-color','rgb(21, 52, 87)');
        assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Role route overflows');
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/'+route+'-blue-'+width+'.png',animations:'disabled',scale:'css'});
      }
