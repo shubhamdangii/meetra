@@ -1371,7 +1371,18 @@ try {
        await expect(card.getByLabel('WhatsApp number')).toHaveCount(0);
        const choices=[];
        for(const control of [wa,google,emailToggle]){
-         if(await control.isVisible()){await expect(control).toBeEnabled();const rect=await control.boundingBox();assert.ok(rect.height>=44);choices.push(rect.y)}
+         if(await control.isVisible()){
+           if(control===google){
+             const available=await google.getAttribute('data-google-available');
+             assert.ok(available==='true'||available==='false','Google provider must declare its availability');
+             if(available==='false'){
+               await expect(google).toBeDisabled();
+               await expect(google).toHaveAttribute('aria-describedby','google-unavailable-note');
+               await expect(card.locator('#google-unavailable-note')).toBeVisible();
+             }else await expect(google).toBeEnabled();
+           }else await expect(control).toBeEnabled();
+           const rect=await control.boundingBox();assert.ok(rect.height>=44);choices.push(rect.y);
+         }
        }
        assert.deepEqual(choices,[...choices].sort((a,b)=>a-b),'Provider order must be WhatsApp, Google, email');
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/provider-picker-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled',fullPage:true});
