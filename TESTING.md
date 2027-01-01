@@ -895,3 +895,10 @@ All items below are pending, not verified.
 - [ ] Hosted native Auth send interval and live two-number delivery/verification; run normal staging gates before publication. No production steps or live customer-data changes.
 
 - [x] Baseline regression [53098985311](https://github.com/shubhamdangii/meetra-staging/actions/runs/53098985311) failed expected create-user assertions in each engine. Green [53099134287](https://github.com/shubhamdangii/meetra-staging/actions/runs/53099134287): 7 hook, 133 unit (one skip), 12/12 OTP Chromium/WebKit browser checks. Staging-only signed Renflair v4 verified byte-for-byte; second recipient secret added. No production or booking rule changes. Native server interval not verified; real OTP login/signup pending.
+
+## 1 January 2027 - Open Indian WhatsApp staging test mode
+
+- [x] Red local test reproduced valid third number denied (403). Candidate 12/12 mocked hook tests passed; independent reviewer no blocking issue.
+- [x] Staging-only PostgreSQL isolated RPC migration (hosted recorded 20270101063320) tested transactionally with service_role: 89s deny/90s allow, replay and malformed hash deny, 4th deny, rolling-hour expiry; anon/authenticated have no EXECUTE. Rolled back synthetic fixtures. Concurrent: 1/2 same-number and 3/5 distinct-number reservations; all synthetic attempts removed.
+- [x] Prior frontend release [53099527335](https://github.com/shubhamdangii/meetra-staging/actions/runs/53099527335) published exact afd682afd397338a73ac40b8b2e49ce266c29c67: 260 browser UI checks, 15 booking/QR cases, normal deployment passed; separate post-deploy role audit failed (37 pass/6 fail/5 blocked, 3 QA role credentials and typography comparison). No unrelated credentials reset or production changes.
+- [ ] Staging Edge Function exact active version/open flag verification and user-entered live OTP delivery/verification. No paid send in automated fixtures.

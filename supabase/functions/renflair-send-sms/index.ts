@@ -2,7 +2,7 @@
 // The public gateway accepts only a Standard Webhooks signature from Auth.
 const STAGING_URL = "https://xzpujadspyhrtassekkd.supabase.co";
 const ENDPOINT = "https://whatsapp.renflair.in/V1.php";
-type Settings = { projectUrl?: string; secret?: string; apiKey?: string; allowedPhone?: string; allowedPhone2?: string };
+type Settings = { projectUrl?: string; secret?: string; apiKey?: string; allowedPhone?: string; allowedPhone2?: string; openSignups?: boolean; serviceRoleKey?: string };
 type EnvReader = (name: string) => string | undefined;
 const encoder = new TextEncoder();
 const failure = (status: number, message: string) => new Response(JSON.stringify({ error: { http_code: status, message } }), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
@@ -39,11 +39,30 @@ export function accepted(value: unknown): boolean {
   return r.success === true || (typeof r.status === "string" && /^(success|sent|queued|accepted)$/i.test(r.status));
 }
 
+// Only keyed hashes reach the isolated staging RPC. A reservation is atomic and
+// deliberately retained when delivery is uncertain, so retries cannot spend extra credit.
+async function reserveDelivery(request: Request, phone: string, settings: Settings, send: typeof fetch): Promise<"allowed" | "limited" | "unavailable"> {
+  try {
+    const key = await crypto.subtle.importKey("raw", encoder.encode(settings.secret!), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+    const digest = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value))), b => b.toString(16).padStart(2,"0")).join("");
+    const [phoneHash, requestHash] = await Promise.all([digest("renflair:phone:"+phone), digest("renflair:webhook:"+request.headers.get("webhook-id"))]);
+    const response = await send(new URL("/rest/v1/rpc/renflair_reserve_otp_delivery", STAGING_URL), {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(1500),
+      headers: {"Content-Type":"application/json", Accept:"application/json", apikey:settings.serviceRoleKey!, Authorization:"Bearer "+settings.serviceRoleKey!},
+      body: JSON.stringify({p_phone_hash:phoneHash,p_request_hash:requestHash}),
+    });
+    if (!response.ok) return "unavailable";
+    const result: unknown = await response.json();
+    return result === true ? "allowed" : result === false ? "limited" : "unavailable";
+  } catch { return "unavailable"; }
+}
+
 export async function handleSms(request: Request, settings: Settings, send: typeof fetch = fetch, now = Date.now()) {
   if (request.method !== "POST") return failure(405, "Method not allowed");
   const allowedPhone = indianPhone(settings.allowedPhone);
   const allowedPhone2 = indianPhone(settings.allowedPhone2);
-  if (settings.projectUrl?.replace(/\/$/, "") !== STAGING_URL || !settings.secret || !settings.apiKey || !allowedPhone || (settings.allowedPhone2 !== undefined && !allowedPhone2)) return failure(503, "WhatsApp verification is unavailable");
+  const open = settings.openSignups === true;
+  if (settings.projectUrl?.replace(/\/$/, "") !== STAGING_URL || !settings.secret || !settings.apiKey || !settings.serviceRoleKey || (!open && (!allowedPhone || (settings.allowedPhone2 !== undefined && !allowedPhone2)))) return failure(503, "WhatsApp verification is unavailable");
   // Auth payloads are small. Never log a webhook body, full provider URL, OTP or API key.
   if (Number(request.headers.get("content-length") || "0") > 32768) return failure(413, "Request too large");
   const body = await request.text();
@@ -57,18 +76,21 @@ export async function handleSms(request: Request, settings: Settings, send: type
   const phone = indianPhone(data.sms?.phone);
   const otp = data.sms?.otp;
   if (!phone || typeof otp !== "string" || !/^\d{6}$/.test(otp)) return failure(400, "Invalid phone or code");
-  if (phone !== allowedPhone && phone !== allowedPhone2) return failure(403, "Staging verification is limited to authorized test numbers");
+  if (!open && phone !== allowedPhone && phone !== allowedPhone2) return failure(403, "Staging verification is limited to authorized test numbers");
+  const reservation = await reserveDelivery(request, phone, settings, send);
+  if (reservation === "limited") return failure(429, "Too many code requests. Please wait before trying again.");
+  if (reservation !== "allowed") return failure(503, "WhatsApp verification is temporarily unavailable");
   const url = new URL(ENDPOINT);
   url.search = new URLSearchParams({ API: settings.apiKey, PHONE: phone.slice(2), OTP: otp, COUNTRY: "91" }).toString();
   try {
-    const res = await send(url, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3000), headers: { Accept: "application/json" } });
+    const res = await send(url, { method: "GET", redirect: "error", signal: AbortSignal.timeout(2500), headers: { Accept: "application/json" } });
     if (!res.ok || !accepted(await res.json())) return failure(502, "WhatsApp delivery could not be confirmed");
     return new Response("{}", { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   } catch { return failure(502, "WhatsApp delivery could not be confirmed"); }
 }
 
 export function settingsFromEnv(env: EnvReader): Settings {
-  return { projectUrl: env("SUPABASE_URL"), secret: env("RENFLAIR_HOOK_SECRET"), apiKey: env("RENFLAIR_API_KEY"), allowedPhone: env("RENFLAIR_ALLOWED_PHONE"), allowedPhone2: env("RENFLAIR_ALLOWED_PHONE_2") };
+  return { projectUrl: env("SUPABASE_URL"), secret: env("RENFLAIR_HOOK_SECRET"), apiKey: env("RENFLAIR_API_KEY"), allowedPhone: env("RENFLAIR_ALLOWED_PHONE"), allowedPhone2: env("RENFLAIR_ALLOWED_PHONE_2"), openSignups: env("RENFLAIR_OPEN_INDIAN_SIGNUPS") === "true", serviceRoleKey: env("SUPABASE_SERVICE_ROLE_KEY") };
 }
 // The handler can be unit tested in Node without starting the Deno Edge runtime.
 if ("Deno" in globalThis) {
