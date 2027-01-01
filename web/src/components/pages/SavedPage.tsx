@@ -152,11 +152,19 @@ export default function SavedPage() {
         <div className="yp-section-head"><h2>Saved for later</h2><span>{saved.length} event{saved.length !== 1 ? "s" : ""}</span></div>
         {!ready ? <PlanPlaceholder /> : saved.length ? <div className="plan-list">{saved.map(e => <article className="plan-row" key={e.id}>
           <PlanHeader e={e} label="Saved" tone="neutral" saved now={now} />
-          <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={eventUrl(e)}>View event →</Link>{bookingState(e,now)==="open"&&<SavedSeatWatch eventId={e.id}/>}<button className="btn btn-white btn-sm" onClick={() => toggleSave(e.id, saved.length === 1)} aria-label={`Remove ${e.title} from saved`}>♡ Remove</button></div>
+          <div className="yp-actions"><Link className="btn btn-ink btn-sm" href={eventUrl(e)}>View event →</Link>{bookingState(e,now)==="open"&&<SavedPlanSeatAlert event={e}/>}<button className="btn btn-white btn-sm" onClick={() => toggleSave(e.id, saved.length === 1)} aria-label={`Remove ${e.title} from saved`}>♡ Remove</button></div>
         </article>)}</div> : <Empty title="Nothing saved yet">Found a plan you like? Tap ♡ to keep it here.<div>{find}</div></Empty>}
       </section>
     </div>
   );
+}
+
+// New alerts are offered only when live approved-seat counts confirm a full event.
+// An existing subscription can still be turned off after a seat becomes free.
+function SavedPlanSeatAlert({event}:{event:MeetEvent}) {
+  const count=usePlanCount(event.id,event.key.startsWith("x"));
+  const full=!!count&&Number.isFinite(event.seats)&&event.seats>0&&count.approved_seats>=event.seats;
+  return <SavedSeatWatch eventId={event.id} canSubscribe={full}/>;
 }
 
 const endTime = (e: MeetEvent) => endsAt(e).getTime();

@@ -460,3 +460,16 @@
   :global(#main .explore[data-simple-explore]) .ticketList :global(.event-audience) {grid-column:1/-1;grid-row:4}
   :global(#main .explore[data-simple-explore]) .ticketList :global(.card[data-program-ticket] .solo-event-label) {display:none}
 }
+
+/* Phone tickets must expose the actual title, venue, dates and availability,
+   rather than hide meaningful text behind an ellipsis or a hover-only tooltip. */
+@media(max-width:767px) {
+  :global(#main .explore[data-simple-explore] .x-grid).ticketList > :global(.card[data-program-ticket]) > :global(.card-body) {display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading) {display:flex;gap:2px}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.event-card-heading h3) {order:-1}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(:is(.event-card-heading h3,.event-card-heading .when,.card-place,.card-body > small,.card-event-status,.event-audience,.cf-price > span,.card-stats,.card-stats b)) {
+    white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;max-width:100%;min-width:0;-webkit-line-clamp:unset;
+  }
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.cf-price) {flex-wrap:wrap;white-space:normal}
+  :global(#main .explore[data-simple-explore]) .ticketList :global(.card-stats) {align-items:flex-start}
+}

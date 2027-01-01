@@ -87,7 +87,7 @@ export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:Reado
         const status=open
           ? booked!==undefined&&capacity!==undefined
             ? booked>=capacity?"Join the waitlist":booked+" booked · "+Math.max(0,capacity-booked)+" seats left"
-            : capacity!==undefined?"Planned for "+capacity:"Taking requests"
+            : capacity!==undefined?capacity+" spots total":"Taking requests"
           : live?"Live · booking closed":"Booking closed";
         const repeatEvents = open ? weekEvents.filter(other => other.id !== event.id && bookingState(other,now)==="open" && eventSeriesKey(other)===eventSeriesKey(event) && fmtDay(other.date)!==fmtDay(event.date)) : [];
         const repeats = repeatEvents.map(other => fmtDay(other.date));
@@ -101,7 +101,7 @@ export function WeeklySchedule({days,counts,now}:{days:LandingDay[];counts:Reado
           : booked!==undefined && capacity!==undefined && booked>=capacity ? (live?"Live · Join the waitlist":"Join the waitlist")
           : live ? "Live"
           : "Group forming";
-        const mobileGroup = open && capacity!==undefined ? mobileStatus+" · Planned for "+capacity : mobileStatus;
+        const mobileGroup = open && capacity!==undefined && mobileStatus !== "Join the waitlist" && !mobileStatus.endsWith("Join the waitlist") ? mobileStatus+" · "+capacity+" spots total" : mobileStatus;
         const facts = ticketFacts(event);
         return <li key={event.id}>
           <TicketCard href={paths[event.id]??eventUrl(event)} title={event.title} image={cover} fallback={event.emoji}

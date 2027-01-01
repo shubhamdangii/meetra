@@ -371,3 +371,10 @@ body:has(header[data-customer-theme="host"]) .hd .hs-overview-stats > div {
     background:#dcecff;color:#153457;
   }
 }
+
+/* Before hydration, desktop-first customer navigation must not flash its
+   desktop-only controls on smaller screens. The existing phone menu takes over. */
+@media (max-width:820px) {
+  body .site-header.mg-desktop-glass .nav > .nav-links,
+  body .site-header.mg-desktop-glass .nav-right > :is(.home-plans,.more-nav) {display:none}
+}

@@ -16,7 +16,7 @@ import { useFeaturedReviews, useHostCount } from "@/lib/publicData";
 
 type App = { id: number; city_slug: string; status: string; team_note: string | null; created_at: string };
 const OPEN = ["applied", "shortlisted", "call_scheduled", "trial", "waitlisted"];
-const STEPS = ["Applied", "Call", "Approved"];
+const STEPS = ["Application received", "Verification call", "Host approved"];
 const DRAFT_KEY = "mt-host-draft";
 type Form = { name: string; city: string; phone: string; email: string; instagram: string; reason: string };
 const QUESTIONS: { key: keyof Form; title: string; hint: string; optional?: boolean }[] = [
@@ -271,7 +271,7 @@ function HostApply({ rev }: { rev: number }) {
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
                   <h1 id="host-apply-title">Host your own <span className="serif">meetup.</span></h1>
                   <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
-                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application" onClick={(event) => { if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) requestAnimationFrame(() => questionRef.current?.focus({ preventScroll: true })); }}>Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
+                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application" onClick={(event) => { if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) requestAnimationFrame(() => questionRef.current?.focus({ preventScroll: true })); }}>Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
                   <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>
                 </div>
                 <div className="creator-hero-visual" aria-label="Minglos plans in your city">
@@ -287,7 +287,7 @@ function HostApply({ rev }: { rev: number }) {
               <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" tabIndex={-1} aria-labelledby="host-application-title" onSubmit={submit} noValidate>
                 <div className="host-wizard-top"><span className="eyebrow">IRL Host application</span><Link className="host-wizard-time" href="/safety/#contact">Need help?</Link></div>
                 <div className="host-wizard-progress">
-                  <div><b>Step {step + 1} of {QUESTIONS.length}</b><span>{Math.round(step / QUESTIONS.length * 100)}% completed</span></div>
+                  <div><b>Step {step + 1} of {QUESTIONS.length}</b></div>
                   <progress aria-label="Application form progress" value={step} max={QUESTIONS.length} />
                 </div>
                 <div className="host-wizard-question" key={question.key}>
@@ -315,9 +315,9 @@ function HostApply({ rev }: { rev: number }) {
               <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
                 <div className="creator-section-heading"><h2 id="creator-how-title">How to become a host</h2></div>
                 <ol className="creator-timeline">
-                  <li><span>1</span><div><b>Applied</b><small>Share your name, city and mobile number. Email, Instagram and your reason are optional.</small></div></li>
-                  <li><span>2</span><div><b>Call</b><small>Talk with the Minglos team about hosting.</small></div></li>
-                  <li><span>3</span><div><b>Approved</b><small>Once a Minglos admin approves you, your Host Desk opens.</small></div></li>
+                  <li><span>1</span><div><b>Apply</b><small>Share your name, city and mobile number. Email, Instagram and your reason are optional.</small></div></li>
+                  <li><span>2</span><div><b>Verification call</b><small>Talk with the Minglos team about hosting.</small></div></li>
+                  <li><span>3</span><div><b>Host approval</b><small>Once a Minglos admin approves you, your Host Desk opens.</small></div></li>
                 </ol>
               </section>
 
@@ -326,14 +326,13 @@ function HostApply({ rev }: { rev: number }) {
                 {hostCount.loaded && hostCount.data > 0 && <div><b>{hostCount.data}</b><span>active Minglos hosts in {cityName}</span></div>}
               </section>}
 
-              <section className="creator-intro-strip"><span className="creator-spark" aria-hidden="true">✳</span><p>Run your format. We’ll help with the plan details, seat requests and the little things that make a first hello feel easy.</p></section>
 
               <section className="creator-section creator-benefits" aria-labelledby="creator-benefits-title">
                 <div className="creator-section-heading"><span className="eyebrow">You bring the idea</span><h2 id="creator-benefits-title">We help make it happen.</h2><p>Keep your own style. Minglos gives your plan a place to live and a clear way for guests to join.</p></div>
                 <div className="creator-benefit-grid">
-                  <article><span>01</span><h3>Your format, your energy</h3><p>Make it a dinner, a walk, a game night or something that feels like you.</p></article>
-                  <article><span>02</span><h3>A page people can join</h3><p>Share the plan, timings, location and seat details in one clear place.</p></article>
-                  <article><span>03</span><h3>Help from the team</h3><p>We’ll review your idea, help you get ready and stay in touch as you host.</p></article>
+                  <article><h3>Your format, your energy</h3><p>Make it a dinner, a walk, a game night or something that feels like you.</p></article>
+                  <article><h3>A page people can join</h3><p>Share the plan, timings, location and seat details in one clear place.</p></article>
+                  <article><h3>Help from the team</h3><p>We’ll review your idea, help you get ready and stay in touch as you host.</p></article>
                 </div>
               </section>
 
@@ -350,7 +349,7 @@ function HostApply({ rev }: { rev: number }) {
               </section>}
 
               <section className="creator-section creator-faq" aria-labelledby="creator-faq-title">
-                <div className="creator-section-heading"><span className="eyebrow">A few quick answers</span><h2 id="creator-faq-title">Before you apply.</h2></div>
+                <div className="creator-section-heading"><h2 id="creator-faq-title">Host FAQs</h2></div>
                 <details className="host-apply-faq"><summary>Do I need an event idea already?</summary><p>No. Share what you enjoy doing and the kind of people you’d like to bring together. We can shape the first plan with you.</p></details>
                 <details className="host-apply-faq"><summary>What happens after I apply?</summary><p>The Minglos team reviews your application and contacts you for a quick conversation and verification.</p></details>
                 <details className="host-apply-faq"><summary>Can I host in my city?</summary><p>Choose any city currently available in the application form. If your city isn’t listed, contact the team and tell us where you’d like to host.</p></details>

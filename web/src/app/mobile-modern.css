@@ -568,10 +568,8 @@
   #main [data-ui-polish="legal"] :is(p,li) { line-height:1.7; overflow-wrap:anywhere; }
   #main [data-ui-polish="legal"] nav a { display:inline-flex; align-items:center; min-height:44px; padding:8px 10px; border-radius:10px; border:1px solid #c5d7ed; background:#f4f8fe; }
   #main [data-ui-polish="legal"] :is(summary,.btn) { min-height:44px; }
-}
-
-/* At narrow phone widths the loaded plan summary wraps into extra text rows.
-   Reserve those rows while the catalogue is pending, without changing the ready rail. */
-@media (max-width:359px) {
-  #main #deck > .deck-skel {--deck-narrow-reserve:48px}
+  /* Reserve wrapped summary rows during loading on narrow phones only. */
+  @media (max-width:359px) {
+    #main #deck > .deck-skel {--deck-narrow-reserve:48px}
+  }
 }

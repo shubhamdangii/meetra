@@ -251,7 +251,7 @@ function SwipeSession() {
       if (source === "gesture") {
         setMessage(d === "right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added.");
       } else {
-        setMessage(d === "right" ? "Interest saved." : "Passed.");
+        setMessage(d === "right" ? top?.href ? "Saved to Your Plans. No vote added." : "Interest noted. Swipe right to vote." : "Passed.");
       }
     } catch { if (!alive.current) return; setMessage("Couldn’t save your swipe. Your card is still here. Please try again."); toast("Couldn’t save your swipe. Please try again."); }
     finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }
@@ -341,14 +341,14 @@ function SwipeSession() {
       <button type="button" disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"left","button")} aria-label="Pass this plan" className={styles.pass}>
         <ActionIcon name="pass" />Pass
       </button>
-      <button type="button" disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label="Save interest and next" className={styles.save}>
-        <ActionIcon name="save" />Save &amp; next
+      <button type="button" disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label={top?.href ? "Save plan and next" : "Save interest and next"} className={styles.save}>
+        <ActionIcon name="save" />{top?.href ? "Save plan" : "Interested"}
       </button>
     </div>
-    <p role="status" className={styles.status}>{message || <>Voting shows interest only. <Link href="/events/">Book in Explore ↗</Link></>}</p>
+    <p role="status" className={styles.status}>{message || <>Swipe right to vote. Buttons do not affect rankings. <Link href="/events/">Book in Explore ↗</Link></>}</p>
     </div>
     <section className={styles.ranking} aria-labelledby="most-wanted">
-      <div className={styles.rankHeading}><div><span className={styles.eyebrow}>{hasRankingCity ? cityName(city) : "City rankings"}</span><h2 id="most-wanted">Most Wanted</h2></div>{hasRankingCity && <span className={styles.live}>● Live Top 5</span>}</div>
+      <div className={styles.rankHeading}><div><span className={styles.eyebrow}>{hasRankingCity ? cityName(city) : "City rankings"}</span><h2 id="most-wanted">Most Wanted</h2></div>{hasRankingCity && rankReady && !rankError && ranked.length > 0 && <span className={styles.live}>● Top {ranked.length}</span>}</div>
       <p className={styles.rankNote}>{hasRankingCity ? "Ranked by unique right swipes in the last 30 days. Updates automatically." : "Choose a city to see its most wanted meetups."}</p>
       {rankError && <p role="alert">Counts are temporarily unavailable. <button onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
       {!rankError&&!rankReady&&<p>Loading the live ranking…</p>}

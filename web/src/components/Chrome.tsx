@@ -639,7 +639,7 @@ function HomeGlassNav({ hostSt }: { hostSt: ReturnType<typeof useHostStatus> }) 
     };
   }, [home]);
   const items = [
-    ["#deck", "Plans"], ["/swipe/", "Ideas"], ["#around-city", "Things to do"],
+    ["#deck", "Plans"], ["/swipe/", "Discover"], ["#around-city", "Things to do"],
     ["/games/", "Games"], ["/guides/", "Guides"], ["/partners/", "Partner"],
     [hostSt === "active" ? HOST_DASHBOARD : "/host/", hostSt === "active" ? "Host Dashboard" : "Host"],
     ["/about/", "About"],
@@ -697,7 +697,9 @@ export function Header() {
   const customerTheme = !team || workspace || routeTheme === "profile" ? routeTheme : undefined;
   const compact = !team && !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? "");
   const hostSt = useHostStatus();
-  const [desktop, setDesktop] = useState(false);
+  // Render the approved desktop navigation from the first paint. Phone CSS hides
+  // desktop-only controls until the layout effect resolves the viewport.
+  const [desktop, setDesktop] = useState(true);
   useLayoutEffect(() => {
     const query = matchMedia("(min-width: 821px)");
     const update = () => setDesktop(query.matches);

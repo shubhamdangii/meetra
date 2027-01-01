@@ -87,7 +87,7 @@ type TicketCardProps = {
 /** Presentation only: preserve the exact public link and caller-computed booking status. */
 export function TicketCard({ title, image, fallback, date, time, price, venue, host, fee, audience, description, repeatDates = [], status, capacity, open, href, mobileDetails }: TicketCardProps) {
   const repeats = [...new Set(repeatDates.map(date => date.trim()).filter(Boolean))];
-  const planned = Number.isInteger(capacity) && (capacity ?? 0) > 0 && !status.includes("Planned for") && !status.includes("seats left") && open;
+  const planned = Number.isInteger(capacity) && (capacity ?? 0) > 0 && !status.includes("spots total") && !status.includes("seats left") && !status.includes("waitlist") && open;
   return <Link prefetch={false} href={href} className={`week-event-link ${styles.ticket}`} data-ticket-card="week">
     <span className={`week-event-image ${styles.image}`} aria-hidden="true">
       {image ? <img src={image} {...responsiveImage(image, "(max-width: 639px) 26vw, 220px")} alt="" width={600} height={800} loading="lazy" decoding="async"/> : <span className={styles.fallback}>{fallback || "✦"}</span>}
@@ -111,7 +111,7 @@ export function TicketCard({ title, image, fallback, date, time, price, venue, h
         {description && <p className={styles.description} data-plan-description>{description}</p>}
         <p className={styles.rate} data-plan-price><strong>{price}</strong>{fee && <span>{fee}</span>}</p>
         {!!repeats.length && <p className={styles.repeats} data-week-desktop-repeat>Also {repeats.join(", ")}</p>}
-        <span className={`week-event-status ${styles.group}${open ? " taking" : ""}`}>{open && <span className={styles.statusDot} aria-hidden="true"/>}{status}{planned && ` · Planned for ${capacity}`}</span>
+        <span className={`week-event-status ${styles.group}${open ? " taking" : ""}`}>{open && <span className={styles.statusDot} aria-hidden="true"/>}{status}{planned && ` · ${capacity} spots total`}</span>
       </div>
     </div>
   </Link>;

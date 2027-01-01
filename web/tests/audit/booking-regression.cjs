@@ -176,7 +176,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check("Community discovery: full event seat alerts can be toggled",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.count=12;await p.reload();
-   await p.getByRole("button",{name:"🔔 Notify when a seat opens"}).click();await expect.poll(()=>s.watch).toEqual(["memory-804"]);
+   await p.getByRole("button",{name:"🔔 Alert me when a seat opens"}).click();await expect.poll(()=>s.watch).toEqual(["memory-804"]);
    await p.reload();await p.getByRole("button",{name:"🔔 Stop seat alerts"}).click();await expect.poll(()=>s.watch).toEqual([]);
    await close(f);
  });

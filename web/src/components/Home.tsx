@@ -635,7 +635,7 @@ const WHENS: [string, string][] = [["all", "All"], ["today", "Today"], ["tomorro
 function carouselBadge(card: LandingCard, now: number) {
   const phase = eventPhase(card.event, now);
   if (phase === "live") return bookingState(card.event, now) === "open" ? "Live · enroll now" : "Live · booking closed";
-  return phase === "ended" ? "Ended" : "Upcoming";
+  return phase === "ended" ? "Ended" : undefined;
 }
 
 function LandingPlanSummary({ card, today, now, counts }: {

@@ -289,7 +289,7 @@ try {
      await expect(home.locator('[data-week-mobile-meta]')).toBeVisible();
      await expect(home.locator('[data-week-mobile-meta]')).toContainText(/5:30 pm · ₹499 · Central Arts District/);
      await expect(home.locator('[data-week-mobile-status]')).toContainText('Join the waitlist');
-     await expect(free.locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
+     await expect(free.locator('[data-week-mobile-status]')).toHaveText('Group forming · 10 spots total');
      await expect(free.locator('[data-week-mobile-meta]')).toContainText('Free booking');
      for(const card of [home,free]){
        for(const selector of ['[data-plan-time]','[data-plan-host]','[data-plan-description]','[data-plan-price]','[data-plan-place]','[data-ticket-date]','.week-event-status']) await expect(card.locator(selector)).toBeHidden();
@@ -722,7 +722,7 @@ try {
        await expect(rows.nth(2).locator('[data-week-mobile-meta]')).toContainText('Tomorrow, 5:30 pm');
        await expect(rows.last().locator('[data-week-mobile-meta]')).toContainText('5 Jan, 5:30 pm');
        await expect(rows.nth(1).locator('[data-week-mobile-repeat]')).toHaveText('Also 5 Jan and 7 Jan');
-       await expect(rows.nth(1).locator('[data-week-mobile-status]')).toHaveText('Group forming · Planned for 10');
+       await expect(rows.nth(1).locator('[data-week-mobile-status]')).toHaveText('Group forming · 10 spots total');
        await expect(rows.first().locator('[data-week-mobile-repeat]')).toBeHidden();
      }
      await expect(page.locator('.people-strip,.feed-row,.side-stories,.feed-end')).toHaveCount(0);
@@ -928,11 +928,12 @@ try {
          const pad=parseFloat(s.paddingTop)+parseFloat(s.paddingBottom)+parseFloat(s.borderTopWidth)+parseFloat(s.borderBottomWidth);
          const maxFont=Math.max(...[e,...e.querySelectorAll('*')].map(n=>parseFloat(getComputedStyle(n).fontSize)||0));
          const line=Math.max(parseFloat(s.lineHeight)||0,maxFont*1.4);
-         return {text:e.textContent,whiteSpace:s.whiteSpace,flexWrap:s.flexWrap,height:r.height,limit:line+pad+3,
+         return {text:e.textContent,whiteSpace:s.whiteSpace,flexWrap:s.flexWrap,height:r.height,limit:line+pad+3, fits:e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1&&s.textOverflow!=='ellipsis',
            single:(s.whiteSpace==='nowrap'||s.display==='flex'&&s.flexWrap==='nowrap')&&r.height<=line+pad+3};
        });
      });
-     assert.ok(textRows.every(row=>row.single),'Explore ticket has a wrapped text row: '+JSON.stringify(textRows.filter(row=>!row.single)));
+     if(width<768) assert.ok(textRows.every(row=>row.fits),'Phone Explore text is clipped: '+JSON.stringify(textRows.filter(row=>!row.fits)));
+     else assert.ok(textRows.every(row=>row.single),'Wide Explore ticket has a wrapped text row: '+JSON.stringify(textRows.filter(row=>!row.single)));
      if(width>=768){
        const layout=await cards.first().evaluate(card=>{
          const b=card.querySelector('.card-body').getBoundingClientRect(),f=card.querySelector('.card-foot').getBoundingClientRect(),c=card.getBoundingClientRect(),a=card.querySelector('.x-card-action').getBoundingClientRect();
@@ -1130,6 +1131,7 @@ try {
      await expect(saved).toContainText('Saved creative workshop');
      await expect(saved.getByRole('link',{name:'View event →'})).toHaveAttribute('href',/event\/\?id=ui-audit-demo-992/);
      await expect(saved.getByRole('button',{name:'Remove Saved creative workshop from saved'})).toBeVisible();
+     await expect(saved.getByRole('button',{name:/Alert me when a seat opens/})).toHaveCount(0);
      await geometry();await snap('simple-plans-saved');
      await p.reload();await expect(nav.getByRole('button',{name:'Saved 1',exact:true})).toBeVisible();
      assert.deepEqual(errors.filter(e=>!e.includes('ResizeObserver loop completed')),[],'Your Plans page errors');
@@ -1344,6 +1346,11 @@ try {
      await expect(p.locator('[data-simple-event-detail]')).toHaveCount(0);
      await expect(book.getByRole('radio')).toHaveCount(3);
      await expect(p.locator('.ev-hero img')).toBeVisible();
+     if(width<700){
+       await expect(p.locator('[data-special-event-detail]')).toHaveCSS('background-color','rgb(255, 255, 255)');
+       await book.scrollIntoViewIfNeeded();
+       await expect(p.locator('.mobile-book')).toHaveAttribute('aria-hidden','true');
+     }
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/protected-bollytech-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
    }finally{await ctx.close()}
  });
@@ -1688,7 +1695,7 @@ try {
      const p=await open(ctx,'');
      const header=p.locator('header.site-header');
      const bar=header.getByRole('navigation',{name:'Main',exact:true});
-     const labels=['Plans','Ideas','Things to do','Games','Guides','Partner','Host','About'];
+     const labels=['Plans','Discover','Things to do','Games','Guides','Partner','Host','About'];
      const navWidth=await header.locator('.nav.wrap').evaluate(el=>el.offsetWidth);
      async function verify(label){
        await expect(header.locator('[data-minglos-wordmark]')).toHaveCSS('color','rgb(255, 255, 255)');
@@ -1701,7 +1708,7 @@ try {
        assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Laptop menu clipped');
      }
      await verify('Plans');
-     for(const [label,route] of [['Games','games/'],['Ideas','swipe/'],['Guides','guides/'],['Partner','partners/'],['About','about/']]){
+     for(const [label,route] of [['Games','games/'],['Discover','swipe/'],['Guides','guides/'],['Partner','partners/'],['About','about/']]){
        await bar.getByRole('link',{name:label,exact:true}).click();
        await expect(p).toHaveURL(new URL(route,base).href);
        await verify(label);
@@ -2644,6 +2651,8 @@ try {
      await p.getByRole('button',{name:/Continue/}).click();
      await expect(p.getByText('Enter your full name.',{exact:true})).toBeVisible();
      await expect(p.getByRole('link',{name:'Need help?'})).toBeVisible();
+     await expect(p.getByRole('heading',{name:'Host FAQs'})).toBeVisible();
+     await expect(p.locator('.creator-benefit-grid article > span')).toHaveCount(0);
      await p.goto(new URL('partners/',base).href);
      await p.getByRole('link',{name:'Send an enquiry',exact:true}).click();
      await expect(p.locator('#partner-enquiry')).toBeVisible();

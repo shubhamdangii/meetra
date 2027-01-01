@@ -503,6 +503,15 @@
   .bollyRiot .creatorInvite p {font-size:13px}
 }
 @media(max-width:699px) {
+  /* The special ticket page keeps its original olive/lime palette, but the
+     customer header's blue background must never sit under dark event text. */
+  :global(#main):has(.bollyRiot) {background:#fff;color:#304404}
+  .bollyRiot:global(.wrap) {background:#fff;--ink:#304404;--ink-2:#394c18;--muted:#4b5b35;--olive:#304404;--olive-2:#304404;--bd:#dce4cf;--paper:#fff;color:#304404}
+  .bollyRiot .toolbar :global(.crumbs),.bollyRiot .toolbar :global(.crumbs a) {color:#43542c}
+  .bollyRiot .heading :global(.meta) {color:#43542c}
+  .bollyRiot .subtitle {color:#43542c}
+  .bollyRiot :global(.mobile-book small) {color:#43542c;font-size:13px;line-height:1.35}
+  .bollyRiot :global(.mobile-book .btn) {min-height:44px}
   .bollyRiot:global(.wrap) {--bolly-inset:14px}
   .bollyRiot .toolbar {margin-bottom:12px}
   .bollyRiot .heading:global(.ev-head) {margin-bottom:13px}

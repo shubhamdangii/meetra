@@ -323,7 +323,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const [cancelling, setCancelling] = useState(false);
   const [waText, setWaText] = useState<string | null>(null);
   // Hide the floating booking shortcut whenever its target is already visible.
-  const [bookOnScreen, setBookOnScreen] = useState(false);
+  const [bookOnScreen, setBookOnScreen] = useState(true);
   const [clock, setClock] = useState(() => Date.now());
   const previews = useEventPreviewPhotos(e?.id ?? null, !!e?.startInstant && eventPhase(e, clock) !== "ended");
   const completedPhotos = useCompletedEventPhotos(e?.id ?? null, !!e && eventPhase(e, clock) === "ended");
@@ -354,14 +354,11 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       node.textContent = JSON.stringify(data).replace(/</g, "\\u003c");
     } catch { /* Never emit guessed or duplicate schema. */ }
   }, [indexed, e, rawId, counts, clock, publicPath]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setBookOnScreen(true);
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
-    if (e?.id === BOLLYTECH_REF || rawId === BOLLYTECH_REF) {
-      const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
-      io.observe(el); return () => io.disconnect();
-    }
-    // Hide the standard floating CTA whenever any of the booking form or
-    // footer enters the viewport, so it never covers those controls.
+    // Both event layouts use a single shortcut; hide it as soon as the form
+    // or footer enters the viewport, including the first paint of a new event.
     const footer = document.querySelector("footer.site-footer");
     const visible = new Set<Element>();
     const io = new IntersectionObserver(entries => {
