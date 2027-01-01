@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { lockScroll } from "@/lib/scrollLock";
 import { useRpc } from "./shared";
 import { useNotifications } from "../Notifications";
@@ -31,9 +31,11 @@ function waitingSince(when: string | null | undefined) {
   return days ? `Oldest waiting ${days} ${days === 1 ? "day" : "days"}` : `Oldest waiting ${hours} ${hours === 1 ? "hour" : "hours"}`;
 }
 
-export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.ReactNode }) {
+export function MobileAdminInbox({ main, icon, controlledOpen, onControlledClose, returnFocusRef }: { main: boolean; icon: React.ReactNode; controlledOpen?: boolean; onControlledClose?: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
   const [mobile, setMobile] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? controlledOpen : localOpen;
   const { data, error, loading, reload } = useRpc<Inbox>("admin_mobile_inbox", undefined, mobile);
   const { list, setHostAlertTarget } = useNotifications();
   const unreadApplication = list.find(note => note.kind === "team_host_application" && !note.read_at);
@@ -50,7 +52,7 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
     const media = matchMedia("(max-width: 820px)");
     const update = () => {
       setMobile(media.matches);
-      if (!media.matches) setOpen(false);
+      if (!media.matches) setLocalOpen(false);
     };
     update();
     media.addEventListener("change", update);
@@ -87,9 +89,13 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
     };
   }, [open]);
 
+  // A controlled customer-phone menu opens exactly the same scoped inbox.
+  useEffect(() => { if (controlled && open && mobile) void reload(); }, [controlled, open, mobile, reload]);
+
   function close() {
-    setOpen(false);
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+    if (controlled) onControlledClose?.();
+    else setLocalOpen(false);
+    requestAnimationFrame(() => (returnFocusRef?.current ?? trigger.current)?.focus({ preventScroll: true }));
   }
 
   function openAdminPage(event: MouseEvent<HTMLAnchorElement>) {
@@ -105,17 +111,17 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
   const verificationNeeded = data?.unlocked === false;
   const accessDenied = error?.includes("Admin access required");
   return <>
-    <Link href="/admin/" prefetch={false} ref={trigger} className={open ? "active" : undefined}
+    {!controlled && <Link href="/admin/" prefetch={false} ref={trigger} className={open ? "active" : undefined}
       aria-label={count ? `Account, ${count} items to review` : applicationAlertId ? "Account, new host application alert" : "Account"}
       aria-haspopup="dialog" aria-expanded={open} onClick={event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        setOpen(true);
+        setLocalOpen(true);
         void reload();
       }}>
       <span>{icon}</span><b>Account</b>
       {!!(count || applicationAlertId) && <i className={styles.badge} aria-hidden="true">{count ? (count > 99 ? "99+" : count) : "•"}</i>}
-    </Link>
+    </Link>}
     {open && createPortal(<dialog ref={dialog} className={styles.sheet} aria-labelledby="mobile-admin-inbox-title"
       onCancel={event => { event.preventDefault(); close(); }}
       onClick={event => {

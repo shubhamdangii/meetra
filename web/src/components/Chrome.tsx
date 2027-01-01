@@ -248,12 +248,13 @@ function MemberAvatar({ name, photo }: { name?: string | null; photo?: string | 
   return initial ? <span>{initial}</span> : <span aria-hidden="true"><MenuIcon name="user" /></span>;
 }
 
-function AccountSlot() {
+function AccountSlot({ adminCompact = false }: { adminCompact?: boolean }) {
   const { enabled, ready, session, me, logout, loggingOut, team } = useAuth();
   const { toast } = useApp();
   const [open, setOpen] = useState(false);
   const notes = useNotifications();
   const [sheet, setSheet] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
   const host = useHostIdentity();
   const hostProfileHref = host ? ownHostProfileHref(host) : null;
   const isHost = host?.status === "active";
@@ -264,7 +265,7 @@ function AccountSlot() {
     if (open) ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
   }, [open, ref]);
   const accountId = session?.user.id;
-  useEffect(() => { setOpen(false); setSheet(false); }, [path, accountId]);
+  useEffect(() => { setOpen(false); setSheet(false); setInboxOpen(false); }, [path, accountId, adminCompact]);
   if (!enabled) return null;
   if (!ready && !session) return <span className="btn btn-ink btn-sm login-btn account-placeholder" role="status" aria-label="Loading account" aria-busy="true"><span aria-hidden="true">Log in</span></span>;
   if (!session) return <Link prefetch={false} className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
@@ -309,6 +310,7 @@ function AccountSlot() {
               <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
               <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
               <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
+              {team && adminCompact && <button type="button" role="menuitem" aria-haspopup="dialog" onClick={() => { setOpen(false); setInboxOpen(true); }}><MenuIcon name="bell"/><span>Admin inbox</span></button>}
               {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
             </div>
             <div className="acct-menu-footer">
@@ -327,6 +329,7 @@ function AccountSlot() {
         )}
       </AnimatePresence>
       <NotificationsSheet open={sheet} onClose={() => setSheet(false)} n={notes} returnFocusRef={trigger} />
+      {team && adminCompact && <MobileAdminInbox main={team.is_super} icon={<MenuIcon name="user" />} controlledOpen={inboxOpen} onControlledClose={() => setInboxOpen(false)} returnFocusRef={trigger} />}
     </div>
   );
 }
@@ -350,7 +353,7 @@ function ProfileNudge() {
   );
 }
 
-function TabBar({ active, compact = false }: { active: string; compact?: boolean }) {
+function TabBar({ active, compact = false, adminCompact = false }: { active: string; compact?: boolean; adminCompact?: boolean }) {
   const { session, enabled, ready, team } = useAuth();
   const path = usePathname();
   // keyboard open (a text field focused) → hide the bar instead of letting it float up over the page
@@ -407,7 +410,7 @@ function TabBar({ active, compact = false }: { active: string; compact?: boolean
     <nav onFocus={() => setReading(false)} className={`tabbar${compact ? " mg-compact-tabs" : ""}${reading ? " reading" : ""}${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
       {tabs.map((t) => {
         const on = active === t.key;
-        if (t.key === "me" && session && team) return <MobileAdminInbox key={session.user.id} main={team.is_super} icon={<Icon d={t.d} />} />;
+        if (t.key === "me" && session && team) return adminCompact ? null : <MobileAdminInbox key={session.user.id} main={team.is_super} icon={<Icon d={t.d} />} />;
         return (
           <Link prefetch={false} scroll={false} key={t.key} href={t.href} className={`${on ? "active" : ""}${"big" in t && t.big ? " tab-big" : ""}`} aria-current={on ? "page" : undefined} aria-disabled={t.key === "me" && !ready ? true : undefined} onClick={(event) => { if (t.key === "me" && !ready) { event.preventDefault(); return; } buzz(); }}>
             {on && <i className="tab-bg" aria-hidden="true" />}
@@ -690,17 +693,27 @@ export function Header() {
   const active = activeKey(path);
   const home = path === "/";
   const { team } = useAuth();
-  // Preserve specialised workflows and Akash's admin inbox navigation.
-  const customerUi = !team && !/^\/(admin|host-profile)(?:\/|$)/.test(path ?? "");
-  // Workspace routes share brand colours without changing role navigation.
+  const hostSt = useHostStatus();
+  const publicHostEntry = /^\/host\/?$/.test(path ?? "") && hostSt === "none";
+  // Match the existing phone-only CSS boundary. Staff workspaces and all wider
+  // layouts retain their previous chrome and direct Admin inbox tab.
+  const [phone, setPhone] = useState(false);
+  useLayoutEffect(() => {
+    const query = matchMedia("(max-width: 767px)");
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const adminCustomerPhone = !!team && phone
+    && !/^\/(admin|host-profile|chat)(?:\/|$)/.test(path ?? "")
+    && (!/^\/host(?:\/|$)/.test(path ?? "") || publicHostEntry);
+  const customerUi = (!team || adminCustomerPhone) && !/^\/(admin|host-profile)(?:\/|$)/.test(path ?? "");
   const workspace = /^\/(admin|host|chat)(?:\/|$)/.test(path ?? "");
   const routeTheme = path?.split("/")[1] || "home";
-  const customerTheme = !team || workspace || routeTheme === "profile" ? routeTheme : undefined;
-  const hostSt = useHostStatus();
-  // The public application shares customer navigation; confirmed hosts and
-  // unresolved host access keep their specialised workspace navigation.
-  const publicHostEntry = /^\/host\/?$/.test(path ?? "") && hostSt === "none";
-  const compact = !team && (publicHostEntry || !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? ""));
+  const customerTheme = !team || workspace || routeTheme === "profile" || adminCustomerPhone ? routeTheme : undefined;
+  const compact = (!team || adminCustomerPhone) && (publicHostEntry || !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? ""));
+  const adminCompact = adminCustomerPhone && compact;
   // Render the approved desktop navigation from the first paint. Phone CSS hides
   // desktop-only controls until the layout effect resolves the viewport.
   const [desktop, setDesktop] = useState(true);
@@ -735,14 +748,14 @@ export function Header() {
           <div className="nav-right">
             {!(path ?? "").startsWith("/admin") && <CityPicker />}
             {glass && <Link prefetch={false} href="/saved/" aria-current={active === "saved" ? "page" : undefined} className="home-plans"><Icon d={I.plans} />My plans</Link>}
-            <div className="mg-account-slot"><AccountSlot /></div>
+            <div className="mg-account-slot"><AccountSlot adminCompact={adminCompact} /></div>
             {glass && !home ? <MoreMenu active={active} icon /> : <MobileMenu hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />}
           </div>
         </div>
       </header>
       <ProfileNudge />
       <NotificationOptIn />
-      {!/^\/(login|ticket)\/?$/.test(path ?? "") && <TabBar active={active} compact={compact} />}
+      {!/^\/(login|ticket)\/?$/.test(path ?? "") && <TabBar active={active} compact={compact} adminCompact={adminCompact} />}
       <InviteClaimer />
     </>
   );
