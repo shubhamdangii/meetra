@@ -41,7 +41,9 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       await expect(dialog).toHaveClass(/mg-floating-menu-panel/);assert.ok((await dialog.boundingBox()).width<=260,'Login must use the same narrow current menu');await expect(dialog.locator('.sheet-grab')).toHaveCount(0);await p.getByRole('button',{name:'Close menu',exact:true}).tap();await expect(dialog).toHaveCount(0);
     });
     await run('joined compact footer',async ctx=>{
-      const p=await open(ctx,'login/');const footer=p.locator('footer.site-footer');await footer.scrollIntoViewIfNeeded();await shot(p,'footer',width);await expect(footer).toHaveCSS('margin-top','0px');await expect(footer).toHaveCSS('border-top-width','0px');
+      const p=await open(ctx,'login/');const footer=p.locator('footer.site-footer');
+      await expect(p.locator('.login-layout .auth-card')).toBeVisible();
+      await footer.scrollIntoViewIfNeeded();await shot(p,'footer',width);await expect(footer).toHaveCSS('margin-top','0px');await expect(footer).toHaveCSS('border-top-width','0px');
       const geo=await p.evaluate(()=>({card:document.querySelector('.auth-card').getBoundingClientRect().bottom,main:document.querySelector('#main').getBoundingClientRect().bottom,footer:document.querySelector('footer.site-footer').getBoundingClientRect().top}));assert.ok(Math.abs(geo.main-geo.footer)<2,'No empty blue strip between content and footer');assert.ok(geo.footer-geo.card>=0&&geo.footer-geo.card<=16,'Login content must join the footer without reserved navigation space');
       const notice=p.locator('.login-legal');
       await expect(notice.getByRole('link',{name:'house rules'})).toHaveCSS('text-decoration-line','none');
