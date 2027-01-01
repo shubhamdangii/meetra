@@ -29,7 +29,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     if (!meta.width || !meta.height) continue;
     const rel=path.relative(root,file).split(path.sep).join("/");
     // Brand artwork, transparent illustrations and printable posters retain dimensions.
-    const artwork = /(^images\/brand\/|event-posters\/|landing-santa|green-surprise-gift|nimbu-mirchi|games\/|merch\/)/.test(rel);
+    const artwork = /(^images\/brand\/|event-posters\/|landing-santa|nimbu-mirchi|games\/|merch\/)/.test(rel);
     if (input.length <= 64 * 1024) continue;
     // Avoid lossy changes to PNG illustrations/text/transparency. PNG uses
     // lossless encoding; JPEG/WebP remain in their original format.
