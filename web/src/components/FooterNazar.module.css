@@ -23,11 +23,9 @@
 }
 .footer .footLinks > div {min-width:0}
 .footer .footLinks > .brandPanel {
-  grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);
+  grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);
   align-items:center;gap:14px 16px;padding-bottom:22px;border-bottom:1px solid var(--footer-line);
 }
-.footer .brandPanel :global(.brand-footer) {display:inline-flex;margin:0;padding:0;width:96px;max-width:100%;height:auto}
-.footer .brandPanel :global(.brand-footer) img {display:block;width:100%;height:auto;max-height:82px;object-fit:contain}
 .footer:global(.site-footer) .footLinks > .brandPanel p {margin:0;max-width:40ch;font:500 15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0;color:var(--footer-text)}
 .footer .shortcuts {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin:0}
 .footer .shortcuts a {
@@ -63,8 +61,7 @@
 .footer .legal :is(a,button) {display:inline-flex;align-items:center;min-height:36px;color:var(--footer-text);font:500 12px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:normal;max-width:100%}
 .footer .legal button {background:none;padding:0;border:0;color:var(--footer-heading);font-weight:700;cursor:pointer}
 @media(min-width:700px){
-  .footer .footLinks > .brandPanel {grid-template-columns:auto minmax(0,1fr) auto;gap:24px;padding-bottom:24px}
-  .footer .brandPanel :global(.brand-footer) {width:112px}
+  .footer .footLinks > .brandPanel {grid-template-columns:minmax(0,1fr) auto;gap:24px;padding-bottom:24px}
   .footer .shortcuts {grid-column:auto;justify-content:flex-end;max-width:300px}
   .footer .footLinks:global(.foot-grid) {gap:28px 26px}
   .footer .footLinks > div:not(.brandPanel) > :is(a,:global(.foot-soon)),.footer .cityLink {font-size:15px}
@@ -106,8 +103,6 @@
     border-bottom:0;padding-bottom:0;grid-template-columns:104px minmax(0,1fr);
     gap:12px;align-items:center;
   }
-  .footer .brandPanel :global(.brand-footer) {width:104px}
-  .footer .brandPanel :global(.brand-footer) img {height:auto;max-height:none}
   .footer .shortcuts {display:none}
   .footer .footLinks:global(.foot-grid) {gap:20px 16px}
   .footer:global(.site-footer) .footLinks > .brandPanel p {

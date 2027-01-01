@@ -38,12 +38,12 @@ const LINKS = [
 ];
 
 /** Approved Minglos brand assets, preserving the compact header proportions. */
-export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
+export function Logo({ className = "logo", animated = false }: { animated?: boolean; className?: string }) {
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
-  const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
-  return <Link prefetch={false} className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
+  const src = `${base}/compact.webp`;
+  return <Link prefetch={false} className={`${className} brand-wordmark${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    {animated && !onDark ? <SplitWordmark /> : onDark ? <picture style={{ display: "contents" }}><source media="(max-width: 767px)" width={316} height={129} srcSet={`${base}/wordmark.webp`} /><img src={src} {...responsiveImage(src, "160px")} decoding="async" loading="lazy" alt="Minglos" width={160} height={126} /></picture> : <img src={src} {...responsiveImage(src, "108px")} decoding="async" loading="eager" alt="Minglos" width={108} height={44} />}
+    {animated ? <SplitWordmark /> : <img src={src} {...responsiveImage(src, "108px")} decoding="async" loading="eager" alt="Minglos" width={108} height={44} />}
   </Link>;
 }
 
@@ -765,7 +765,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
         <div className={footerStyles.mobileSlogan} aria-hidden="true"><span>FROM SOLO TO SQUAD.</span></div>
         <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
-          <div className={footerStyles.brandPanel}><Logo onDark /><p><span className={footerStyles.desktopTagline}>{CONFIG.tagline}</span><span className={footerStyles.mobileTagline}><span>Hosted meetups for</span>{" "}<span>people coming solo.</span></span></p>
+          <div className={footerStyles.brandPanel}><p><span className={footerStyles.desktopTagline}>{CONFIG.tagline}</span><span className={footerStyles.mobileTagline}><span>Hosted meetups for</span>{" "}<span>people coming solo.</span></span></p>
             <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
               <Link prefetch={false} href="/events/">Find a meetup</Link>
               <Link prefetch={false} href="/saved/">Your plans &amp; passes</Link>

@@ -30,7 +30,8 @@ export function ticketFacts(e: MeetEvent) {
 }
 
 /** Original approved header wordmark. Its fixed outer box prevents nav layout shift. */
-export function SplitWordmark() {
+export function SplitWordmark({ animated = true }: { animated?: boolean }) {
+  if (!animated) return <span className={styles.wordmark} data-minglos-wordmark role="img" aria-label="Minglos">minglos</span>;
   const sprite = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/brand/wordmark-motion.webp";
   return <span className={styles.wordmark} data-minglos-wordmark role="img" aria-label="Minglos">
     <span aria-hidden="true">min</span>

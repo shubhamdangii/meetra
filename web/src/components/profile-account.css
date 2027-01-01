@@ -168,3 +168,9 @@
 .wa-otp-input { font-variant-numeric: tabular-nums; letter-spacing: .17em; }
 .wa-otp-form .phone-row input { min-width: 0; }
 .wa-otp-form button:disabled, .login-wa-actions button:disabled { opacity: .55; cursor: not-allowed; }
+
+.login-layout .login-brand-mobile {display:none}
+@media (max-width:767px) {
+  .login-layout .login-brand-desktop {display:none}
+  .login-layout .login-brand-mobile {display:flex;justify-content:center;width:100%}
+}

@@ -1,4 +1,5 @@
 "use client";
+import { SplitWordmark } from "../ApprovedMinglosUi";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -138,7 +139,8 @@ export default function LoginPage() {
             ) : !waOpen ? (
               <motion.section key="choose" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="brand-auth-mark login-brand-mark" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
+                <img className="brand-auth-mark login-brand-mark login-brand-desktop" src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand/primary.webp`} alt="" width={150} height={106} />
+                <div className="login-brand-mark login-brand-mobile"><SplitWordmark animated={false} /></div>
                 <h1>Log in or sign up</h1>
                 <p className="login-intro">Request seats, manage your plans and view your passes.</p>
                 {CONFIG.loginWithGoogle && <div className="login-providers">

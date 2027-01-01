@@ -526,11 +526,10 @@ try {
        }
        const shortcuts=footer.locator('nav[aria-label="Meetup shortcuts"]');
        const slogan=footer.locator('[class*="mobileSlogan"]');
-       const logo=grid.locator('a.brand-footer img');
+       await expect(grid.locator('a.brand-footer, img[src*="primary-olive"]')).toHaveCount(0);
        if(width<768) {
          await expect(shortcuts).toBeHidden();
          await expect(slogan).toBeHidden();
-         await expect(logo).toBeHidden();
          await expect(grid.locator('[class*="mobileTagline"]')).toBeHidden();
          await expect(footer).toHaveCSS('background-color','rgb(242, 245, 250)');
          await expect(grid.locator('.foot-heading').first()).toHaveCSS('font-size','14px');
@@ -551,8 +550,6 @@ try {
          await expect(shortcuts.getByRole('link',{name:'Your plans & passes',exact:true})).toBeVisible();
          await expect(slogan).toBeHidden();
          await expect(grid.locator('[class*="mobileTagline"]')).toBeHidden();
-         await expect(grid.locator('a.brand-footer').locator('..').locator('p')).toContainText('Hosted meetups for people coming solo.');
-         await expect.poll(()=>logo.evaluate(img=>img.currentSrc)).toMatch(/primary-olive/);
        }
        await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
        await expect(footer).toContainText('Minglos is operated by Shubham Dangi.');
@@ -614,7 +611,6 @@ try {
          return {bad,overflow:document.documentElement.scrollWidth>innerWidth+1};
        });
        assert.deepEqual(layout,{bad:[],overflow:false},'Footer text, layout or spacing is not responsive: '+JSON.stringify(layout));
-       if(width>=768)await expect.poll(()=>grid.locator('a.brand-footer img').evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
        if(process.env.UI_AUDIT_SCREENSHOT_DIR) {
          await scrollStable(footer);
          await p.evaluate(()=>document.fonts.ready);
@@ -1319,7 +1315,8 @@ try {
      const card=p.locator('.login-layout .auth-card');
      await expect(card.getByRole('heading',{name:'Log in or sign up',exact:true})).toBeVisible({timeout:15000});
      await expect(card.locator('.login-intro')).toHaveCount(1);
-     await expect(card.locator('.login-brand-mark')).toBeVisible();
+     await expect(card.locator(width < 768 ? '.login-brand-mobile [data-minglos-wordmark]' : '.login-brand-desktop')).toBeVisible();
+     if(width < 768) await expect(card.locator('.login-brand-desktop')).toBeHidden();
      await expect(p.locator('.login-desktop-note')).toHaveCount(0);
      await expect(card).toHaveCSS('opacity','1');
      await expect(card).toHaveCSS('background-color','rgb(255, 255, 255)');
