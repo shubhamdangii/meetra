@@ -20,7 +20,9 @@ export default function Page() {
         <p>Minglos is operated by {BUSINESS.legalName} as a proprietorship. Independent hosts organise events listed on Minglos. For paid events, Minglos collects the booking payment on behalf of the host and settles with the host later. For a booking question, include the event name, date and booking reference. For a payment issue, add the amount in INR and transaction reference. Never send a PIN, OTP, password or full card number.</p>
         <p><Link href="/saved/">Check your booking</Link> · <Link href="/refunds/">Review refund rules</Link></p>
         <h2 style={{marginTop: "1.5rem"}}>Privacy and safety</h2>
-        <p>For account deletion, write from your registered email. For a conduct concern, see <Link href="/safety/#report">how to report an incident</Link>.</p>
+        <h3 id="account-deletion">Delete your account</h3>
+        <p>Email support from your registered email, if you have one. If you signed up with WhatsApp and have no email on your account, call the support number below and request account deletion. Support will verify account ownership before processing your request. Never share your OTP or password.</p>
+        <p>For a conduct concern, see <Link href="/safety/#report">how to report an incident</Link>.</p>
         <BusinessIdentity />
         <h2 style={{marginTop: "1.5rem"}}>Contact support</h2>
         <p>Call <a href="tel:+918398822403">+91 83988 22403</a>, email <a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a> or visit <Link href="/safety/#contact">Help &amp; safety</Link>.</p>

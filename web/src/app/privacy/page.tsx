@@ -24,7 +24,7 @@ export default function Page() {
         <p>With permission, Google Analytics receives coarse page categories, referral source, browsing city and activity events. Names, contact details, booking or game-room codes and raw URLs are not sent for this measurement. Ads personalization is disabled.</p>
         <AnalyticsPreferences />
         <h2 style={{marginTop: "1.5rem"}}>Your account and information</h2>
-        <p>To ask a privacy question or request deletion of your account, contact support from your registered email address.</p>
+        <p>To ask a privacy question or request account deletion, email support from your registered email if you have one. If you use WhatsApp without a registered email, request deletion through the support phone listed on our <Link href="/contact/#account-deletion">contact page</Link>. We verify account ownership before processing deletion; never share your OTP or password.</p>
         <h2 style={{marginTop: "1.5rem"}}>Contact support</h2>
         <p>For questions, write to <a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a> or visit <Link href="/safety/#contact">Help &amp; safety</Link>.</p>
         <nav aria-label="Customer information" style={{display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "2rem"}}>

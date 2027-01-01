@@ -145,6 +145,10 @@ body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.accoun
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-heading {color:#234a85}
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer :is(.foot-grid a,.foot-bottom a,.foot-soon) {color:#254867}
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-grid a:hover {color:#234a85}
+  /* The primary footer action must keep its light text on the sapphire fill. */
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-grid nav[aria-label="Meetup shortcuts"] a:first-child,
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-grid nav[aria-label="Meetup shortcuts"] a:first-child:hover,
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-grid nav[aria-label="Meetup shortcuts"] a:first-child:focus-visible {color:var(--footer-button-text,#fff)}
   body:has(header[data-customer-theme]) #main .page-hero:not(.games-hero) h1 {font-size:clamp(32px,4vw,50px)}
   body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-tile {border:0;background:transparent}
   body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-face {border-radius:18px}

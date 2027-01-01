@@ -26,8 +26,6 @@
   .listing h2 {font-size:21px;line-height:1.25;letter-spacing:-.02em;margin:24px 0 8px;text-wrap:balance}
   .listing h3 {font-size:17px;line-height:1.35;margin:16px 0 6px;text-wrap:balance}
   .cityIndex .cityGrid {display:grid!important;grid-template-columns:1fr;gap:8px!important}
-  .cityGrid > a {min-height:48px;border:1px solid #d1e1f3;border-radius:14px;background:#f8fbff;color:#234a85;justify-content:space-between;text-align:left;text-wrap:balance;padding:12px 16px;font-weight:650}
-  .cityGrid > a::after {content:"→";margin-left:8px}
   .listing nav[aria-label="Find meetups by interest"] p {display:flex;flex-wrap:wrap;gap:6px;font-size:0}
   .listing nav[aria-label="Find meetups by interest"] a {display:inline-flex;align-items:center;min-height:44px;padding:7px 10px;border:1px solid #d1e1f3;border-radius:999px;background:#edf5ff;color:#234a85;font-size:12px;line-height:1.25;text-decoration:none;text-wrap:balance}
   .listing .events {gap:10px;margin:12px 0 18px}
@@ -43,3 +41,11 @@
   .listing .empty p {font-size:14px;color:#48617d}
   .listing a {color:#234a85}
 }
+
+/* Directory choices use the same live-city catalogue as Explore. */
+.cityIndex .cityGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-top:20px;max-width:960px}
+.cityIndex .cityChoice {display:flex;flex-direction:column;gap:5px;align-items:flex-start;justify-content:center;text-align:left;min-height:76px;width:100%;padding:14px 16px;border-radius:14px;border:1px solid #c8dbed;background:#fff;color:#153457;font:inherit;cursor:pointer;text-decoration:none;overflow-wrap:anywhere}
+.cityIndex .cityChoice strong {font-size:17px;line-height:1.3}
+.cityIndex .cityChoice small {color:#48617d;font-size:13px;line-height:1.35}
+.cityIndex .cityChoice:hover,.cityIndex .cityChoice:focus-visible {border-color:#234a85;outline:2px solid #234a85;outline-offset:2px}
+.cityIndex .cityChoice:disabled {opacity:.65;cursor:default}

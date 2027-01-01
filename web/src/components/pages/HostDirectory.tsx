@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePublicHosts } from "@/lib/publicData";
 import { cityName } from "@/lib/events";
+import { IS_STAGING } from "@/lib/config";
+import { isSyntheticDirectoryHost, publicDirectoryBio } from "@/lib/hostDirectoryContent";
 import styles from "@/app/hosts/directory.module.css";
 
 type DirectoryHost = { id: number; name: string; city: string; path: string; about: string; source: string };
@@ -18,7 +20,7 @@ export default function HostDirectory({ initialHosts }: { initialHosts: Director
     for (const host of profiles) if (!rows.has(host.id)) rows.set(host.id, {
       id:host.id, name:host.name, city:cityName(host.city_slug), path:`/host-profile/?id=${host.id}`, about:host.bio || "", source:host.photo_url || ""
     });
-    return [...rows.values()].sort((a,b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
+    return [...rows.values()].filter(host => !isSyntheticDirectoryHost(host.name, profiles.find(p => p.id === host.id)?.bio || host.about, IS_STAGING)).map(host => ({ ...host, about: publicDirectoryBio(host.about) })).sort((a,b) => a.city.localeCompare(b.city) || a.name.localeCompare(b.name));
   }, [initialHosts,profiles]);
   const cities = [...new Set(hosts.map(h => h.city))];
   const visible = hosts.filter(host => (!city || host.city === city) && `${host.name} ${host.city} ${host.about}`.toLowerCase().includes(query.trim().toLowerCase()));
@@ -31,7 +33,7 @@ export default function HostDirectory({ initialHosts }: { initialHosts: Director
     <div className={styles.grid}>{visible.map(host => {
       const profile = profiles.find(p => p.id === host.id);
       const photo = profile?.photo_url || (host.source.endsWith("/og.png") ? "" : host.source);
-      const bio = profile?.bio || host.about;
+      const bio = publicDirectoryBio(profile?.bio || host.about);
       const rated = profile && profile.reviews > 0 && profile.avg_rating != null && Number.isFinite(Number(profile.avg_rating));
       return <article key={host.id} className={styles.card}><Link href={host.path} className={styles.link}>
         <span className={styles.avatar}>{host.name.slice(0,1).toUpperCase()}{photo && <img src={photo} alt="" loading="lazy" width={80} height={80} onError={e=>{e.currentTarget.hidden=true}} />}</span>

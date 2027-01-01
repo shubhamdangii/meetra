@@ -25,19 +25,23 @@ function PastList({ requestedCity }: { requestedCity: string | null }) {
 
 function CityPastList({ city }: { city: string }) {
   const { rows: memories, loading, error, reload } = useHostedMemories(city, true);
-  const visible = city === "ahmedabad" ? selectPastHighlights(memories ?? [], city).albums : memories ?? [];
+  const { albums, listings } = selectPastHighlights(memories ?? [], city);
+  const total = albums.length + listings.length;
   return (
     <div className="wrap">
       <section className="page-hero">
         <span className="eyebrow">Past nights</span>
         <h1>Past <span className="serif">experiences.</span></h1>
-        <p>{city === "ahmedabad" ? "Browse photos from real meetups in Ahmedabad and Gandhinagar." : "Browse previous meetup listings and shared memories. Photos and guest feedback appear when available."}</p>
+        <p>Browse previous meetup listings and shared memories. Photos and guest feedback appear when available.</p>
       </section>
       <section className="past-memories" data-ui-polish="past">
-        <div className="group-head"><h3>{city ? `Past meetup archive · ${cityName(city)}` : "Past meetup archive"}</h3><span>{loading ? "Loading…" : error ? "Unavailable" : `${visible.length} event${visible.length === 1 ? "" : "s"}`}</span></div>
-        {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : visible.length
-          ? <DiaryCards rows={visible} />
-          : <Empty title="No past events yet.">{city === "ahmedabad" ? "Meetup photos will appear here when shared." : "Past approved meetup listings will appear here."}</Empty>}
+        <div className="group-head"><h3>{city ? `Past meetup archive · ${cityName(city)}` : "Past meetup archive"}</h3><span>{loading ? "Loading…" : error ? "Unavailable" : `${total} event${total === 1 ? "" : "s"}`}</span></div>
+        {error ? <div role="alert"><p>{error}</p><button className="btn btn-white" onClick={reload}>Retry</button></div> : loading ? <MemoryGridSkeleton count={6} /> : total
+          ? <>
+              {albums.length > 0 ? <section aria-label="Meetup photo albums"><h3>Photo albums</h3><DiaryCards rows={albums} /></section> : <p>No public meetup photos yet.</p>}
+              {listings.length > 0 && <section aria-label="Past meetup listings" style={{marginTop: 24}}><h3>Past meetup listings</h3><p>These are previous approved event listings without shared photos.</p><DiaryCards rows={listings} /></section>}
+            </>
+          : <Empty title="No past events yet.">Past approved meetup listings and photos will appear here.</Empty>}
       </section>
       <div className="past-host-invite"><span className="eyebrow">Make the next memory</span><h2>Want to host one too?</h2><p>Bring an idea. We’ll help you bring people together.</p><Link className="btn btn-ink" href="/host/">Host a meetup →</Link></div>
     </div>
