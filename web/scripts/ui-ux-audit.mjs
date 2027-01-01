@@ -42,8 +42,8 @@ async function check(label, fn) {
   try { await fn(); console.log('PASS | '+label); }
   catch(e) { failures.push(label); console.log('FAIL | '+label+' | '+String(e.message).slice(0,480)); }
 }
-async function open(ctx, path) {
-  const page = await ctx.newPage(); const target = new URL(path, base);
+async function open(ctx, path, errors) {
+  const page = await ctx.newPage(); if(errors)page.on('pageerror',e=>errors.push(e.message)); const target = new URL(path, base);
   assert.ok(target.href.startsWith(base));
   const response=await page.goto(target.href,{waitUntil:'domcontentloaded',timeout:30000});
   assert.ok(response?.ok(), 'Page unavailable: '+path);
@@ -230,7 +230,9 @@ try {
      });
      await expect.poll(visibleCards).toBeGreaterThanOrEqual(5);
      const readyHeight=await deck.evaluate(el=>el.getBoundingClientRect().height);
-     assert.ok(Math.abs(readyHeight-pending.height)<80,'Catalogue loading causes a large vertical jump');
+     const jump=Math.abs(readyHeight-pending.height);
+     console.log('CATALOGUE HEIGHT '+JSON.stringify({width,pending:pending.height,ready:readyHeight,delta:jump}));
+     assert.ok(jump<80,'Catalogue loading causes a large vertical jump: '+width+'px, pending='+pending.height.toFixed(1)+', ready='+readyHeight.toFixed(1)+', delta='+jump.toFixed(1));
      await deck.getByRole('button',{name:'Next plan'}).click();
      await expect(deck.locator('.landing-carousel-dots [aria-current=true]')).toHaveAttribute('aria-label',/Meetup 2/);
      await expect.poll(visibleCards).toBeGreaterThanOrEqual(5);
@@ -1740,13 +1742,12 @@ try {
    const ctx=await context(width,true,width<768,1,'polish');
    try{
      for(const [route,slug] of [['','home'],['events/','explore'],['login/','login'],['host/','host'],['about/','about']]){
-       const p=await open(ctx,route);
-       const errors=[];p.on('pageerror',e=>errors.push(e.message));
+       const errors=[];const p=await open(ctx,route,errors);
        await p.locator('#main').waitFor({state:'visible'});
        await p.evaluate(()=>document.fonts.ready);
        const data=await p.evaluate(()=>{
          const body=getComputedStyle(document.body);
-         return {family:body.fontFamily,loaded:[...document.fonts].some(f=>/Geist/i.test(f.family)&&f.status==='loaded'),
+         return {family:body.fontFamily,loaded:[...document.fonts].some(f=>/Geist/i.test(f.family)&&!f.family.includes('Fallback')&&f.status==='loaded'),
            overflow:document.documentElement.scrollWidth>innerWidth+1,
            fonts:[...document.fonts].map(f=>({family:f.family,status:f.status}))};
        });
@@ -1760,12 +1761,18 @@ try {
        if(slug==='home'&&width===390){
          const faces=await p.evaluate(async()=>{
            const root=getComputedStyle(document.documentElement);
-           const playful=root.getPropertyValue('--type-playful').trim();
-           const editorial=root.getPropertyValue('--type-editorial').trim();
-           await Promise.all([document.fonts.load('700 20px '+playful),document.fonts.load('italic 500 20px '+editorial)]);
-           return [...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family);
+           // A next/font family variable includes a local metric-adjusted fallback.
+           // Only request the actual primary web face; CI may not have Arial or Times New Roman.
+           const primary=name=>root.getPropertyValue(name).trim().split(',')[0].trim();
+           const specs=[['Bricolage Grotesque','700 20px '+primary('--font-bricolage')],['Lora','italic 500 20px '+primary('--font-lora')]];
+           return Promise.all(specs.map(async ([name,spec])=>{
+             try{
+               const loaded=await document.fonts.load(spec,'Minglos');
+               return {name,loaded:loaded.map(f=>({family:f.family,status:f.status})),error:null};
+             }catch(e){return {name,loaded:[],error:e.name+': '+e.message};}
+           }));
          });
-         assert.ok(faces.some(f=>/Bricolage/i.test(f))&&faces.some(f=>/Lora/i.test(f)),'Accent font faces failed to load');
+         for(const face of faces) assert.ok(!face.error&&face.loaded.some(f=>f.status==='loaded'&&f.family.includes(face.name)&&!f.family.includes('Fallback')),'Primary accent WOFF2 failed: '+JSON.stringify(face));
        }
        assert.deepEqual(errors,[],slug+' page errors');
        if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/typography-'+slug+'-'+(safari?'webkit':'chromium')+'-'+width+'.png',animations:'disabled',scale:'css'});

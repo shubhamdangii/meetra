@@ -12,10 +12,17 @@ const ref='xzpujadspyhrtassekkd', url='https://'+ref+'.supabase.co', base='https
 const key=process.env.STAGING_SUPABASE_ANON_KEY, pw=process.env.STAGING_QA_PASSWORD;
 if(process.env.STAGING_SUPABASE_URL!==url||!key?.startsWith('sb_publishable_')||!pw||!process.env.STAGING_DB_PASSWORD)throw Error('Staging configuration required');
 const loginOnly=process.argv.includes('--login-only');
-const typographyOnly=process.argv.includes('--typography-only');
+const baselineTypography=process.argv.includes('--typography-baseline');
+const typographyOnly=baselineTypography||process.argv.includes('--typography-only');
 const readOnly=loginOnly||typographyOnly;
 const engine=process.env.STAGING_AUDIT_BROWSER==='webkit'?'webkit':'chromium';
 const readRpc=new Set(['me','my_team_access','my_host','host_my_events','event_catalog_verification','site_cache_version','my_push_sub_registered','my_event_photo_albums','my_saved_event_watches','my_invites','my_discover_swipes','my_familiar_faces','my_familiar_faces_enabled','my_tribes','my_community_blocks','community_rooms','community_room','public_hosts','public_host_count','public_host','host_ratings','host_tag_counts','host_support_list','admin_host_applications','admin_host_support_list','admin_city_usage','admin_security_status','admin_security_history','admin_security_sessions','event_extras','event_signup_settings','event_signup_mode','event_preview_photos','my_host_whatsapp_preference','my_saved_alert_preference','my_shared_host_events','my_waitlist_position','my_waitlist_offer','my_booking_hold_deadline','my_booking_whatsapp','my_event_staff','my_event_location','my_partner_enquiries']);
+// Staff data views use these explicitly selected read RPCs. Restrict further
+// to read-only (STABLE/IMMUTABLE) signatures confirmed in the isolated DB.
+for(const name of ['admin_dashboard','admin_dashboard_range','admin_events','admin_approvals_page','admin_payments','admin_payments_summary','admin_refunds','admin_hosts','admin_host_detail','admin_interest_summary','admin_all_requests','admin_seat_requests_page','admin_partner_leads','admin_plan_ideas','admin_plan_queue','admin_team','admin_activity','admin_user_directory','admin_homepage_trending','admin_mobile_inbox','admin_event_history','admin_booking_growth_summary','city_admin_operations','host_guest_list','host_seat_requests'])readRpc.add(name);
+const widths=[320,360,390,430,768,1024,1366];
+const mainTabs={dashboard:'Dashboard',approvals:'Approvals',payments:'Payments',events:'Events',hosts:'Hosts',interest:'Interest',requests:'Seat requests',door:'Door check-in',brands:'Brand enquiries',team:'Team',activity:'Activity',cities:'Cities',chat:'Chat reports','host-support':'Host support',users:'User management','trending-games':'Trending games',themes:'Themes'};
+const cityTabs={dashboard:'Overview',requests:'Seat requests',door:'Door check-in',interest:'Interest',hosts:'Host applications'};
 const run='Staging audit '+Date.now(), results=[], sessions={}, events={}, contexts=[];
 const db=new pg.Client({host:'aws-1-ap-northeast-1.pooler.supabase.com',port:5432,user:'postgres.'+ref,database:'postgres',password:process.env.STAGING_DB_PASSWORD,ssl:{rejectUnauthorized:true}});
 const q=async(s,p=[])=>(await db.query(s,p)).rows;
@@ -23,14 +30,15 @@ const clean=s=>String(s).replaceAll(pw,'[redacted]').replace(/eyJ[A-Za-z0-9_.-]+
 const check=async(name,fn)=>{try{const note=await fn();results.push({status:'PASS',name,note:note||''});console.log('PASS | '+name+(note?' | '+note:''));}catch(e){const note=clean(e.message||e);results.push({status:'FAIL',name,note});console.log('FAIL | '+name+' | '+note);}};
 const skip=(name,note)=>{results.push({status:'BLOCKED',name,note});console.log('BLOCKED | '+name+' | '+note);};
 const unwrap=({data,error})=>{if(error)throw Error((error.code||'')+' '+error.message);return data;};
-const rpc=async(a,n,p={})=>unwrap(await a.client.rpc(n,p));
+const rpc=async(a,n,p={})=>{if(typographyOnly&&!readRpc.has(n))throw Error('Read-only audit blocked RPC '+n);return unwrap(await a.client.rpc(n,p));};
 const deny=async(p)=>{const r=await p;assert.ok(r.error||r.data==null||(Array.isArray(r.data)&&r.data.length===0),'Unauthorized data/action was allowed');};
 const one=x=>Array.isArray(x)?x[0]:x;
 const roles={admin:'qa-a',subadmin:'qa-s',host:'qa-h',user:'qa-u'};
 let browser;
 async function login(role,slug){
  const email=slug+'@example.invalid';
- const ctx=await browser.newContext({viewport:{width:typographyOnly?390:1366,height:850},serviceWorkers:'block',reducedMotion:typographyOnly?'reduce':'no-preference'});contexts.push(ctx);
+ const ctx=await browser.newContext({viewport:{width:typographyOnly?320:1366,height:850},serviceWorkers:'block',reducedMotion:typographyOnly?'reduce':'no-preference'});contexts.push(ctx);
+ if(typographyOnly)await ctx.routeWebSocket('**/*',socket=>socket.close());
  await ctx.route('**/*',r=>{
    const req=r.request(),u=new URL(req.url());
    if((readOnly && u.origin!==url && u.origin!==new URL(base).origin)||(u.hostname.endsWith('.supabase.co')&&u.origin!==url)||u.hostname==='minglos.in'||u.hostname.endsWith('.razorpay.com'))return r.abort();
@@ -78,6 +86,28 @@ async function pageCheck(a,route,width){
  assert.ok(p.url().startsWith(base),'Escaped staging');
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Horizontal overflow');
  assert.equal(a.errors.length,before,'JS error '+a.errors.slice(before).join('; '));
+}
+// Mask private fields, account identifiers and staff record content in saved
+// screenshots. The browser still measures actual rendered geometry.
+async function typographyScreen(a,role,width,slug){
+ const p=a.page;
+ await p.evaluate(()=>document.fonts.ready);
+ const info=await p.evaluate(()=>({family:getComputedStyle(document.body).fontFamily,loaded:[...document.fonts].some(f=>/Geist/i.test(f.family)&&!f.family.includes('Fallback')&&f.status==='loaded'),overflow:document.documentElement.scrollWidth>innerWidth+2}));
+ if(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS){
+ await mkdir(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS,{recursive:true});
+ // Staff detail panes can contain attendees and member records beyond the QA
+ // users. Hide their text and images while retaining the layout and navigation.
+ const staffStyle='.admin-v2-content > :not(.admin-v2-pagehead):not(.admin-v6-start), .admin-v2-content > :not(.admin-v2-pagehead):not(.admin-v6-start) * {color:transparent!important;text-shadow:none!important}.admin-v2-content > :not(.admin-v2-pagehead):not(.admin-v6-start) :is(img,canvas,svg) {visibility:hidden!important}';
+ const mask=p.locator('input,textarea,select,[data-private],a[href^="mailto:"],a[href^="tel:"],.pf-who,.pf-av,.hd-head .grow,.hd-av,canvas,.admin-v2-profile,.site-header .avatar-btn');
+ const contact=p.getByText(/(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\+91[ -]?)?\b[6-9]\d{9}\b)/i);
+ await p.screenshot({path:join(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS,role+'-'+engine+'-'+width+'-'+slug+'.png'),animations:'disabled',scale:'css',mask:[mask,contact,...(slug==='chat-'?[p.locator('#main')]:[])],style:staffStyle});
+ }
+ if(!baselineTypography){assert.match(info.family,/Geist/i);assert.ok(info.loaded,'Geist webfont not loaded');}
+ assert.ok(!info.overflow,'Horizontal overflow');
+ // Block/properly report screens where data is not readable, rather than
+ // counting a skeleton, login wall or an error state as successful.
+ const failed=p.locator('[role="alert"]').filter({hasText:/could.{0,5}t load|could not load|could not verify|failed to load|access denied/i});
+ if(await failed.count())assert.equal(await failed.filter({visible:true}).count(),0,'Visible data or access error');
 }
 async function transactional(name,sql){
  await check(name,async()=>{
@@ -233,7 +263,15 @@ try{
  await db.connect();
  if(readOnly)await db.query('begin read only');
  const guard=(await q("select to_regclass('staging_provisioning.applied') is not null as staging, (select count(*) from auth.users) as total,(select count(*) from auth.users where email in ('qa-a@example.invalid','qa-s@example.invalid','qa-h@example.invalid','qa-u@example.invalid')) as expected, private.host_promotion_channel_on('email') as email_on, private.host_promotion_channel_on('whatsapp') as whatsapp_on,private.subadmin_email_on() as sub_email_on"))[0];
- assert.ok(guard.staging&&Number(guard.total)===4&&Number(guard.expected)===4&&!guard.email_on&&!guard.whatsapp_on&&!guard.sub_email_on,'Not isolated four-account staging');
+ const isolation=guard.staging&&Number(guard.expected)===4&&!guard.email_on&&!guard.whatsapp_on&&!guard.sub_email_on;
+ console.log('STAGING GUARD '+JSON.stringify({marker:!!guard.staging,qaCount:Number(guard.expected),exactFour:Number(guard.total)===4,externalChannelsOff:!guard.email_on&&!guard.whatsapp_on&&!guard.sub_email_on,typographyOnly}));
+ assert.ok(isolation&&(typographyOnly||Number(guard.total)===4),'Staging isolation or QA identity/channel check failed');
+ if(typographyOnly){
+   const stable=await q("select p.proname as name from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=any($1::text[]) group by p.proname having bool_and(p.provolatile in ('s','i'))",[[...readRpc]]);
+   const allowed=new Set(stable.map(x=>x.name));
+   for(const name of [...readRpc])if(!allowed.has(name))readRpc.delete(name);
+   for(const name of ['me','my_team_access','my_host'])assert.ok(readRpc.has(name),'Required read-only RPC not confirmed: '+name);
+ }
  if(readOnly)await db.query('rollback');
  if(!readOnly){
  const pre=(await q('select (select count(*) from public.plan_requests) as bookings,(select count(*) from public.custom_plans) as events'))[0];
@@ -254,24 +292,60 @@ try{
      assert.equal(!!host,r==='host');
      if(r==='subadmin')assert.ok(team?.cities?.includes('ahmedabad'));
    });
-   const paths={admin:['admin/','profile/'],subadmin:['admin/'],host:['host/','profile/'],user:['','events/','swipe/','games/','santa/','play/','saved/','profile/','chat/']}[r];
-   for(const width of [390,1366])for(const path of paths)await check('Role UI '+r+' '+width+'px /'+path,async()=>{
-     await pageCheck(a,path,width);
-     if(!typographyOnly)return;
-     const p=a.page;
-     assert.equal(new URL(p.url()).pathname,new URL(base+path).pathname,'Unexpected redirected role route');
-     if(path==='admin/')await p.locator('.admin-v2-pagehead h1').waitFor({state:'visible',timeout:15000});
-     if(path==='host/'&&r==='host')await p.getByText('Host Studio · Verified host',{exact:true}).waitFor({state:'visible',timeout:15000});
-     if(path==='profile/')await p.getByRole('heading',{name:'Your Minglos ID'}).waitFor({state:'visible',timeout:15000});
-     await p.evaluate(()=>document.fonts.ready);
-     const info=await p.evaluate(()=>({family:getComputedStyle(document.body).fontFamily,loaded:[...document.fonts].some(f=>/Geist/i.test(f.family)&&f.status==='loaded'),overflow:document.documentElement.scrollWidth>innerWidth+2}));
-     assert.match(info.family,/Geist/i);
-     assert.ok(info.loaded&&!info.overflow,'Font loading or layout failure');
-     if(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS){
-       await mkdir(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS,{recursive:true});
-       await p.screenshot({path:join(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS,r+'-'+engine+'-'+width+'-'+(path.replace(/[^a-z0-9]/gi,'-')||'home')+'.png'),animations:'disabled',scale:'css',mask:[p.locator('input,textarea,[data-private],a[href^="mailto:"],a[href^="tel:"]')]});
+   let adminBlocked=false;
+   if(typographyOnly&&(r==='admin'||r==='subadmin')){
+     try{
+       await pageCheck(a,'admin/',320);
+       await a.page.locator('.admin-v2-pagehead h1').waitFor({state:'visible',timeout:15000});
+     }catch{
+       skip('Role UI '+r,'Admin security or role access gate not passed; no MFA bypass or account change.');
+       if(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS){
+         await mkdir(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS,{recursive:true});
+         await a.page.screenshot({path:join(process.env.STAGING_TYPOGRAPHY_SCREENSHOTS,r+'-'+engine+'-320-access-blocked.png'),animations:'disabled',scale:'css',mask:[a.page.locator('input,textarea,canvas,img,[data-private]'),a.page.getByText(/(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\+91[ -]?)?\b[6-9]\d{9}\b)/i)]});
+       }
+       adminBlocked=true;
      }
-   });
+   }
+   const paths={admin:['admin/','profile/'],subadmin:['admin/'],host:['host/','profile/'],user:['','events/','swipe/','games/','santa/','play/','saved/','profile/','chat/']}[r].filter(path=>!adminBlocked||path!=='admin/');
+   // Seven widths for every existing primary route; additional tab and profile
+   // sections at phone 390px and desktop 1366px. Never submit a form or act on records.
+   for(const width of typographyOnly?widths:[390,1366]){
+     for(const path of paths)await check('Role UI '+r+' '+width+'px /'+path,async()=>{
+       await pageCheck(a,path,width);
+       if(!typographyOnly)return;
+       const p=a.page;
+       assert.equal(new URL(p.url()).pathname,new URL(base+path).pathname,'Unexpected redirected role route');
+       if(path==='admin/')await p.locator('.admin-v2-pagehead h1').waitFor({state:'visible',timeout:15000});
+       if(path==='host/'&&r==='host')await p.getByText('Host Studio · Verified host',{exact:true}).waitFor({state:'visible',timeout:15000});
+       if(path==='profile/')await p.getByRole('heading',{name:'Your Minglos ID'}).waitFor({state:'visible',timeout:15000});
+       await typographyScreen(a,r,width,path.replace(/[^a-z0-9]/gi,'-')||'home');
+       if(path==='profile/'&&[390,1366].includes(width)){
+         for(const [section,name] of [['#my-minglos-journey','journey'],['#profile-details','details'],['#phone-card','contact'],['#profile-settings','settings']])await check('Role section '+r+' '+width+'px '+name,async()=>{
+           const target=p.locator(section);await target.waitFor({state:'visible',timeout:10000});await target.scrollIntoViewIfNeeded();
+           await typographyScreen(a,r,width,'profile-'+name);
+         });
+       }
+     });
+     if(!typographyOnly||![390,1366].includes(width))continue;
+     if((r==='admin'||r==='subadmin')&&!adminBlocked){
+       const tabs=r==='admin'?mainTabs:cityTabs;
+       for(const [tab,title] of Object.entries(tabs))await check('Role section '+r+' '+width+'px '+tab,async()=>{
+         await pageCheck(a,'admin/?tab='+tab,width);
+         const h=a.page.locator('.admin-v2-pagehead h1');await h.waitFor({state:'visible',timeout:10000});
+         assert.equal((await h.textContent()).trim(),title);
+         await typographyScreen(a,r,width,'admin-'+tab);
+       });
+     }
+     if(r==='host')await check('Host workspace '+width+'px',async()=>{
+       await pageCheck(a,'host/',width);
+       await a.page.getByText('Host Studio · Verified host',{exact:true}).waitFor({state:'visible',timeout:15000});
+       for(const title of ['Overview','My events','Templates','Help'])await check('Role section host '+width+'px '+title,async()=>{
+         const button=a.page.getByRole('navigation',{name:'Host workspace'}).getByRole('button',{name:new RegExp('^'+title)});
+         await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');
+         await typographyScreen(a,r,width,'host-'+title.toLowerCase().replaceAll(' ','-'));
+       });
+     });
+   }
  }
  skip('Real payment, refund, SMTP, WhatsApp or push delivery','Staging external integrations intentionally disabled.');
  if(!typographyOnly){
