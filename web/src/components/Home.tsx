@@ -902,7 +902,26 @@ function CityFeed() {
     if (category !== "all") params.set("cat",category);
     return "/events/" + (params.size ? "?"+params : "");
   };
-  const showRequest = ready && customLoaded && !catalogError && !!city && city !== "all" && shouldShowRequestPlan(list, now);
+  // A footer Ideas link must reach the form even when this city already has a full schedule.
+  const [requestedFromFooter, setRequestedFromFooter] = useState(false);
+  useEffect(() => {
+    const sync = () => setRequestedFromFooter(window.location.hash === "#request-plan");
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const showRequest = ready && (requestedFromFooter || (customLoaded && !catalogError && !!city && city !== "all" && shouldShowRequestPlan(list, now)));
+  useEffect(() => {
+    if (!requestedFromFooter || !showRequest) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById("request-plan");
+      if (!target) return;
+      target.tabIndex = -1;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"start", behavior:"instant"});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [requestedFromFooter, showRequest]);
   return <>
     <div className="feed-search" ref={search}>
       <form role="search" onSubmit={ev=>{ev.preventDefault(); router.push(eventsHref());}}>
