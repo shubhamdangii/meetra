@@ -45,7 +45,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       await expect(p.locator('.login-layout .auth-card')).toBeVisible({timeout:15000});
       const footer=p.locator('footer.site-footer');
       await footer.scrollIntoViewIfNeeded();await shot(p,'footer',width);await expect(footer).toHaveCSS('margin-top','0px');await expect(footer).toHaveCSS('border-top-width','0px');
-      const geo=await p.evaluate(()=>({card:document.querySelector('.auth-card').getBoundingClientRect().bottom,main:document.querySelector('#main').getBoundingClientRect().bottom,footer:document.querySelector('footer.site-footer').getBoundingClientRect().top}));assert.ok(Math.abs(geo.main-geo.footer)<2,'No empty blue strip between content and footer');assert.ok(geo.footer-geo.card>=0&&geo.footer-geo.card<=16,'Login content must join the footer without reserved navigation space');
+      const geo=await p.evaluate(()=>({card:document.querySelector('.auth-card').getBoundingClientRect().bottom,main:document.querySelector('#main').getBoundingClientRect().bottom,footer:document.querySelector('footer.site-footer').getBoundingClientRect().top}));assert.ok(Math.abs(geo.main-geo.footer)<2,'No empty blue strip between content and footer');assert.ok(geo.footer-geo.card>=0&&geo.footer-geo.card<=16,`Login content must join the footer without reserved navigation space (${geo.footer-geo.card}px)`);
       const notice=p.locator('.login-legal');
       await expect(notice.getByRole('link',{name:'house rules'})).toHaveCSS('text-decoration-line','none');
       for(const phrase of await notice.locator('.login-legal-phrase').all()){

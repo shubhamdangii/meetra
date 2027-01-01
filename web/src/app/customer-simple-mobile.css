@@ -9,6 +9,9 @@
     width:100%;
     border-inline:5px solid #2d65ad;
   }
+  body:has(header.site-header[data-customer-ui]) #main:has(.login-layout):not(:has([data-special-event-detail])) {
+    min-height:0;
+  }
   body:has(header.site-header[data-customer-ui]) #main:has(.login-layout) + footer.site-footer:has(.foot-grid) {
     background:#edf4ff;
     border-bottom:5px solid #2d65ad;
