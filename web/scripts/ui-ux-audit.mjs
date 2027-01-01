@@ -1823,6 +1823,8 @@ try {
      await expect(hero).toBeVisible({timeout:15000});
      await expect(form).toBeVisible();
      await expect(how).toBeVisible();
+     await expect(hero).toHaveCSS('background-image', /rgb\(237, 245, 255\)/);
+     await expect(how).toHaveCSS('background-color', 'rgb(237, 245, 255)');
      await expect(root.locator('.creator-hero + #host-application + #creator-how')).toHaveCount(1);
      await expect(root.locator('#host-application')).toHaveCount(1);
      await expect(hero.getByRole('link',{name:'See how it works'})).toHaveAttribute('href','#creator-how');
