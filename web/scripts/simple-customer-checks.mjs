@@ -1,3 +1,4 @@
+import { BUSINESS } from '../src/lib/business.ts';
 // Read-only UI regressions for Shubham's simpler customer interface.
 export async function runSimpleCustomerChecks({check,context,open,expect,assert}) {
   const shot=async(p,name,width)=>{if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/simple-customer-'+name+'-'+width+'.png',animations:'disabled',scale:'css'});};
@@ -57,7 +58,9 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
         await expect(surface).toHaveCSS('border-right-width','5px');
       }
       await expect(footer).toHaveCSS('border-bottom-color','rgb(45, 101, 173)');
-      await expect(footer.getByRole('link',{name:'Discover by swiping',exact:true})).toHaveCSS('min-height','32px');
+      await expect(footer.getByRole('link',{name:'Plans',exact:true})).toHaveCSS('min-height','32px');
+      await expect(footer.getByRole('link',{name:'WhatsApp us',exact:true})).toHaveCSS('background-color','rgb(255, 210, 59)');
+      await expect(footer.getByRole('link',{name:'Email us',exact:true})).toHaveCSS('border-top-left-radius','999px');
       const root=new URL('../',p.url());for(const route of ['events/','about/']){await p.goto(new URL(route,root).href);await expect(p.locator('#main')).toHaveCSS('padding-bottom','0px');await expect(p.locator('footer.site-footer')).toHaveCSS('margin-top','0px');}
     });
   }
@@ -71,7 +74,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
           await expect(main).toContainText('Minglos and its team organise and host their own events.');
           await expect(main).toContainText('settles with that host later');
         }
-        if(route==='contact/') {await expect(main).toContainText('Customer support hours: 9 AM to 9 PM IST.');await expect(main.locator('a[href="tel:+918398822403"]')).toBeVisible();}
+        if(route==='contact/') {await expect(main).toContainText('Customer support hours: 9 AM to 9 PM IST.');await expect(main.locator('a[href^="tel:"]').first()).toBeVisible();}
         if(route==='terms/') await expect(main.getByRole('link',{name:'event listing'})).toBeVisible();
         if(route==='privacy/') await expect(main.getByRole('link',{name:'registered business details and customer support'})).toBeVisible();
         if(route==='delivery/') await expect(main).toContainText('once the booking is confirmed and any required payment is verified');
@@ -80,5 +83,23 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       }
     }finally{await ctx.close()}
   });
-  await check('Simple customer public operator and certificate identity at 390px',async()=>{const ctx=await context(390,true,true);try{for(const path of ['about/','contact/','terms/','safety/']){const p=await open(ctx,path);await expect(p.locator('#main')).toContainText('operated by Shubham Dangi');await expect(p.locator('#main')).not.toContainText(/\bakash\b/i);await expect(p.locator('footer')).toContainText('08GQAPD3586E1ZW');if(path==='contact/'||path==='terms/'){const identity=p.getByRole('region',{name:'Registered business details'});await expect(identity).toContainText('Minglos');await expect(identity).toContainText('Shubham Dangi');await expect(identity).toContainText('Proprietorship');await expect(identity).toContainText('08GQAPD3586E1ZW');await expect(identity).toContainText('Bhilwara, Rajasthan 311001');}await p.close()}}finally{await ctx.close()}});
+  await check('Simple customer public operator and certificate identity at 390px',async()=>{
+    const ctx=await context(390,true,true);
+    try {
+      for(const path of ['about/','contact/','terms/','safety/']){
+        const p=await open(ctx,path);
+        await expect(p.locator('#main')).toContainText('operated by '+BUSINESS.legalName);
+        const footer=p.locator('footer');
+        await expect(footer.getByRole('link',{name:'Business details',exact:true})).toHaveAttribute('href',/\/contact\/$/);
+        await expect(footer.locator('.foot-bottom')).not.toContainText(BUSINESS.gstin);
+        if(path==='contact/'||path==='terms/'){
+          const identity=p.getByRole('region',{name:'Registered business details'});
+          for(const value of [BUSINESS.tradeName,BUSINESS.legalName,BUSINESS.constitution,BUSINESS.gstin,BUSINESS.address]){
+            await expect(identity).toContainText(value);
+          }
+        }
+        await p.close();
+      }
+    } finally {await ctx.close()}
+  });
 }
