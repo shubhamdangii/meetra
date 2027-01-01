@@ -360,14 +360,14 @@ body:has(header[data-customer-theme="host"]) .hd .hs-overview-stats > div {
   background:#f6f9fd;border-color:#dce4ef;
 }
 @media(max-width:767px) {
-  body:has(header[data-customer-theme="host"]) nav.tabbar:not(.mg-compact-tabs) {
+  body:has(header[data-customer-theme="host"],header[data-customer-theme="admin"]) nav.tabbar:not(.mg-compact-tabs) {
     background:#153457;border:1px solid #2d5282;box-shadow:0 8px 24px #15345730;
   }
-  body:has(header[data-customer-theme="host"]) nav.tabbar:not(.mg-compact-tabs) a,
-  body:has(header[data-customer-theme="host"]) nav.tabbar:not(.mg-compact-tabs) a.tab-big:not(.active) span {
+  body:has(header[data-customer-theme="host"],header[data-customer-theme="admin"]) nav.tabbar:not(.mg-compact-tabs) a,
+  body:has(header[data-customer-theme="host"],header[data-customer-theme="admin"]) nav.tabbar:not(.mg-compact-tabs) a.tab-big:not(.active) span {
     color:#edf5ff;
   }
-  body:has(header[data-customer-theme="host"]) nav.tabbar:not(.mg-compact-tabs) a.active {
+  body:has(header[data-customer-theme="host"],header[data-customer-theme="admin"]) nav.tabbar:not(.mg-compact-tabs) a.active {
     background:#dcecff;color:#153457;
   }
 }
