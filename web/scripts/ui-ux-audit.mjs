@@ -1427,8 +1427,11 @@ try {
        return r.fulfill({status:200,contentType:'text/html',body:'Synthetic OAuth destination'});
      });
      const p=await open(ctx,'login/');const card=p.locator('.login-layout .auth-card');
+     await p.waitForLoadState('networkidle');
+     await expect(card).toBeVisible({timeout:15000});
      const google=card.getByRole('button',{name:'Continue with Google',exact:true});
-     if(!await google.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_GOOGLE,'1');return;}
+     if(process.env.UI_AUDIT_EXPECT_GOOGLE==='1') await expect(google).toBeVisible({timeout:15000});
+     else if(!await google.isVisible()) return;
      const available=await google.getAttribute('data-google-available');
      if(available==='true' && !local){
        await google.click();await expect.poll(()=>destinations.length).toBe(1);
