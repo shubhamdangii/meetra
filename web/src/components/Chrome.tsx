@@ -757,11 +757,6 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
   const brand = <><NotHost><Link prefetch={false} data-footer-mobile-hide href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} data-footer-mobile-hide href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`} aria-label={CONFIG.email}>{CONFIG.email.split("@")[0]}<wbr />@{CONFIG.email.split("@").slice(1).join("@")}</a></>;
   return (
     <footer className={`site-footer ${footerStyles.footer}`}>
-      {/* Two green wave layers over the page surface, with no white separator. */}
-      <svg className="foot-wave" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 65C34 87 86 107 166 111C326 119 430 39 596 23C752 9 856 57 1008 87C1176 119 1318 103 1440 47V170H0Z" fill="#9DAA78" />
-        <path d="M0 78C34 100 86 120 166 124C326 132 430 52 596 36C752 22 856 70 1008 100C1176 132 1318 116 1440 60V170H0Z" fill="var(--olive)" />
-      </svg>
       <div className="wrap">
         <div className={footerStyles.mobileSlogan} aria-hidden="true"><span>FROM SOLO TO SQUAD.</span></div>
         <div className={footerStyles.linkArea}>
@@ -771,7 +766,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
             <img className={footerStyles.desktopMark} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/brand/footer-logo.png"} width={112} height={112} loading="lazy" decoding="async" alt="Minglos" />
             <p><span className={footerStyles.desktopTagline}>{CONFIG.tagline}</span><span className={footerStyles.mobileTagline}><span>Hosted meetups for</span>{" "}<span>people coming solo.</span></span></p>
             <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
-              <Link prefetch={false} href="/events/">Find a meetup</Link>
+              <Link prefetch={false} href="/events/" data-footer-primary>Find a meetup</Link>
               <Link prefetch={false} href="/saved/">Your plans &amp; passes</Link>
             </nav>
           </div>

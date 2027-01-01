@@ -140,11 +140,11 @@ body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.accoun
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer {
     --olive:#edf5fc;--footer-surface:#fff;--footer-text:#254867;--footer-heading:#234a85;
     --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
-    background:#f2f5fa;color:#254867;border-top:1px solid #dce4ef;
+    background:#f2f5fa;color:#254867;
   }
   body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-heading {color:#234a85}
-  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer :is(.foot-grid a,.foot-bottom a,.foot-soon) {color:#254867}
-  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-grid a:hover {color:#234a85}
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer :is(.foot-grid a:not([data-footer-primary]),.foot-bottom a,.foot-soon) {color:#254867}
+  body:has(header[data-customer-theme]:not(.home-header)) #main + footer.site-footer .foot-grid a:not([data-footer-primary]):hover {color:#234a85}
   body:has(header[data-customer-theme]) #main .page-hero:not(.games-hero) h1 {font-size:clamp(32px,4vw,50px)}
   body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-tile {border:0;background:transparent}
   body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-face {border-radius:18px}
@@ -160,7 +160,7 @@ body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.accoun
   body:has(header[data-customer-theme="host-profile"]) #main + footer.site-footer {
     --olive:#edf5fc;--footer-surface:#fff;--footer-text:#254867;--footer-heading:#234a85;
     --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
-    background:#f2f5fa;color:#254867;border-top:1px solid #dce4ef;
+    background:#f2f5fa;color:#254867;
   }
   body:has(header[data-customer-theme="host-profile"]) #main + footer.site-footer .foot-heading {color:#234a85}
 }
@@ -318,7 +318,6 @@ body:has(header[data-customer-theme]) #main :is(.pf-premium,.hp2,.page-hero,[dat
 }
 
 /* Role routes keep their own navigation and security controls. */
-body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="chat"])) .site-footer .foot-wave {display:none}
 .welcome-card .welcome-brand {display:flex;justify-content:center;margin-bottom:8px}
 body:has(header[data-customer-theme="host"]) :is(.hd,.tabbar),
 body:has(header[data-customer-theme="admin"]) :is(.admin-security-page,.admin-security-dialog,.tabbar) {
