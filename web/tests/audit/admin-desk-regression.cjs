@@ -69,6 +69,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    else if(op==='admin_dashboard')data={approvals:{waiting_for_me:0}};
    else if(op==='admin_mobile_inbox')data={unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},...(state.role==='main'?{approvals:{count:0,oldest_at:null},members:{count:0,oldest_at:null}}:{})};
    else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
+   else if(op==='audience_report')data={totals:{},groups:[],events:[],signups:0};
    else if(op==='admin_dashboard_range')data={events:{live:0,upcoming:0,completed:0,hidden:0,no_host:0,seats:0,booked:0},requests:{total:0,confirmed:0,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
    else if(op==='admin_payments_summary')data={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
    else if(op==='admin_booking_email_status')data=(state.bookingEmails ?? []).filter(email=>body.p_request_ids.includes(email.request_id));
@@ -188,7 +189,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
        if(key==='events') await expect(p.locator('.events-v2-create')).toHaveCSS('background-color','rgb(220, 236, 255)');
        if(key==='requests') await expect(p.locator('.seat-v3-status button[aria-pressed=true]')).toHaveCSS('background-color','rgb(35, 74, 133)');
        if(key==='approvals'||key==='chat') await expect(p.locator('.ops-tabs button.on')).toHaveCSS('background-color','rgb(237, 245, 255)');
-       if(key==='themes') await expect(p.locator('.mt-mode button[aria-pressed=true]')).toHaveCSS('background-color','rgb(35, 74, 133)');
+       if(key==='themes') await expect(p.getByRole('group',{name:'Theme mode'}).locator('button[aria-pressed=true]')).toHaveCSS('background-color','rgb(35, 74, 133)');
        if(width<=1024){
          const bar=p.locator('.admin-v2-nav'),more=p.locator('.admin-v2-more');
          await expect(more).toBeVisible();
