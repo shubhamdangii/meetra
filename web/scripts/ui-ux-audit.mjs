@@ -100,6 +100,7 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
         }
         if(landing==='polish'){
           const archived=sample.custom_plans.find(p=>p.id===989);
+          sample.custom_plans.push(plan(995,'ahmedabad','Previous Chai Meetup',-3),plan(996,'jaipur','Previous Jaipur Meetup',-3));
           const cover=new URL('images/recaps/shaam-mastani-past/1.webp',base).href;
           const second=new URL('images/recaps/shaam-mastani-past/2.webp',base).href;
           sample.photo_diaries=[{...archived,photos:2,cover,first_at:archived.starts_at,last_at:archived.ends_at}];
@@ -241,19 +242,20 @@ try {
    const ctx=await context(width,true,width<768,1,'schedule');
    try{
      const p=await open(ctx,'meetups/');
-     await expect(p.getByRole('heading',{name:'Other city meetups'})).toBeVisible();
+     await expect(p.getByRole('heading',{name:'Meetups by city'})).toBeVisible();
      const cityGrid=p.locator('[class*="cityGrid"]');
-     await expect(cityGrid).toHaveCSS('display',width<768?'grid':'flex');
+     await expect(cityGrid).toHaveCSS('display','grid');
      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-     const links=cityGrid.locator('a');
-     if(await links.count()){
-       await links.first().click();
-       await expect(p.locator('main h1')).toBeVisible();
-       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-       if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.locator('#main').screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/city-listing-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
-     }
-     // The published static index can have no cities; the live city picker
-     // still consumes the current mocked catalogue, independent of SEO export.
+     const jaipur=cityGrid.getByRole('button',{name:/Jaipur/}).or(cityGrid.getByRole('link',{name:/Jaipur/}));
+     await expect(jaipur).toBeVisible({timeout:20000});
+     await expect(cityGrid.getByText('Delhi',{exact:true})).toBeVisible();
+     await expect(cityGrid.getByText('No scheduled events yet').first()).toBeVisible();
+     await jaipur.click();
+     await expect(p.locator('main h1')).toBeVisible();
+     await expect(p.locator('header .city-btn')).toHaveAttribute('title','Jaipur',{timeout:20000});
+     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.locator('#main').screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/city-listing-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     // City picker and directory share the same runtime city catalogue.
      await p.goto(base,{waitUntil:'domcontentloaded'});
      const cityButton=p.locator('header .city-btn');
      // A rendered SSR button is not yet a hydrated picker; the resolved city is the readiness signal.
@@ -509,6 +511,34 @@ try {
      }finally{await ctx.close()}
    }
  });
+ for(const width of [390,1366]) await check('Public host directory, past archive and WhatsApp account deletion '+width+'px',async()=>{
+   const ctx=await context(width,true,width<768,1,'polish');
+   try {
+     const host=(id,name,bio)=>({id,name,bio,city_slug:'ahmedabad',photo_url:null,gallery:[],avg_rating:null,reviews:0,events:1,upcoming:0});
+     await ctx.route('**/rest/v1/rpc/public_hosts*',route=>route.fulfill({json:[host(10201,'QA Host','Synthetic staging-only host for manual QA.'),host(10202,'Real Host','ghgh'),host(10203,'Another Host','I host board games.')]}));
+     const p=await open(ctx,'hosts/');
+     await expect(p.getByRole('heading',{name:/Real Host/})).toBeVisible({timeout:20000});
+     await expect(p.getByRole('heading',{name:/Another Host/})).toBeVisible();
+     await expect(p.locator('#main')).not.toContainText('ghgh');
+     if(!local) await expect(p.getByRole('heading',{name:/QA Host/})).toHaveCount(0);
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     const past=await open(ctx,'past/');
+     const albums=past.getByRole('region',{name:'Meetup photo albums'}),listings=past.getByRole('region',{name:'Past meetup listings'});
+     await expect(albums.getByRole('link').filter({hasText:'Finished Meetup'})).toBeVisible({timeout:20000});
+     await expect(listings.getByRole('link').filter({hasText:'Previous Chai Meetup'})).toContainText('No photos yet');
+     await expect(listings).not.toContainText('Previous Jaipur Meetup');
+     assert.ok(await past.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     await past.close();
+     for(const route of ['contact/','privacy/','safety/']){
+       const page=await open(ctx,route);
+       await expect(page.locator('#main')).toContainText(/WhatsApp/);
+       if(route==='contact/') { await expect(page.locator('#account-deletion')).toBeVisible(); await expect(page.locator('a[href^="tel:"]').first()).toBeVisible(); }
+       else await expect(page.locator('a[href$="/contact/#account-deletion"]').first()).toBeAttached();
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+       await page.close();
+     }
+   }finally{await ctx.close()}
+ });
  await runSimpleCustomerChecks({check,context,open,expect,assert});
  for (const width of [320,360,390,430,768,1024,1366]) await check('Responsive accessible footer at '+width+'px',async()=>{
    const ctx=await context(width,true,width<=820,1,'schedule');
@@ -558,6 +588,7 @@ try {
        } else {
          await expect(shortcuts).toBeVisible();
          await expect(shortcuts.getByRole('link',{name:'Find a meetup',exact:true})).toBeVisible();
+         if(path==='saved/') { const primary=shortcuts.getByRole('link',{name:'Find a meetup',exact:true}); await expect(primary).toHaveCSS('color','rgb(255, 255, 255)');await expect(primary).toHaveCSS('background-color','rgb(35, 74, 133)'); }
          await expect(shortcuts.getByRole('link',{name:'Your plans & passes',exact:true})).toBeVisible();
          await expect(slogan).toBeHidden();
          await expect(grid.locator('[class*="mobileTagline"]')).toBeHidden();
@@ -1438,7 +1469,7 @@ try {
        assert.equal(destinations[0].searchParams.get('provider'),'google');
        assert.ok(destinations[0].searchParams.get('redirect_to')?.includes('/meetra-staging/login/'));
      }else if(available==='false'){
-       await google.click();await expect(card.getByRole('status')).toContainText('Google sign-in isn’t available on staging yet');
+       await expect(google).toBeDisabled();await expect(card.locator('#google-unavailable-note')).toContainText('Google sign-in is currently unavailable on staging');await expect(google).toHaveAttribute('aria-describedby','google-unavailable-note');
        assert.equal(destinations.length,0);
      }
    }finally{await ctx.close();}
@@ -2192,6 +2223,9 @@ try {
      const card=p.locator('[data-ui-polish="past"] .diary-card').filter({hasText:'Finished Meetup'});
      await expect(card).toBeVisible({timeout:20000});
      await expect(card.locator('img')).toBeVisible();
+     const listings=p.getByRole('region',{name:'Past meetup listings'});
+     await expect(listings.getByRole('link').filter({hasText:'Previous Chai Meetup'})).toContainText('No photos yet');
+     await expect(listings).not.toContainText('Previous Jaipur Meetup');
      const positions=await card.evaluate(el=>{const image=el.querySelector('img').getBoundingClientRect(), copy=el.querySelector('div').getBoundingClientRect();return {sideBySide:copy.left>=image.right-1, fits:copy.right<=el.getBoundingClientRect().right+1}});
      assert.ok(positions.sideBySide&&positions.fits,'Archive card image and text do not fit side by side');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-filled-past-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});

@@ -175,10 +175,10 @@ export default function LoginPage() {
                 <p className="login-intro">Request seats, manage your plans and view your passes.</p>
                 <div className="login-providers" aria-label="Sign-in methods">
                   {showWa && <button className="provider wa" data-login-provider="whatsapp" type="button" disabled={!controlsReady} onClick={() => choose("whatsapp")}><WaIcon /> <span>Log in with WhatsApp</span></button>}
-                  {showGoogle && <button className="provider provider-google" data-google-available={CONFIG.loginWithGoogle} type="button" disabled={!controlsReady || retrying || googleBack} onClick={google}><GoogleIcon /> <span>{busy ? "Connecting to Google…" : "Continue with Google"}</span></button>}
+                  {showGoogle && <button className="provider provider-google" data-google-available={CONFIG.loginWithGoogle} type="button" disabled={!controlsReady || retrying || googleBack || busy || !CONFIG.loginWithGoogle} aria-describedby={!CONFIG.loginWithGoogle ? "google-unavailable-note" : undefined} onClick={google}><GoogleIcon /> <span>{busy ? "Connecting to Google…" : "Continue with Google"}</span></button>}
                   {hasProviders && <><div className="login-email-divider" aria-hidden="true">or</div><button className="linkish login-email-toggle" data-login-provider="email" type="button" disabled={!controlsReady} onClick={() => choose("email")}>Log in with email instead</button></>}
                 </div>
-                {showGoogle && !CONFIG.loginWithGoogle && !msg && <p className="login-provider-note">Google sign-in is not connected in staging yet.</p>}
+                {showGoogle && !CONFIG.loginWithGoogle && <p id="google-unavailable-note" className="login-provider-note">Google sign-in is currently unavailable on staging. Use WhatsApp or email.</p>}
                 {msg && <p className="form-msg err" role="status">{msg}</p>}
               </section>
             )}

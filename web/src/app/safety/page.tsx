@@ -65,7 +65,7 @@ const FAQ: [string, React.ReactNode][] = [
   ["How do I cancel my seat?", <>Open <Link href="/saved/">Your plans</Link> and tap &quot;I can&apos;t make it&quot;. Paid seats follow the refund rules shown on the plan.</>],
   ["Can I rate my host?", <>Yes. If your booking was confirmed and the meetup has ended, you can leave a review in <Link href="/saved/">Your plans</Link>. You can change your rating later too.</>],
   ["I didn't get a seat. Why?", "Popular plans fill up fast. Seats go to the most complete profiles first, so adding a photo, bio and completing your profile helps."],
-  ["How do I delete my account?", <>Write to <a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a> from the email on your account and we&apos;ll delete it for you.</>],
+  ["How do I delete my account?", <>Email <a href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a> from the email on your account, if available. WhatsApp-only users can request deletion using the support phone on the <Link href="/contact/#account-deletion">contact page</Link>. We verify account ownership before processing the request.</>],
 ];
 
 export default function Page() {
