@@ -284,7 +284,7 @@ try {
      await dialog.locator('.mg-city-card[data-city="jaipur"]').click();
      await expect(dialog).toBeHidden();
      await expect(cityButton).toHaveAttribute('title','Jaipur');
-     await expect(p.locator('footer.site-footer .foot-heading').nth(1)).toHaveText('Jaipur guides');
+     await expect(p.locator('footer.site-footer').getByRole('link',{name:'City guides',exact:true})).toHaveAttribute('href',/\/meetups\/$/);
      // The fixture seeds the city on each document load, so verify the persisted manual choice directly.
      await expect.poll(()=>p.evaluate(()=>JSON.parse(localStorage.getItem('mt-browsing-city')??'null'))).toBe('jaipur');
      await p.close();
@@ -611,40 +611,34 @@ try {
        await expect(footer.getByRole('button',{name:'Swing the lemon and chili charm'})).toHaveCount(0);
        await expect(footer.locator('img[src*="nimbu-mirchi"]')).toHaveCount(0);
        await expect(grid.locator('.foot-heading')).toHaveCount(3);
-       await expect(grid.locator('.foot-heading').nth(1)).toContainText(/Ahmedabad.*guides/i);
-       for(const name of ['Plans','Ideas','Games','Room games','Mafia','Past plans','Things to do','This weekend','Meet people','For introverts','Solo plans','Social club','Games & quizzes','Women-only plans','About us','Become an IRL creator','Cafés & brands','Safety','Instagram']) {
+       await expect(grid.locator('.foot-heading')).toHaveText(['Explore','Minglos','Support']);
+       for(const name of ['Explore plans','Past experiences','Games','City guides','About us','Become an IRL host','Partner with us','Contact & business details','Email us','Safety','Instagram']) {
          const link=grid.getByRole('link',{name,exact:true});
          await expect(link).toBeVisible();await expect(link).toHaveAttribute('href',/.+/);
        }
-       const shortcuts=footer.locator('nav[aria-label="Contact Minglos"]');
-       const wa=shortcuts.getByRole('link',{name:/^(WhatsApp us|Contact us)$/});
-       const email=shortcuts.getByRole('link',{name:'Email us',exact:true});
-       await expect(wa).toHaveCSS('background-color','rgb(255, 210, 59)');
-       await expect(email).toHaveCSS('background-color','rgb(244, 249, 254)');
-       await expect(wa).toHaveCSS('border-top-left-radius','999px');
-       await expect(email).toHaveCSS('border-top-left-radius','999px');
-       await expect(wa).toHaveAttribute('href',/^(https:\/\/|.*\/contact\/)/);
-       if((await wa.getAttribute('href')).endsWith('/contact/')) await expect(wa).toHaveText(/Contact us/);
-       else await expect(wa).toHaveText(/WhatsApp us/);
-       await expect(email).toHaveAttribute('href','mailto:support.minglos@gmail.com');
-       for(const btn of [wa,email]) {
-         assert.ok((await btn.boundingBox()).height>=44);
-         if(width<768) {
-           await expect(btn.locator('[aria-hidden="true"]')).toBeHidden();
-           await expect(btn).toHaveCSS('background-image','none');
-           await expect(btn).toHaveCSS('box-shadow','none');
-         } else {
-           await expect(btn.locator('[aria-hidden="true"]')).toBeVisible();
-           assert.notEqual(await btn.evaluate(e=>getComputedStyle(e).backgroundImage),'none');
+       await expect(footer).toHaveAttribute('data-footer-version','compact');
+       const contact=grid.getByRole('link',{name:'Contact & business details',exact:true});
+       await expect(contact).toHaveAttribute('href',/\/contact\/$/);
+       await expect(grid.getByRole('link',{name:'Email us',exact:true})).toHaveAttribute('href','mailto:support.minglos@gmail.com');
+       for(const name of ['Ideas','Room games','Mafia','Things to do','This weekend','Meet people','For introverts','Solo plans','Social club','Games & quizzes','Women-only plans']){
+         await expect(grid.getByRole('link',{name,exact:true})).toHaveCount(0);
+       }
+       await expect(footer.locator('[class*="mobileSlogan"]')).toHaveCount(0);
+       const destinations=await footer.locator('a[href]').evaluateAll(links=>links.map(a=>a.getAttribute('href')));
+       assert.equal(new Set(destinations).size,destinations.length,'Footer must not repeat a destination');
+       for(const link of await grid.locator('[class*="group"] > a').all()) {
+         assert.ok((await link.boundingBox()).height >= (width<=820?44:32),'Footer target is too small');
+       }
+       if(width===390||width===1366){
+         const origin=new URL(p.url()).origin;
+         for(const href of destinations) {
+           const url=new URL(href,p.url());
+           if(url.origin===origin) {
+             const res=await ctx.request.get(url.href);
+             assert.equal(res.status(),200,'Footer route should resolve: '+url.pathname);
+           }
          }
        }
-       const slogan=footer.locator('[class*="mobileSlogan"]');
-       await expect(slogan).toBeVisible();
-       await expect(slogan).toHaveCSS('opacity',width<768?'0.29':'0.15');
-       const visibleSlogan=slogan.locator('span:visible');
-       await expect(visibleSlogan).toHaveText(width<768?'From solo to squad.':'See you at the table.');
-       await expect(visibleSlogan).toHaveCSS('white-space','nowrap');
-       assert.ok(await visibleSlogan.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Slogan must fit within the footer');
        const mainLogo=grid.locator('img[src*="/images/brand/footer-logo.png"]');
        await expect(mainLogo).toBeVisible();
        await mainLogo.scrollIntoViewIfNeeded();
@@ -652,14 +646,14 @@ try {
        assert.ok(await mainLogo.evaluate(img=>img.naturalWidth===img.naturalHeight && img.naturalWidth>=224));
        await expect(grid.getByText('Blog',{exact:true})).toHaveCount(0);
        await expect(grid.getByText('Coming soon',{exact:true})).toHaveCount(0);
-       for(const name of ['Privacy','Terms','Refunds','Business details']) await expect(footer.getByRole('link',{name,exact:true})).toBeVisible();
+       for(const name of ['Privacy','Terms','Refunds','Contact & business details']) await expect(footer.getByRole('link',{name,exact:true})).toBeVisible();
        await expect(footer.locator('.foot-bottom')).toContainText('© ');
        await expect(footer.locator('.foot-bottom')).not.toContainText('GSTIN');
-       await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width<768?1:3);
-       if(width<768) {
-         const sections=await grid.locator(':scope > div').evaluateAll(rows=>rows.slice(1).map(r=>({width:r.getBoundingClientRect().width,parent:r.parentElement.getBoundingClientRect().width,display:getComputedStyle(r).display,wrap:getComputedStyle(r).flexWrap})));
-         assert.equal(sections.length,3);
-         assert.ok(sections.every(r=>r.width>=r.parent-2&&r.display==='flex'&&r.wrap==='wrap'),'Footer groups must be full-width horizontal link rows');
+       await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width<600?2:width<1024?3:4);
+       if(width<600) {
+         const support=grid.locator('[class*="support"]');
+         const sizing=await support.evaluate(el=>({width:el.getBoundingClientRect().width,parent:el.parentElement.getBoundingClientRect().width}));
+         assert.ok(Math.abs(sizing.width-sizing.parent)<2,'Support links should span the mobile grid');
        }
        // Scroll without the global smooth-scroll animation, then independently
        // assert stable document-relative geometry and viewport intersection.
@@ -712,8 +706,14 @@ try {
            await p.screenshot({scale:'css',animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/footer-legal-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
          }
        }
-       // Explicit Ideas navigation must reach the form, including a full city schedule.
-       if(width===390){await grid.getByRole('link',{name:'Ideas',exact:true}).click();await expect(p).toHaveURL(/#request-plan$/);await expect(p.locator('#request-plan')).toBeVisible();await expect(p.locator('#request-plan')).toBeInViewport();await expect(p.locator('#request-plan')).toBeFocused();}
+       // Verify real browser navigation, not merely an href attribute.
+       if(width===390) {
+         await grid.getByRole('link',{name:'Explore plans',exact:true}).click();
+         await expect(p).toHaveURL(/\/events\/$/);
+         await p.locator('footer.site-footer').getByRole('link',{name:'Contact & business details',exact:true}).click();
+         await expect(p).toHaveURL(/\/contact\/$/);
+         await expect(p.locator('#main')).toBeVisible();
+       }
        assert.deepEqual(errors,[],'Footer page emitted runtime errors');await p.close();
      }
    }finally{await ctx.close()}
@@ -2487,10 +2487,10 @@ try {
     {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
       await expect(grid.locator('.foot-heading:visible')).toHaveCount(3);
-      for(const name of ['Plans','Ideas','Games','Room games','Mafia','Past plans','Things to do','This weekend','Meet people','For introverts','Solo plans','Social club','Games & quizzes','Women-only plans','About us','Become an IRL creator','Cafés & brands','Safety','Instagram','Email us']) {
+      for(const name of ['Explore plans','Past experiences','Games','City guides','About us','Become an IRL host','Partner with us','Contact & business details','Email us','Safety','Instagram']) {
         await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();
       }
-      await expect(footer.getByRole('link',{name:/^(WhatsApp us|Contact us)$/})).toBeVisible();
+      await expect(footer.getByRole('link',{name:'Contact & business details',exact:true})).toBeVisible();
       await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
       await expect(footer.getByRole('link',{name:'Terms',exact:true})).toBeVisible();
       await grid.scrollIntoViewIfNeeded();
