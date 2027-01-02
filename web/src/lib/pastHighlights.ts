@@ -11,3 +11,9 @@ export function selectPastHighlights<T extends { plan_ref: string; city_slug: st
   }
   return { albums, listings };
 }
+
+/** Unknown venue: omit the observed placeholder instead of inventing a location. */
+export function publicArchiveArea(area: string | null | undefined) {
+  const cleaned = (area ?? "").trim();
+  return cleaned.toLowerCase() === "juygftd" ? "" : cleaned;
+}
