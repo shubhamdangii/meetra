@@ -778,7 +778,7 @@ try {
        }
        await expect(footer).toHaveCSS('background-image',/linear-gradient/);
        if(width<600) {
-         const support=grid.locator('[class*="support"]');
+         const support=grid.getByRole('heading',{name:'Support',exact:true}).locator('..');
          const sizing=await support.evaluate(el=>({width:el.getBoundingClientRect().width,parent:el.parentElement.getBoundingClientRect().width}));
          assert.ok(Math.abs(sizing.width-sizing.parent)<2,'Support links should span the mobile grid');
        }
