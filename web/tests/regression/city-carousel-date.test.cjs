@@ -51,11 +51,14 @@ if(process.argv.includes('--browser')) (async()=>{
     {...openSolo,id:99903,plan_ref:'x99903-bhilwara-coffee',city_slug:'bhilwara',title:'Bhilwara Coffee Social',tags:[],
       starts_on:new Date(+soloStart+864e5).toISOString().slice(0,10),starts_at:new Date(+soloStart+864e5).toISOString(),ends_at:new Date(+soloStart+900e5).toISOString(),booking_closes_at:new Date(+soloStart+828e5).toISOString()},
    ];
+   let releaseCatalogue;
+   const catalogueGate=new Promise(resolve=>{releaseCatalogue=resolve});
+   if(width!==390)releaseCatalogue();
    await ctx.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.origin===origin)return r.continue();
     const op=u.pathname.split('/').pop();
     if(op==='custom_plans' && u.searchParams.has('ends_at')) return r.fulfill({json:archiveRows});
-    if(op==='custom_plans' && u.searchParams.has('starts_on')) return r.fulfill({json:[openSolo,...bhilwaraPlans]});
+    if(op==='custom_plans' && u.searchParams.has('starts_on')) { await catalogueGate; return r.fulfill({json:[openSolo,...bhilwaraPlans]}); }
     if(op==='photo_diaries' && u.searchParams.has('order')) return r.fulfill({json:[{
       plan_ref:'x1132-delhi-20261213',title:'Jibhi & Shoja Mountain Escape',city_slug:'delhi',
       starts_at:'2026-12-13T00:00:00Z',cover:base+'/images/recaps/gouransh-live-bhilwara/4.webp',photos:2,
@@ -65,22 +68,20 @@ if(process.argv.includes('--browser')) (async()=>{
    await ctx.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
    const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto(origin+base+'/',{waitUntil:'domcontentloaded'});
-   const footer=page.locator('.cityshot .cs-footer'),photo=page.locator('.cityshot .cs-pic');
-   await expect(footer).toContainText('Dated meetup first',{timeout:20000});
-   await expect(footer.locator('time')).toHaveText('6 Dec 2026');
-   await expect(footer.locator('button')).toHaveCount(0);
-   const dateFits=await footer.evaluate(el=>{const r=el.getBoundingClientRect(),d=el.querySelector('time').getBoundingClientRect(),caption=el.querySelector('div').getBoundingClientRect();return d.left>=caption.right-1&&d.right<=r.right+1&&d.bottom<=r.bottom+1});
-   assert.ok(dateFits,'event date fits without overlapping caption');
-   await photo.focus();await photo.press('ArrowRight');
-   await expect(footer.locator('small')).toHaveText('Delhi');
-   await photo.press('ArrowRight');
-   await expect(footer.locator('time')).toHaveText('13 Dec 2026');
-   await expect(footer).toContainText('Dated meetup second');
-   await expect(photo.locator('span')).toHaveCount(0);
-   for (let step=0; step<20 && !(await footer.textContent()).includes('20 Dec 2026'); step++) await photo.press('ArrowRight');
-   await expect(footer.locator('b')).toHaveText('Jibhi & Shoja');
-   await expect(footer.locator('b')).toHaveCSS('white-space','nowrap');
-   await expect(footer.locator('time')).toHaveText('20 Dec 2026');
+   // The redesigned homepage intentionally no longer mounts the legacy city-photo hero.
+   // Keep the source-level date, keyboard, swipe and lightbox checks above; test the
+   // active seven-day landing feed and its real event dates here.
+   const deck=page.locator('#main #deck');
+   await expect(deck.getByRole('heading',{name:'Next 7 days'})).toBeVisible();
+   await expect(page.locator('.cityshot,.swap-hero')).toHaveCount(0);
+   if(width===390){
+    const loading=deck.locator(':scope > .deck-skel');
+    try{
+     await expect(loading).toBeVisible({timeout:20000});
+     await expect(loading.locator('.deck-loading-label')).toHaveText('Loading plans…');
+     await expect(deck.getByRole('region',{name:'Upcoming events'})).toHaveCount(0);
+    }finally{releaseCatalogue();}
+   }
    await page.locator('#deck').scrollIntoViewIfNeeded();
    const rail=page.getByRole('region',{name:'Upcoming events'});
    await expect(rail).toBeVisible({timeout:20000});
@@ -102,31 +103,20 @@ if(process.argv.includes('--browser')) (async()=>{
    assert.deepEqual(await position('Request · ₹0 now'),first,'changing event details keeps the action stationary');
    await carousel.getByRole('button',{name:'Next plan'}).click();
    await expect(carousel.getByRole('link',{name:'Request a free seat'})).toBeVisible();
-   const gift=page.getByRole('button',{name:'Unwrap the surprise gift'});
-   await expect(gift).toHaveCount(1);
-   await expect(gift).toHaveCSS('position','fixed');
-   await expect(page.locator('.trend-sec').getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(0);
-   assert.ok(await gift.evaluate(el=>{
-    const r=el.getBoundingClientRect();
-    return r.left>innerWidth/2 && r.top>innerHeight/2 && r.right<=innerWidth && r.bottom<=innerHeight;
-   }), 'gift floats at the lower right');
-   await gift.click();
-   const surprise=page.getByRole('dialog').filter({hasText:'Surprise!'});
-   await expect(surprise).toBeVisible();
-   await surprise.getByRole('button',{name:'Close surprise'}).click();
-   await expect(surprise).toBeHidden();
-   for(const selector of ['#how','.home-past-experiences']){
-    const section=page.locator(selector);
-    await section.scrollIntoViewIfNeeded();
-    await expect(section.locator('h2').first()).toBeVisible();
-    assert.ok(await section.evaluate(el=>el.getBoundingClientRect().height>0),'Deferred section renders when scrolled');
-   }
+   await expect(page.getByRole('button',{name:'Unwrap the surprise gift'})).toHaveCount(0);
+   const schedule=page.locator('#weekly-schedule');
+   await expect(schedule.getByRole('heading',{name:'Events by day'})).toBeVisible();
+   await expect(schedule.locator('.week-event-title')).toHaveText(['Bhilwara Board Games','Bhilwara Coffee Social']);
+   const dates=await schedule.locator('[data-ticket-date]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('datetime')));
+   assert.deepEqual(dates,bhilwaraPlans.map(p=>p.starts_on),'semantic event dates stay in chronological order');
+   await expect(schedule.getByRole('link',{name:'Explore all events'})).toHaveAttribute('href',/\/events\/$/);
+   if(width<768){await expect(page.locator('#around-city + #request-plan')).toBeVisible();}
    if(width===390){
-    const clubLink=page.locator('.solo-club a');
-    await expect(clubLink).toHaveAttribute('href',/solo=1.*club=1/);
-    await clubLink.click();
+    // The removed homepage club panel is not restored. Its existing Explore route
+    // must still show cross-city listings and the scoped past archive.
+    await page.goto(origin+base+'/events/?solo=1&club=1');
     await expect(page.getByRole('heading',{name:'Come Alone Club All cities'})).toBeVisible();
-    const crossCity=page.locator('.x-discovery-grid .card').filter({hasText:'Solo Coffee Social'});
+    const crossCity=page.locator('.x-grid .card').filter({hasText:'Solo Coffee Social'});
     await expect(crossCity).toBeVisible();
     await expect(crossCity).toContainText('Delhi');
     const archive=page.getByRole('region',{name:'Past Solo Meetups'});
@@ -151,7 +141,7 @@ if(process.argv.includes('--browser')) (async()=>{
     await page.getByRole('button',{name:'Close city selector'}).click();
     await expect(page.getByRole('heading',{name:'Come Alone Club All cities'})).toBeVisible();
     await expect(archive.getByText('Solo meetup in Jaipur')).toBeVisible();
-    await page.getByRole('group',{name:'Quick category filters'}).getByRole('button',{name:'Come Alone Club'}).click();
+    await page.getByRole('button',{name:'Remove Come Alone Club'}).click();
     await expect(archive).toHaveCount(0);
     await page.goto(origin+base+'/events/?solo=1');
     await expect(page.getByRole('heading',{name:/Come Alone Club/})).toBeVisible();
@@ -160,64 +150,10 @@ if(process.argv.includes('--browser')) (async()=>{
    }
    assert.deepEqual(errors,[]);
    console.log('PASS '+width+'px: below-fold carousel loads after scroll');
-   console.log('PASS '+width+'px: carousel footer date fits and changes with keyboard navigation, no controls');
+   console.log('PASS '+width+'px: new catalogue dates, carousel controls, retired overlays and weekly schedule');
    await ctx.close();
   }
-  const slow=await browser.newContext({...(safari?devices['iPhone 13']:devices['Pixel 7']),viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
-  const covers=['first','second'].map(name=>({name,src:base+'/qa-carousel-'+name+'.svg'}));
-  const gates=covers.map(()=>{let release;const pending=new Promise(resolve=>{release=resolve});return {pending,release,requested:false};});
-  await slow.routeWebSocket('**/*',s=>s.close());
-  await slow.addInitScript(()=>localStorage.setItem('mt-browsing-city',JSON.stringify('bhilwara')));
-  await slow.route('**/*',async r=>{
-   const u=new URL(r.request().url());
-   if(u.origin===origin){
-    const i=covers.findIndex(c=>c.src===u.pathname);
-    if(i<0)return r.continue();
-    gates[i].requested=true;
-    await gates[i].pending;
-    return r.fulfill({contentType:'image/svg+xml',headers:{'Cache-Control':'public, max-age=600'},body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="450"><rect width="640" height="450" fill="olive"/></svg>'});
-   }
-   const op=u.pathname.split('/').pop();
-   if(op==='cities')return r.fulfill({json:[{slug:'bhilwara',name:'Bhilwara',is_live:true}]});
-   // Match the admin-configured hero order in this isolated fixture, rather than
-   // inheriting the deployed snapshot's real photo keys.
-   if(op==='homepage_theme')return r.fulfill({json:{mode:'default',month:null,revision:999999999,photo_order:{bhilwara:['slow-first','slow-second']}}});
-   if(op==='city_carousel_photos')return r.fulfill({json:covers.map(({name,src})=>({key:'slow-'+name,src,caption:'Slow fixture '+name,day:'2026-12-06'}))});
-   return r.fulfill({json:[]});
-  });
-  try{
-   const page=await slow.newPage();
-   await page.goto(origin+base+'/',{waitUntil:'domcontentloaded'});
-   const photo=page.locator('.cityshot .cs-pic');
-   const image=photo.locator('img');
-   await expect(image).toHaveAttribute('alt','Slow fixture first',{timeout:15000});
-   await photo.scrollIntoViewIfNeeded();
-   await expect.poll(()=>gates[0].requested).toBe(true);
-   await page.waitForTimeout(6750);
-   await expect(image).toHaveAttribute('alt','Slow fixture first');
-   assert.equal(gates[1].requested,false,'the next slide waits until the first image loads');
-   gates[0].release();
-   await expect.poll(()=>image.evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
-   await expect.poll(()=>gates[1].requested).toBe(true);
-   await page.waitForTimeout(6750);
-   await expect(image).toHaveAttribute('alt','Slow fixture first');
-   gates[1].release();
-   await expect(image).toHaveAttribute('alt','Slow fixture second',{timeout:10000});
-   const rect=await photo.boundingBox();
-   await page.mouse.move(rect.x+rect.width*.25,rect.y+rect.height/2);
-   await page.mouse.down();
-   await page.mouse.move(rect.x+rect.width*.75,rect.y+rect.height/2,{steps:5});
-   await page.mouse.up();
-   await expect(image).toHaveAttribute('alt','Slow fixture first');
-   await photo.click();
-   const lightbox=page.getByRole('dialog',{name:'Photo viewer'});
-   await expect(lightbox).toBeVisible();
-   await expect(lightbox.locator('img')).toHaveAttribute('src',covers[0].src);
-   console.log('PASS slow hero photos keep their place, preserve swipe and open the original in the lightbox');
-  }finally{
-   gates.forEach(gate=>gate.release());
-   await slow.close();
-  }
+  // Slow catalogue/placeholder handling was tested on the phone feed above.
   const motion=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference',serviceWorkers:'block'});
   await motion.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.fulfill({json:[]}));
   await motion.routeWebSocket('**/*',s=>s.close());
@@ -228,8 +164,8 @@ if(process.argv.includes('--browser')) (async()=>{
   await expect(sleigh).toHaveCount(0);
   await seasonalPage.goto(origin+base+'/',{waitUntil:'domcontentloaded'});
   await expect(sleigh).toHaveCount(0);
-  await expect(seasonalPage.locator('.swap-hero')).toBeVisible();
-  console.log('PASS nonessential flying overlay stays absent on homepage and Explore; hero remains visible');
+  await expect(seasonalPage.locator('#deck')).toBeVisible();
+  console.log('PASS nonessential flying overlay stays absent on homepage and Explore; redesigned feed remains visible');
   await motion.close();
  }finally{await browser?.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
