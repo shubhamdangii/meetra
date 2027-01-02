@@ -129,8 +129,8 @@ main :is(.event-card-heading h3,.creator-section-heading h2,.admin-v2-pagehead h
 main article.card .card-place { line-height:1.45; }
 main article.card .when { font-variant-numeric:tabular-nums; }
 main :is(.hs-stats strong,.admin-v2-count,.creator-live-stats strong) { font-variant-numeric:tabular-nums; }
-main .hs-stats > div { background:linear-gradient(155deg,#f5f9ec,white); border-color:#d5dfc6; }
-main .hs-stats small { color:#495d29; line-height:1.45; }
+main .hs-stats > div { background:#f6f9fd; border-color:#dce4ef; }
+main .hs-stats small { color:#48617d; line-height:1.45; }
 main .hs-stats strong { letter-spacing:-.035em; }
 main :is(.hs-next,.hs-guests,.hs-event-filters) { box-shadow:var(--mg-lift); }
 main .admin-v2-description { line-height:1.55; max-width:68ch; }
