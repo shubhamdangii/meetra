@@ -11,7 +11,7 @@ assert.match(read('src/components/Home.tsx'),/lazy\(\(\) => import\(".\/vendor\/
 const home=read('src/components/Home.tsx');
 assert.match(home,/const \[deckRef, near\] = useNearby<HTMLElement>\(80\)/);
 assert.match(home,/const cards = useMemo\(\(\) => near && ready && customLoaded && !catalogError \? landingCards\(list, now\) : \[\], \[near, ready, customLoaded, catalogError, list, now\]\)/);
-assert.match(home,/<section id="deck" className="feed-deck" ref=\{deckRef\}>/);
+assert.match(home,/<section id="deck" className="feed-deck" ref=\{deckRef\} data-season=\{feedMonth\?\?undefined\} style=\{feedMonth\?colors\(feedMonth\):undefined\}>/);
 assert.match(home,/!ready \|\| !customLoaded \|\| !near \? <div className="skeleton deck-skel"/);
 for(const f of ['src/components/plans.tsx','src/components/pages/LoginPage.tsx']){
  assert.doesNotMatch(read(f),/^import QRCode from/m);assert.match(read(f),/import\("qrcode"\)/);
