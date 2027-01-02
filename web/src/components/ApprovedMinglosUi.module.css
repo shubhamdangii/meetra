@@ -2,7 +2,7 @@
 .wordmark {
   --mark-width:clamp(80px,24vw,104px);
   display:inline-flex;align-items:center;justify-content:center;flex:none;width:108px;height:44px;
-  color:#234a85;font:italic 900 23px/1.08 var(--font-home-body,var(--font-display)),Arial,sans-serif;
+  color:#234a85;font:italic 900 23px/1.08 var(--type-ui),Arial,sans-serif;
   letter-spacing:-.085em;white-space:nowrap;vertical-align:middle;
 }
 /* Both halves keep their scale. Only the original activity slot changes width. */
@@ -170,7 +170,7 @@
 :global(#main) .ticket .details {display:grid;justify-items:start;width:100%;min-width:0;gap:2px}
 :global(#main) .ticket :global(:is([data-week-mobile-meta],[data-week-mobile-repeat],[data-week-mobile-status])) {
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0;margin:0;
-  font:600 clamp(10px,2.9vw,13px)/1.25 var(--font-home-body,system-ui),sans-serif;
+  font:600 clamp(10px,2.9vw,13px)/1.25 var(--type-ui),sans-serif;
 }
 :global(#main) .ticket :global([data-week-mobile-meta]) {display:flex!important;align-items:center;width:100%;color:#315577}
 :global(#main) .ticket :global([data-week-mobile-meta] > span) {flex:0 0 auto;white-space:pre}

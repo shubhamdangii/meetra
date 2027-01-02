@@ -1,4 +1,5 @@
 "use client";
+import { AccountSlot } from "../Chrome";
 import { AdminSecurityGate } from "../admin/AdminSecurityGate";
 import AdminChatReports from "../chat/AdminChatReports";
 // Team-only page. The database refuses these calls for anyone who isn't an admin,
@@ -241,7 +242,7 @@ function AdminWorkspace() {
           <span className="admin-v2-role">{isMain ? "Main admin" : "City admin"}</span>
           <button className="admin-security-header" onClick={()=>window.dispatchEvent(new Event("admin-security-verify"))} aria-label="Admin security">Security</button>
           {isMain && <AdminBell onOpenLink={openLink} onCount={setUnread} />}
-          <Link href="/profile/" className="admin-v2-profile" aria-label="My profile">{(auth.me?.display_name || "A").slice(0, 1).toUpperCase()}</Link>
+          <AccountSlot workspace />
         </div>
       </header>
       <nav className="admin-v2-nav" aria-label="Admin sections" ref={navRef}>

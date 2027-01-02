@@ -175,6 +175,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // the saved page is kept while the member fills in the setup, and used when they finish or skip it
   async function routeAfter(c: SupabaseClient | null, s: Session | null, fallback: string) {
     const m = await loadMe(c, s).catch(() => null);
+    if (s?.user.phone && (!s.user.email_confirmed_at || !m?.email_verified)) return CONTACT_PATH;
     if (m && !accountContactComplete(m)) return CONTACT_PATH;
     if (m && setupLeft(m) > 0 && !setupSkipped(m.id)) return SETUP_PATH;
     return takeNext(fallback);

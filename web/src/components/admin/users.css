@@ -26,11 +26,11 @@
 
 .user-row-actions { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
 .user-row-actions button { white-space:nowrap; }
-.user-promote-panel { border:1px solid #d7dfd5; border-radius:12px; padding:1rem; background:#f5f8f2; color:#243726; margin-top:1rem; }
+.user-promote-panel { border:1px solid #dce4ef; border-radius:12px; padding:1rem; background:#f5f8f2; color:#243726; margin-top:1rem; }
 .user-promote-panel h3 { margin:0 0 .4rem; }
 .user-promote-panel p { font-size:.875rem; margin:.5rem 0 .85rem; }
 .user-promote-panel label { display:block; font-weight:600; font-size:.85rem; }
-.user-promote-panel textarea, .user-promote-panel select { display:block; width:100%; box-sizing:border-box; margin:.4rem 0 .75rem; padding:.65rem; border:1px solid #a9b8a7; border-radius:8px; font:inherit; background:white; color:#222; }
+.user-promote-panel textarea, .user-promote-panel select { display:block; width:100%; box-sizing:border-box; margin:.4rem 0 .75rem; padding:.65rem; border:1px solid #7899bf; border-radius:8px; font:inherit; background:white; color:#222; }
 .user-promote-actions { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:flex-end; }
 .user-promote-success dl { margin:.75rem 0 0; }
 
@@ -43,11 +43,11 @@
   .admin-user-directory .user-directory-table {overflow:visible;border:0;background:transparent;box-shadow:none}
   .admin-user-directory .user-directory-table :is(table,tbody) {display:block;width:100%;min-width:0}
   .admin-user-directory .user-directory-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .admin-user-directory .user-directory-table tr {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:12px;margin-bottom:10px;background:white;border:1px solid #e2e6dc;border-radius:12px}
+  .admin-user-directory .user-directory-table tr {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:12px;margin-bottom:10px;background:white;border:1px solid #dce4ef;border-radius:12px}
   .admin-user-directory .user-directory-table td {display:grid;grid-template-columns:minmax(65px,.6fr) minmax(0,1.4fr);gap:8px;padding:6px 0;border:0;white-space:normal;text-align:left;min-width:0;max-width:none}
-  .admin-user-directory .user-directory-table td::before {content:attr(data-label);font-size:12px;color:#65725d;font-weight:650}
+  .admin-user-directory .user-directory-table td::before {content:attr(data-label);font-size:12px;color:#48617d;font-weight:650}
   .admin-user-directory .user-directory-table td:first-child,.admin-user-directory .user-directory-table td:last-child {display:block}
-  .admin-user-directory .user-directory-table td:first-child {border-bottom:1px solid #e2e6dc;padding-bottom:10px}
+  .admin-user-directory .user-directory-table td:first-child {border-bottom:1px solid #dce4ef;padding-bottom:10px}
   .admin-user-directory .user-directory-table td:first-child::before,.admin-user-directory .user-directory-table td:last-child::before {display:none}
   .admin-user-directory .user-row-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .admin-user-directory .user-row-actions button {min-width:0;min-height:44px;white-space:normal}

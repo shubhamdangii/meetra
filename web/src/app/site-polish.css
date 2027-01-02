@@ -14,16 +14,16 @@ body :where(a, button, summary, input, textarea, select):focus-visible {
 .site-header .nav-links :is(a,button) { min-height:44px }
 .site-header .nav-links>.more-nav .more-pop {
   overflow:auto; overscroll-behavior:contain; max-height:calc(100dvh - 130px);
-  border:1px solid #d8dfcd; border-radius:20px; box-shadow:0 16px 44px #24370c21;
+  border:1px solid #dce4ef; border-radius:20px; box-shadow:0 16px 44px #15345721;
 }
-.site-header .more-pop a[aria-current=page], .mg-menu-sheet .sheet-item[aria-current=page] { background:#eef5da }
+.site-header .more-pop a[aria-current=page], .mg-menu-sheet .sheet-item[aria-current=page] { background:#f6faff }
 .mg-menu-sheet .sheet-item { min-height:60px; padding-block:10px }
-.mg-menu-sheet .sheet-item small { line-height:1.45;color:#526344 }
+.mg-menu-sheet .sheet-item small { line-height:1.45;color:#234a85 }
 .mg-city-dialog .mg-city-list .mg-city-copy { min-height:59px; height:auto; padding-block:8px }
-.mg-city-label .mg-city-week { color:#556343; line-height:1.25 }
-.mg-city-dialog .mg-city-list .mg-city-card { align-self:stretch; background:#fff; border-color:#d8dfcd; border-radius:15px }
-.mg-city-dialog .mg-city-card[aria-current=true] .mg-city-copy { background:#f2f8d8 }
-.mg-city-dialog .mg-city-close { background:#edf1e3 }
+.mg-city-label .mg-city-week { color:#234a85; line-height:1.25 }
+.mg-city-dialog .mg-city-list .mg-city-card { align-self:stretch; background:#fff; border-color:#dce4ef; border-radius:15px }
+.mg-city-dialog .mg-city-card[aria-current=true] .mg-city-copy { background:#f6faff }
+.mg-city-dialog .mg-city-close { background:#edf5ff }
 .mg-city-dialog .mg-city-done { min-height:48px }
 @media(max-width:1090px) {
   .site-header .nav-right .city-btn {padding-inline:8px;gap:4px}
@@ -39,14 +39,14 @@ body :where(a, button, summary, input, textarea, select):focus-visible {
   body nav.tabbar {
     grid-template-columns:1fr 1fr 1.24fr 1fr 1fr; gap:1px; padding:5px;
     left:10px; right:10px; bottom:calc(8px + env(safe-area-inset-bottom));
-    border-radius:24px; background:#293e08; box-shadow:0 6px 24px #1f300b38;
+    border-radius:24px; background:#234a85; box-shadow:0 6px 24px #15345738;
   }
   body nav.tabbar a, body nav.tabbar a.tab-big {
-    min-width:0; color:#f4f7e9; border-radius:19px; padding:5px 0;
+    min-width:0; color:#f6faff; border-radius:19px; padding:5px 0;
     font-size:clamp(10px,2.85vw,12px); line-height:1.35; gap:3px; justify-content:center; min-height:52px;
   }
   body nav.tabbar a b { white-space:nowrap; font-weight:650; letter-spacing:0 }
-  body nav.tabbar a.active:not(.tab-big), body nav.tabbar a.tab-big.active { background:#ecf7c9; color:#223905 }
+  body nav.tabbar a.active:not(.tab-big), body nav.tabbar a.tab-big.active { background:#f6faff; color:#153457 }
   body nav.tabbar a.active b {font-weight:800}
   body nav.tabbar a .tab-bg {display:none}
   body nav.tabbar a span, body nav.tabbar a.tab-big span {
@@ -73,19 +73,19 @@ main .page-hero h1 { font-size:clamp(32px,4.3vw,56px); line-height:1.1; letter-s
 main .page-hero>p { max-width:60ch; line-height:1.55; text-wrap:pretty }
 main .page-hero>.eyebrow {display:block; margin-bottom:8px;letter-spacing:.12em;font-size:11px}
 main .page-hero :is(.btn,a.btn) {min-height:46px}
-main .login-layout .auth-card {border-radius:24px; border-color:var(--mg-hair); box-shadow:0 10px 36px #3044040e}
+main .login-layout .auth-card {border-radius:24px; border-color:var(--mg-hair); box-shadow:0 10px 36px #234a850e}
 main .login-layout .auth-card .brand-auth-mark {width:104px; height:auto; margin-bottom:12px}
 main .login-layout .auth-card h1 {font-size:clamp(28px,4vw,36px); line-height:1.15}
 main .login-layout .auth-card h1+p {line-height:1.5; margin-bottom:18px}
 main .login-layout .auth-card :is(.provider,.field input,.email-box .btn) {min-height:48px}
 main .profile-jump, .plan-guest-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
 main .profile-jump {margin:20px 0 12px}
-main .profile-jump a {display:grid;place-items:center;min-height:44px; padding-inline:14px; border-radius:22px; font-size:14px; font-weight:700; background:#f2f6e7; color:var(--olive)}
+main .profile-jump a {display:grid;place-items:center;min-height:44px; padding-inline:14px; border-radius:22px; font-size:14px; font-weight:700; background:#f6faff; color:var(--olive)}
 main .pf-premium :is(.pcard, .pf-extra) {border-color:var(--mg-hair); border-radius:18px}
 main .pf-premium summary {min-height:44px}
 main .plan-guest-actions {justify-content:center;margin-top:18px}
 main .plan-guest-actions .btn {margin-top:0!important;min-height:44px}
-main .plan-guest-actions a[href$="/events/"] {background:white;border:1px solid #d2dbbe;box-shadow:none}
+main .plan-guest-actions a[href$="/events/"] {background:white;border:1px solid #c5d8ef;box-shadow:none}
 main .your-plans .yp-tabs button {min-height:46px}
 main .your-plans .empty {padding:clamp(24px,4vw,44px) 16px; text-wrap:pretty}
 main .your-plans .empty>b {text-wrap:balance;line-height:1.25}
@@ -117,7 +117,7 @@ main .explore .x-results [role=status] {font-weight:650;line-height:1.4}
 @media(min-width:981px) {
   main .landing-below .laptop-search-panel .laptop-filters {display:flex;flex-wrap:wrap;gap:8px}
   main .landing-below .laptop-search-panel .laptop-filters>* {min-height:44px;display:inline-flex;align-items:center;padding-inline:18px}
-  main .landing-below .laptop-search-panel .laptop-filters .free-quick-filter {background:white;border:1px solid #cbd6ba;color:#304404}
+  main .landing-below .laptop-search-panel .laptop-filters .free-quick-filter {background:white;border:1px solid #c5d8ef;color:#234a85}
 }
 @media(min-width:1091px){
   .site-header .nav .city-select .city-btn .city-label {font-size:13px}
@@ -131,7 +131,7 @@ main .explore .x-results [role=status] {font-weight:650;line-height:1.4}
   main .explore .x-hero p {max-width:none;line-height:1.45}
   main .explore .x-hero {padding-bottom:0}
 }
-main .mg-game-discovery :is(input,select) {min-height:48px;border-radius:14px;border-color:#cbd6ba}
+main .mg-game-discovery :is(input,select) {min-height:48px;border-radius:14px;border-color:#c5d8ef}
 main .mg-game-results,main .sf-jump,main .game-filter-tabs {gap:8px}
 main .sf-jump a,main .game-filter-tabs button,main .mg-game-results button {min-height:44px;display:inline-flex;align-items:center}
 main .game-filter-tabs {scroll-snap-type:x proximity;scroll-padding-inline:4px}

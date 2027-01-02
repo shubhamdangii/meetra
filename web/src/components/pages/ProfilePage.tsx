@@ -239,10 +239,12 @@ function ProfileForm() {
       if (error || !data.user || !data.session || data.user.id !== originalId || data.session.user.id !== originalId || current.data.session?.user.id !== originalId || !alive.current) { setOtp(""); setVerifyMsg("That code is incorrect or expired. Try again or resend."); return; }
       const { error: sessionError } = await auth.client.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
       if (sessionError) throw sessionError;
+      const refreshed = await auth.refreshMe();
+      if (!refreshed?.phone_verified) throw new Error("Phone confirmation is not reflected in the profile yet.");
       const verifiedPhone = link.slice(3);
       set("phone", verifiedPhone); setSaved(old => { try { return JSON.stringify({ ...JSON.parse(old), phone: verifiedPhone }); } catch { return old; } });
       setOtp(""); setLink(null);
-      await auth.refreshMe(); setVerifyMsg("WhatsApp number verified ✓");
+      setVerifyMsg("WhatsApp number verified ✓");
     } catch { setVerifyMsg("Couldn't confirm your number. Refresh your profile and retry if needed."); }
     finally { verifyLock.current = false; if (alive.current) setVerifyBusy(false); }
   }
@@ -370,9 +372,9 @@ function ProfileForm() {
           <div className="pgrid">
             <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">Required for bookings</span>}</label>
               <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified || !!link || verifyBusy} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && !link && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp} style={{ marginTop: 8 }}>{verifyBusy ? "Sending…" : verifyWait > 0 ? `Try again in ${verifyWait}s` : "Verify on WhatsApp"}</button>}</div>
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && !link && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp} style={{ marginTop: 8 }}>{verifyBusy ? "Sending…" : verifyWait > 0 ? `Try again in ${verifyWait}s` : "Send WhatsApp OTP"}</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
-              <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => { set("email", e.target.value); setEmailVerifyMsg(""); }} />{auth.enabled && !me?.email_verified && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || emailVerifyBusy} onClick={verifyEmail}>{emailVerifyBusy ? "Sending…" : "Verify email"}</button>}{emailVerifyMsg && <p role="status" className="form-msg">{emailVerifyMsg}</p>}</div>
+              <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => { set("email", e.target.value); setEmailVerifyMsg(""); }} />{auth.enabled && !me?.email_verified && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || emailVerifyBusy} onClick={verifyEmail}>{emailVerifyBusy ? "Sending…" : "Verify email"}</button>}{!me?.email_verified && <small className="hint">Verified email is required for booking, including WhatsApp sign-in.</small>}{emailVerifyMsg && <p role="status" className="form-msg">{emailVerifyMsg}</p>}</div>
             <AnimatePresence>
               {link && (
                 <motion.div className="full" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>

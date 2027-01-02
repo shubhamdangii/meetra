@@ -314,7 +314,7 @@ body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.c
   margin:16px 0 10px;
 }
 #main .plan-sheet[data-customer-ui="landing"] .feed-heading h2 {
-  font:750 clamp(20px,3.2vw,28px)/1.2 var(--font-home-heading),sans-serif;
+  font:750 clamp(20px,3.2vw,28px)/1.2 var(--type-ui),sans-serif;
   color:var(--customer-ink);
   letter-spacing:-.035em;
   text-wrap:balance;
@@ -327,7 +327,7 @@ body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.c
   border-radius:0;background:transparent;
 }
 #main .plan-sheet[data-customer-ui="landing"] .week-schedule-title {
-  font:750 clamp(20px,3.2vw,28px)/1.2 var(--font-home-heading),sans-serif;
+  font:750 clamp(20px,3.2vw,28px)/1.2 var(--type-ui),sans-serif;
   color:var(--customer-ink);margin:0 0 14px;letter-spacing:-.035em;
 }
 #main .plan-sheet[data-customer-ui="landing"] .week-day + .week-day {
@@ -336,16 +336,16 @@ body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.c
 #main .plan-sheet[data-customer-ui="landing"] .week-day-heading {
   background:var(--customer-soft);border-radius:10px;
   color:var(--customer-ink);padding:8px 10px;margin:0 0 8px;
-  font:750 clamp(17px,2.1vw,20px)/1.25 var(--font-home-heading),sans-serif;
+  font:750 clamp(17px,2.1vw,20px)/1.25 var(--type-ui),sans-serif;
   gap:6px 10px;
 }
 #main .plan-sheet[data-customer-ui="landing"] .week-day-heading span {
-  color:#435d7a;font:650 13px/1.35 var(--font-home-body),sans-serif;
+  color:#435d7a;font:650 13px/1.35 var(--type-ui),sans-serif;
 }
 #main .plan-sheet[data-customer-ui="landing"] .week-events {gap:8px}
 #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link {
-  border:1px solid var(--customer-line);border-radius:14px;
-  background:white;box-shadow:0 2px 8px #15345706;
+  border:0;border-radius:14px;
+  background:white;box-shadow:none;
 }
 #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::before,
 #main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::after,
@@ -357,7 +357,7 @@ body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.c
   display:flex;align-items:center;justify-content:center;gap:8px;
   width:100%;min-height:48px;color:#fff;background:var(--customer-blue);
   border:1px solid var(--customer-blue);border-radius:12px;text-decoration:none;
-  font:700 14px/1.3 var(--font-home-heading),sans-serif;
+  font:700 14px/1.3 var(--type-ui),sans-serif;
 }
 #main .plan-sheet[data-customer-ui="landing"] .week-explore {margin-top:14px}
 #main .plan-sheet[data-customer-ui="landing"] #request-plan {

@@ -30,8 +30,8 @@ export function DateBadge({ date }: { date: Date }) {
 }
 
 const SOFT_POSTERS: [string, string][] = [
-  ["#DFE4D5", "#C98F6E"], ["#E8DDC9", "#8E9C6E"], ["#EFE6DA", "#B9774F"], ["#D3D9C9", "#A8735C"],
-  ["#F3D9CB", "#7E8C5A"], ["#E7EBDF", "#C08A66"], ["#EADFCC", "#6F7D52"], ["#E3E7DA", "#B07A60"],
+  ["#DFE8F4", "#C98F6E"], ["#E8DDC9", "#7899BF"], ["#EFE6DA", "#B9774F"], ["#D8E5F3", "#A8735C"],
+  ["#F3D9CB", "#6686B2"], ["#E7EFF8", "#C08A66"], ["#EADFCC", "#48617D"], ["#E3ECF8", "#B07A60"],
 ];
 export function Poster({ e, title = false, badge = true, className = "", freeBooking = false, priority = false }: { e: MeetEvent; title?: boolean; badge?: boolean; className?: string; freeBooking?: boolean; priority?: boolean }) {
   // Linen & Sage: soft grounds with one warm accent, picked from the plan's palette number
@@ -173,7 +173,7 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
   const tilt = useTilt(6);
   const facts = ticket ? ticketFacts(e) : null;
   const simpleExplore = compact && ticket;
-  const shownPlace = simpleExplore ? (e.area || cityLabel) : (facts?.place ?? place);
+  const shownPlace = simpleExplore ? (e.area?.trim() || cityLabel) : (facts?.place ?? place);
   const bookingDetails = !ended && (
     <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`} data-plan-booking={ticket ? "" : undefined}>
       {!simpleExplore && facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
@@ -195,7 +195,7 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
         {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
         {!simpleExplore && isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
         <div className="event-card-heading">
-          <span className="when" data-plan-time={ticket ? "" : undefined}>{facts?.time ?? e.time}</span>
+          <span className="when" data-plan-time={ticket ? "" : undefined}>{simpleExplore ? e.time : facts?.time ?? e.time}</span>
           <h3 className="event-card-line" title={e.title}>{e.title}</h3>
         </div>
         <div className="event-card-line card-place" title={shownPlace} data-plan-place={ticket ? "" : undefined}>{shownPlace}</div>

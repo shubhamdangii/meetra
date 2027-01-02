@@ -7,7 +7,7 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
+import { PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, startsAt, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
 import { FamiliarFaces } from "../FamiliarFaces";
@@ -171,7 +171,8 @@ export default function EventsPage() {
 
   const cardFor = (e: MeetEvent, i: number) => {
     const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-    return <EventCard key={e.id} e={e} index={i} compact ticket showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Next: {dates.filter(d => d.id !== e.id).slice(0,1).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)).join("")}</small> : undefined} />;
+    const next = dates?.filter(d => startsAt(d).getTime() > startsAt(e).getTime()).sort((a,b) => startsAt(a).getTime()-startsAt(b).getTime())[0];
+    return <EventCard key={e.id} e={e} index={i} compact ticket showCity={clubArchive} extra={next ? <small className={styles.repeatDates}>Next: {fmtDay(next.date)}{next.time === e.time ? "" : " · " + next.time}</small> : undefined} />;
   };
   return (
     <div data-compact-footer data-simple-explore="" data-customer-ui="explore" className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>

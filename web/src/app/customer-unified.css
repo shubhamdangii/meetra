@@ -44,13 +44,13 @@ body:has(header[data-customer-theme]) #main :is(.pf-premium,.welcome-card,.hp2,.
 }
 /* Account, archive, games discovery, public host and informational surfaces. */
 body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-top {
-  background:linear-gradient(125deg,#234a85,#397bc0);border:0;color:#fff;
+  background:#fff;border:1px solid #dce4ef;color:#153457;
   border-radius:20px;box-shadow:none;
 }
-body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-top .pf-who h2 {color:#fff}
-body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-top .pf-who small {color:#dfebfa}
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-top .pf-who h2 {color:#153457}
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-top .pf-who small {color:#48617d}
 body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-av {box-shadow:0 0 0 5px #dcecff;background:#edf5ff}
-body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-edit {background:#fff;color:#234a85;border-color:#dce4ef}
+body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-edit {background:#234a85;color:#fff;border:0}
 body:has(header[data-customer-theme]) #main .pf.pf-premium .pf-completion {background:#f1f4f9;border-color:#dce4ef;box-shadow:none}
 body:has(header[data-customer-theme]) #main :is(.pf-premium,.welcome-card,.hp2,[data-ui-polish="past"],[data-ui-polish="memory"],[data-ui-polish="games"],[data-ui-polish="room-lobby"],[data-ui-polish="about"],[data-ui-polish="partners"],[data-ui-polish="legal"],.santa) :is(
   .pcard,.pf-extra,.pf-score,.mj-panel,.diary-card,.diary-photo-panel,.hp2-stat,.hp2-bio,.hp2-list li,.santa-card,.og-panel,.step,.acc,.panel
@@ -80,17 +80,6 @@ body:has(header[data-customer-theme="hosts"]) #main :is(input[type="search"],sel
 body:has(header[data-customer-theme="hosts"]) #main article {border-color:#dce4ef;box-shadow:none;background:#fff}
 body:has(header[data-customer-theme="hosts"]) #main article p {color:#48617d}
 body:has(header[data-customer-theme="hosts"]) #main article h2 {font-family:var(--type-ui);color:#153457}
-/* Keep admission/payment/status semantics, including actual QR and provider colors. */
-body:has(header[data-customer-theme]) #main .ticket-wrap .pass {
-  border-color:#c5d8ef;border-radius:20px;box-shadow:0 4px 16px #1534570d;
-}
-body:has(header[data-customer-theme]) #main .ticket-wrap .pass-top {
-  background:linear-gradient(118deg,#204780,#2d65ad);color:#fff;
-}
-body:has(header[data-customer-theme]) #main .ticket-wrap :is(.pass-title,.pass-when,.pass-eyebrow,.mg-holder,.pass-name,.pass-name small) {color:#fff}
-body:has(header[data-customer-theme]) #main .ticket-wrap :is(.pass-title,.pass-name) {font-family:var(--type-ui);overflow-wrap:anywhere}
-body:has(header[data-customer-theme]) #main .ticket-wrap .pass-cut {border-color:#6298d3}
-body:has(header[data-customer-theme]) #main .ticket-wrap .pass-qr {background:#fff}
 /* City, notification and account dialogs may be mounted in portals outside main. */
 body:has(header[data-customer-theme]) .mg-city-overlay {background:#17365c59}
 body:has(header[data-customer-theme]) .mg-city-overlay .mg-city-dialog {background:#f7fbff;color:#153457;box-shadow:0 18px 50px #17365c33}
@@ -424,6 +413,7 @@ body:has(header[data-customer-theme="host"]) .hd .hs-overview-stats > div {
 /* One approved UI across guest, member, host, city desk and main admin. */
 :root, html, body {
   --font-bricolage:var(--font-geist);--font-lora:var(--font-geist);
+  --font-home-heading:var(--font-geist);--font-home-body:var(--font-geist);--font-footer:var(--font-geist);--font-hand:var(--font-geist);
   --type-ui:var(--font-geist),system-ui,-apple-system,"Segoe UI",sans-serif;
   --type-playful:var(--type-ui);--type-editorial:var(--type-ui);
   --font-display:var(--type-ui);--font-body:var(--type-ui);--font-brand:var(--type-ui);
@@ -434,7 +424,7 @@ body :is(header,main,footer,nav,section,article,aside,dialog,[role="dialog"],[ro
   --display:var(--type-ui);--body:var(--type-ui);--serif:var(--type-ui);
   --type-playful:var(--type-ui);--type-editorial:var(--type-ui);--hand:var(--type-ui);
 }
-body :is(h1,h2,h3,h4,h5,h6,p,a,button,input,select,textarea,label,summary,li,small,strong,b,span,em,div,td,th):not(code *,pre *) {
+body :is(h1,h2,h3,h4,h5,h6,p,a,button,input,select,textarea,label,summary,li,small,strong,b,span,em,div,td,th,dt,dd,blockquote,figcaption,legend,option,optgroup,output,time):not(code *,pre *) {
   font-family:var(--type-ui)!important;
 }
 body :is(.adm-root,.admin-security-page,.admin-security-dialog,.hd,.hs-guests,.pf-premium,.ticket-wrap,.account-menu,.mg-menu-sheet,.more-pop) {
@@ -466,22 +456,54 @@ body #main .ticket-wrap :is(.btn-ink,.btn-sun,.btn-white) {border-radius:12px}
   body nav.tabbar.mg-compact-tabs > a[aria-haspopup="dialog"] {display:flex!important;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:#fff;}
   body nav.tabbar.mg-compact-tabs > a[aria-haspopup="dialog"] > b {display:none;}
 }
-/* Restore the previous footer's waves, link columns, charm, wordmark and legal row.
-   Keep the approved sapphire palette instead of the former olive surface. */
-body #main + footer.site-footer[data-footer-version="restored"] {
-  --olive:#234a85;--footer-surface:#fff;--footer-text:#fff;--footer-heading:#fff;--footer-line:#ffffff55;--neon:#dceeff;
-  position:relative;background:#234a85;color:#fff;border:0;padding:calc(clamp(52px,8vw,120px) + 24px) 0 calc(24px + env(safe-area-inset-bottom));overflow:hidden;
+
+/* Shared current account presentation. All roles use these same controls. */
+body .account-menu.city-menu {
+  background:#fff;color:#153457;border:1px solid #dce4ef;border-radius:16px;
+  padding:8px;box-shadow:0 12px 36px #15345726;max-height:min(70dvh,560px);
 }
-body #main + footer.site-footer[data-footer-version="restored"] .foot-wave {display:block;position:absolute;top:0;left:0;width:100%;height:clamp(52px,8vw,120px);background:#fff}
-body #main + footer.site-footer[data-footer-version="restored"] .foot-wave path:first-child {fill:#9bb8df}
-body #main + footer.site-footer[data-footer-version="restored"] .foot-wave path:last-child {fill:#234a85}
-body #main + footer.site-footer[data-footer-version="restored"] :is(.foot-heading,.foot-grid a,.foot-grid p,.foot-bottom a,.foot-bottom,.foot-soon,.foot-bottom button,.city-btn) {color:#fff}
-body #main + footer.site-footer[data-footer-version="restored"] .wordmark {color:#dceeff}
-body #main + footer.site-footer[data-footer-version="restored"] .wordmark i {color:#fff}
-body #main + footer.site-footer[data-footer-version="restored"] .logo img {background:#fff;border-radius:10px;padding:3px}
-body #main + footer.site-footer[data-footer-version="restored"] .foot-bottom {border-color:#ffffff55;margin-top:12px;padding-top:10px}
-@media(max-width:767px) {
-  body #main + footer.site-footer[data-footer-version="restored"] {padding-top:76px;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
-  body:not(:has(.tabbar)) #main + footer.site-footer[data-footer-version="restored"] {padding-bottom:calc(20px + env(safe-area-inset-bottom))}
-  body #main + footer.site-footer[data-footer-version="restored"] .foot-grid {gap:12px}
+body .account-menu .acct-head {background:#f2f6fc;border-radius:12px;padding:12px;margin-bottom:6px}
+body .account-menu :is(a,button)[role=menuitem] {min-height:44px;border-radius:10px;color:#153457;transform:none}
+body .account-menu :is(a,button)[role=menuitem]:is(:hover,.current) {background:#edf5ff;color:#234a85;transform:none}
+body .account-menu button.acct-logout {color:#a22a22}
+body .account-menu .acct-avatar {background:#dceeff;color:#234a85}
+body .account-menu .acct-divider {background:#dce4ef}
+body #main .pf.pf-premium .pf-top {
+  color:#153457;background:#fff;border:1px solid #dce4ef;box-shadow:none;border-radius:16px;
 }
+body #main .pf.pf-premium .pf-top .pf-who h2 {color:#153457}
+body #main .pf.pf-premium .pf-top .pf-who small {color:#48617d}
+body #main .pf.pf-premium .pf-top .pf-av {background:#edf5ff;box-shadow:none}
+body #main .pf.pf-premium .pf-top .pf-edit {background:#234a85;color:#fff;border:0;border-radius:12px}
+body #main .pf-premium :is(.pcard,.pf-extra,.pf-completion) {background:#fff;border-color:#dce4ef;box-shadow:none}
+body #main .pf-premium .profile-jump {background:transparent;border:0;padding:0;gap:8px}
+body #main .pf-premium .profile-jump a {background:#edf5ff;color:#234a85;border:0;border-radius:12px}
+body #main .pf-premium :is(.btn-ink,.btn-sun,.btn-white) {border-radius:12px;min-height:44px}
+body #main .pf-premium :is(.wa-otp-input,.wa-code) {background:#f6faff;border:1px solid #c5d8ef;border-radius:12px}
+
+/* Restored compact footer: no wave, wordmark filler or hanging charm. */
+body #main + footer.site-footer[data-footer-version="compact"] {
+  background:#edf5fc;color:#254867;border:0;box-shadow:none;
+}
+body #main + footer.site-footer[data-footer-version="compact"] > .wrap::before,
+body #main + footer.site-footer[data-footer-version="compact"]::before {display:none;content:none}
+
+/* Borderless event cards on the landing page; keyboard outline stays visible. */
+body #main .plan-sheet[data-customer-ui="landing"] :is(.week-event-link,[data-ticket-card],.week-ticket,.card) {
+  border:0!important;box-shadow:none!important;outline-offset:2px;
+}
+body #main .plan-sheet[data-customer-ui="landing"] :is(.week-event-link,[data-ticket-card],.week-ticket,.card):focus-visible {outline:2px solid #2d65ad}
+
+/* Entry pass UI is shared by event details, Your Plans and QR page. QR itself
+   stays black on white, and eligibility/payment logic is not changed. */
+body main .pass.mg-ticket {background:#fff;color:#153457;border:1px solid #dce4ef;border-radius:16px;box-shadow:none;overflow:hidden}
+body main .pass.mg-ticket .pass-top {background:#edf5ff;color:#153457;border-radius:16px 16px 0 0;padding:18px;gap:5px}
+body main .pass.mg-ticket .pass-top :is(.pass-name,.pass-title,.pass-when,.pass-name small,.pass-eyebrow,.mg-holder) {color:#153457}
+body main .pass.mg-ticket .pass-title {font-size:clamp(20px,4vw,28px);line-height:1.2;overflow-wrap:anywhere}
+body main .pass.mg-ticket .pass-name {font-size:20px;line-height:1.3}
+body main .pass.mg-ticket .pass-cut {border-top:1px dashed #9aaec7}
+body main .pass.mg-ticket .pass-cut::before,body main .pass.mg-ticket .pass-cut::after {display:none}
+body main .pass.mg-ticket .pass-qr {background:#fff;color:#153457;border-radius:0;padding:18px}
+body main .pass.mg-ticket .pass-qr .qr {background:#fff;max-width:100%}
+body main .pass.mg-ticket .pass-qr code {background:#edf5ff;color:#153457}
+body main .ticket-wrap :is(.btn-ink,.btn-sun,.btn-white) {border-radius:12px;min-height:44px;box-shadow:none}

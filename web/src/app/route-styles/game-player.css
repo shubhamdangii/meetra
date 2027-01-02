@@ -18,7 +18,7 @@
 .gm-card-in{flex:1;background:var(--paper);border:1px solid var(--bd);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:10px}
 .gm-card-in.center{align-items:center;justify-content:center;text-align:center}
 .gm-card-in.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
-.gm-card-in.dark p{color:#C3C9BB}
+.gm-card-in.dark p{color:#7899bf}
 .gm-card-in h2{font-size:28px;letter-spacing:-.04em;line-height:1.05}
 .gm-card-top{display:flex;justify-content:space-between;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
 .gm-card-top span{display:inline-flex;align-items:center;gap:6px}

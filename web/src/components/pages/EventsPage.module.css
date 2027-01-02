@@ -51,10 +51,10 @@
 }
 .tools :global(.x-filter-btn.set) {background:var(--olive);color:white}
 .tools :global(.x-search) {min-height:48px; border-radius:14px; background:white; box-shadow:none}
-.tools :global(.x-search:focus-within) {outline:2px solid #607238;outline-offset:1px}
+.tools :global(.x-search:focus-within) {outline:2px solid #48617d;outline-offset:1px}
 .tools :global(.clear-query) {min-width:44px;min-height:44px}
 :global(main .explore) .dates:global(.x-quick-dates:not(.x-category-quick)) {
-  display:flex;gap:4px; padding:4px; background:#eff3e6; width:fit-content;
+  display:flex;gap:4px; padding:4px; background:#edf5ff; width:fit-content;
   border-radius:16px;max-width:100%;overflow:visible;
 }
 :global(main .explore) .dates:global(.x-quick-dates:not(.x-category-quick)) :global(button.x-quick-date) {
@@ -375,8 +375,8 @@
 
 /* Same customer UI as Home, Plans and Discover. Scope to Explore only. */
 :global(#main .explore[data-customer-ui="explore"]) {
-  --display:var(--font-home-heading),system-ui,sans-serif;
-  --body:var(--font-home-body),system-ui,sans-serif;
+  --display:var(--type-ui),system-ui,sans-serif;
+  --body:var(--type-ui),system-ui,sans-serif;
   --olive:#234a85;--ink:#153457;--bd:#d5e2f1;
   font-family:var(--body);color:#153457;
   max-width:1000px;
