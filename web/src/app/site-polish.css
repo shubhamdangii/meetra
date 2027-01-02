@@ -262,3 +262,19 @@ main .hp2 .hp2-stat small { overflow-wrap:anywhere; }
   body .site-header.mg-compact-header .nav .city-btn .city-part {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
   body .site-header.mg-compact-header .nav .city-btn .caret {position:absolute;top:6px;right:2px;font-size:10px}
 }
+
+/* A host who also has staff access keeps the admin inbox shortcut in the
+   same compact host dock. The staff-only dashboard remains unchanged. */
+@media(max-width:767px){
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"]{
+    display:flex;position:relative;flex-direction:row;align-items:center;justify-content:center;
+    gap:5px;border:0;border-radius:14px;min-height:44px;min-width:44px;padding:0 8px;
+    background:transparent;color:#234a85;font:650 12px/1.25 var(--type-ui);white-space:nowrap;box-shadow:none;
+  }
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"] span{
+    width:auto;height:auto;margin:0;background:transparent;color:inherit;box-shadow:none;transform:none;
+  }
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"] span svg{width:20px;height:20px;flex:none}
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"][aria-expanded="true"]{background:#dcecff;color:#173f72}
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"]:focus-visible{outline:2px solid #2869a5;outline-offset:1px}
+}
