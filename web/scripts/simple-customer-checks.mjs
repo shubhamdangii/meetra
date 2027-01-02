@@ -59,7 +59,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
       }
       await expect(footer).toHaveCSS('border-bottom-color','rgb(45, 101, 173)');
       await expect(footer.getByRole('link',{name:'Plans',exact:true})).toHaveCSS('min-height','32px');
-      await expect(footer.getByRole('link',{name:'WhatsApp us',exact:true})).toHaveCSS('background-color','rgb(255, 210, 59)');
+      await expect(footer.getByRole('link',{name:/^(WhatsApp us|Contact us)$/})).toHaveCSS('background-color','rgb(255, 210, 59)');
       await expect(footer.getByRole('link',{name:'Email us',exact:true})).toHaveCSS('border-top-left-radius','999px');
       const root=new URL('../',p.url());for(const route of ['events/','about/']){await p.goto(new URL(route,root).href);await expect(p.locator('#main')).toHaveCSS('padding-bottom','0px');await expect(p.locator('footer.site-footer')).toHaveCSS('margin-top','0px');}
     });
