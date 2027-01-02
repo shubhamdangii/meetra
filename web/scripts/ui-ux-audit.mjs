@@ -100,12 +100,12 @@ async function context(width, mock = local, hasTouch = false, deviceScaleFactor 
         }
         if(landing==='polish'){
           const archived=sample.custom_plans.find(p=>p.id===989);
-          sample.custom_plans.push(plan(995,'ahmedabad','Previous Chai Meetup',-3),plan(996,'jaipur','Previous Jaipur Meetup',-3),plan(997,'ahmedabad','Staging audit 1797178216068 hostless',-3),plan(999,'ahmedabad','STAGING FOUR ROLE TEST A',-4));
+          sample.custom_plans.push(plan(995,'ahmedabad','Previous Chai Meetup',-3),plan(996,'jaipur','Previous Jaipur Meetup',-3),plan(997,'ahmedabad','Staging audit 1797178216068 hostless',-3),plan(999,'ahmedabad','STAGING FOUR ROLE TEST A',-4),plan(1006,'ahmedabad','Staging practice · Board Games',-5),{...plan(1007,'ahmedabad','Back-to-Back Draw',-5),area:'juygftd'});
           const cover=new URL('images/recaps/shaam-mastani-past/1.webp',base).href;
           const second=new URL('images/recaps/shaam-mastani-past/2.webp',base).href;
           sample.photo_diaries=[{...archived,photos:2,cover,first_at:archived.starts_at,last_at:archived.ends_at}];
           sample.event_photos=[{id:1,url:cover,taken_at:archived.starts_at,caption:'QA fixture photo'},{id:2,url:second,taken_at:archived.ends_at,caption:'QA fixture photo'}];
-          if(endpoint==='custom_plans'&&url.searchParams.get('plan_ref')==='eq.'+archived.plan_ref) return r.fulfill({json:[archived]});
+          if(endpoint==='custom_plans'&&url.searchParams.get('plan_ref')?.startsWith('eq.')) return r.fulfill({json:sample.custom_plans.filter(p=>'eq.'+p.plan_ref===url.searchParams.get('plan_ref'))});
         }
         if(landing==='details'){
           sample.custom_plans=[
@@ -550,7 +550,8 @@ try {
      await expect(albums.getByRole('link').filter({hasText:'Finished Meetup'})).toBeVisible({timeout:20000});
      await expect(listings.getByRole('link').filter({hasText:'Previous Chai Meetup'})).toContainText('No photos yet');
      await expect(listings).not.toContainText('Previous Jaipur Meetup');
-     await expect(past.locator('#main')).not.toContainText(/Staging audit|STAGING FOUR ROLE TEST/i);
+     await expect(past.locator('#main')).not.toContainText(/Staging audit|STAGING FOUR ROLE TEST|Staging practice|juygftd/i);
+     await expect(listings.getByRole('link').filter({hasText:'Back-to-Back Draw'})).toContainText(/Ahmedabad/);
      await expect(albums.locator('.diary-card img')).toBeVisible();
      const listing=listings.getByRole('link').filter({hasText:'Previous Chai Meetup'});
      await expect(listing).toHaveClass('past-listing-row');
@@ -562,6 +563,31 @@ try {
      assert.ok(geometry.height>=44&&geometry.height<=120&&geometry.fits,'Photo-less archive row should be compact and readable: '+JSON.stringify(geometry));
      assert.ok(await past.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
      await past.close();
+     await ctx.route(/\/rest\/v1\/rpc\/public_host(?:\?|$)/,route=>{
+       const id=route.request().postDataJSON()?.p_id;
+       return route.fulfill({json:{id,name:id===10202?'Real Host':'Another Host',city:'ahmedabad',bio:id===10202?'ghgh':'I host board games.',photo_url:null,gallery:[],avg_rating:null,reviews:[],events:[]}});
+     });
+     const profile=await open(ctx,'host-profile/?id=10202');
+     await expect(profile.getByRole('heading',{name:'Real Host',exact:true})).toBeVisible({timeout:20000});
+     await expect(profile.locator('.hp2-bio')).toHaveCount(0);
+     await expect(profile.locator('header.site-header')).toHaveClass(/mg-compact-header/);
+     if(width>=821) await expect(profile.locator('header.site-header')).toHaveClass(/mg-desktop-glass/);
+     else await expect(profile.locator('nav.mg-compact-tabs')).toBeVisible();
+     await isolation.assertCustomerTheme(profile,width);
+     await isolation.assertViewportIsolation(profile,width);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await profile.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/public-host-polish-'+width+'.png',animations:'disabled'});
+     await profile.close();
+     const genuine=await open(ctx,'host-profile/?id=10203');
+     await expect(genuine.locator('.hp2-bio')).toContainText('I host board games.',{timeout:20000});
+     await genuine.close();
+     const diary=await open(ctx,'past/?diary=ui-audit-demo-1007');
+     await expect(diary.getByRole('heading',{name:'Back-to-Back Draw',exact:true})).toBeVisible({timeout:20000});
+     await expect(diary.locator('.diary-facts')).toContainText(/Ahmedabad/);
+     await expect(diary.locator('.diary-facts')).not.toContainText('juygftd');
+     await diary.close();
+     const practice=await open(ctx,'past/?diary=ui-audit-demo-1006');
+     await expect(practice.getByRole('heading',{name:'Memory not available'})).toBeVisible({timeout:20000});
+     await practice.close();
      for(const route of ['contact/','privacy/','safety/']){
        const page=await open(ctx,route);
        await expect(page.locator('#main')).toContainText(/WhatsApp/);
@@ -591,13 +617,15 @@ try {
          await expect(link).toBeVisible();await expect(link).toHaveAttribute('href',/.+/);
        }
        const shortcuts=footer.locator('nav[aria-label="Contact Minglos"]');
-       const wa=shortcuts.getByRole('link',{name:'WhatsApp us',exact:true});
+       const wa=shortcuts.getByRole('link',{name:/^(WhatsApp us|Contact us)$/});
        const email=shortcuts.getByRole('link',{name:'Email us',exact:true});
        await expect(wa).toHaveCSS('background-color','rgb(255, 210, 59)');
        await expect(email).toHaveCSS('background-color','rgb(244, 249, 254)');
        await expect(wa).toHaveCSS('border-top-left-radius','999px');
        await expect(email).toHaveCSS('border-top-left-radius','999px');
        await expect(wa).toHaveAttribute('href',/^(https:\/\/|.*\/contact\/)/);
+       if((await wa.getAttribute('href')).endsWith('/contact/')) await expect(wa).toHaveText(/Contact us/);
+       else await expect(wa).toHaveText(/WhatsApp us/);
        await expect(email).toHaveAttribute('href','mailto:support.minglos@gmail.com');
        for(const btn of [wa,email]) {
          assert.ok((await btn.boundingBox()).height>=44);
@@ -622,9 +650,8 @@ try {
        await mainLogo.scrollIntoViewIfNeeded();
        await mainLogo.evaluate(img=>img.decode());
        assert.ok(await mainLogo.evaluate(img=>img.naturalWidth===img.naturalHeight && img.naturalWidth>=224));
-       const blog=grid.getByRole('button',{name:'Blog',exact:true});
-       await blog.click();await expect(grid.getByRole('status')).toHaveText('Coming soon');
-       await blog.click();await expect(grid.getByRole('status')).toHaveCount(0);
+       await expect(grid.getByText('Blog',{exact:true})).toHaveCount(0);
+       await expect(grid.getByText('Coming soon',{exact:true})).toHaveCount(0);
        for(const name of ['Privacy','Terms','Refunds','Business details']) await expect(footer.getByRole('link',{name,exact:true})).toBeVisible();
        await expect(footer.locator('.foot-bottom')).toContainText('© ');
        await expect(footer.locator('.foot-bottom')).not.toContainText('GSTIN');
@@ -1093,6 +1120,25 @@ try {
    });
    return {ctx,recover:()=>{bookingError=false}};
  }
+ for(const [width,touch] of [[390,true],[1366,false]]) await check('Signed-in community chat uses shared navigation '+width+'px',async()=>{
+   const {ctx}=await plansContext(width,touch);
+   try{
+     const p=await open(ctx,'chat/');
+     await expect(p.getByRole('heading',{name:'Community chats',exact:true})).toBeVisible({timeout:20000});
+     await expect(p.getByRole('link',{name:/Confirmed boards and chai/})).toBeVisible();
+     const header=p.locator('header.site-header');
+     await expect(header).toHaveClass(/mg-compact-header/);
+     if(width>=821) {
+       await expect(header).toHaveClass(/mg-desktop-glass/);
+       await expect(header.getByRole('link',{name:'My plans',exact:true})).toHaveAttribute('aria-current','page');
+     } else await expect(p.locator('nav.mg-compact-tabs')).toBeVisible();
+     await isolation.assertCustomerTheme(p,width);
+     await isolation.assertViewportIsolation(p,width);
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/community-chat-polish-'+width+'.png',animations:'disabled'});
+     await p.locator('#main').getByRole('link',{name:/Your plans/}).click();
+     await expect(p).toHaveURL(/\/saved\//);
+   }finally{await ctx.close()}
+ });
  for(const [width,touch] of [[320,true],[390,true],[430,true],[768,true],[1024,true],[1366,false],[1797,false]]) await check('Simple Your Plans at '+width+'px'+(touch&&width>=768?' (touch)':''),async()=>{
    const {ctx}=await plansContext(width,touch);
    try{
@@ -2441,9 +2487,10 @@ try {
     {
       const grid=footer.locator('.foot-grid'); await expect(grid).toBeVisible();
       await expect(grid.locator('.foot-heading:visible')).toHaveCount(3);
-      for(const name of ['Plans','Ideas','Games','Room games','Mafia','Past plans','Things to do','This weekend','Meet people','For introverts','Solo plans','Social club','Games & quizzes','Women-only plans','About us','Become an IRL creator','Cafés & brands','Safety','Instagram','WhatsApp us','Email us']) {
+      for(const name of ['Plans','Ideas','Games','Room games','Mafia','Past plans','Things to do','This weekend','Meet people','For introverts','Solo plans','Social club','Games & quizzes','Women-only plans','About us','Become an IRL creator','Cafés & brands','Safety','Instagram','Email us']) {
         await expect(grid.getByRole('link',{name,exact:true})).toBeVisible();
       }
+      await expect(footer.getByRole('link',{name:/^(WhatsApp us|Contact us)$/})).toBeVisible();
       await expect(footer.getByRole('link',{name:'Privacy',exact:true})).toBeVisible();
       await expect(footer.getByRole('link',{name:'Terms',exact:true})).toBeVisible();
       await grid.scrollIntoViewIfNeeded();
