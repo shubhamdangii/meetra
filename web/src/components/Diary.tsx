@@ -18,6 +18,7 @@ import { compressImage } from "@/lib/imageCompress";
 import { bookingState, cityName, endsAt, eventUrl, fmtTime, isDiscoveryEvent, isPublicEventTitle, typePhotos, type MeetEvent } from "@/lib/events";
 import { isPastEventPhoto, pastEventPhoto } from "@/lib/pastEventPhotos";
 import { getSupabase } from "@/lib/supabase";
+import { publicArchiveArea } from "@/lib/pastHighlights";
 
 export type DiaryRow = { plan_ref: string; title: string; city_slug: string; category: string; starts_at: string; area: string; photos: number; cover: string; first_at: string; last_at: string; host_id?: number | null; event_type?: string | null; photoSource?: "album" | "listing" };
 import { isPastSoloEvent } from "@/lib/tribes";
@@ -178,7 +179,7 @@ export function useHostedMemories(city: string | null | undefined, fullArchive =
       const cover = pastEventPhoto(p.plan_ref, diary && diary.photos > 0 ? diary.cover : null);
       if (!cover && !fullArchive) return [];
       return [{ plan_ref: p.plan_ref, title: p.title, city_slug: p.city_slug, category: p.category,
-        starts_at: p.starts_at, area: p.area, photos: (isPastEventPhoto(diary?.cover) ? diary?.photos ?? 0 : 0) + album.length, cover: cover ?? "",
+        starts_at: p.starts_at, area: publicArchiveArea(p.area), photos: (isPastEventPhoto(diary?.cover) ? diary?.photos ?? 0 : 0) + album.length, cover: cover ?? "",
         photoSource: cover ? "album" : "listing",
         first_at: diary?.first_at ?? p.starts_at, last_at: diary?.last_at ?? p.starts_at, host_id: p.host_id, event_type: p.event_type } satisfies DiaryRow];
     });
@@ -286,7 +287,7 @@ export function DiaryView({ planRef, initialSummary }: { planRef: string; initia
       if (plan) {
         const cover = pastEventPhoto(planRef, photoRows[0]?.url) ?? "";
         setMeta({ ...(diary ?? { plan_ref: plan.plan_ref, title: plan.title, city_slug: plan.city_slug, category: plan.category,
-          starts_at: plan.starts_at, area: plan.area, photos: 0, cover, first_at: plan.starts_at, last_at: plan.starts_at }), cover, host_id: plan.host_id, event_type: plan.event_type });
+          starts_at: plan.starts_at, area: plan.area, photos: 0, cover, first_at: plan.starts_at, last_at: plan.starts_at }), cover, area: publicArchiveArea(plan.area), host_id: plan.host_id, event_type: plan.event_type });
         setValidMemory(isPublicEventTitle(plan.title) && plan.is_active !== false && plan.status === "approved" && !plan.deleted_at && new Date(plan.ends_at) <= new Date());
       } else { setMeta(null); setValidMemory(false); }
       const allReviews = ((reviewResult.data as { rating: number; comment: string; first_name: string }[]) ?? []).filter((r) => Number.isInteger(Number(r.rating)) && Number(r.rating) >= 1 && Number(r.rating) <= 5);
