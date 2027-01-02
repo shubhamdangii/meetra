@@ -580,7 +580,7 @@ try {
        await tabs.getByRole('button',{name:'Templates',exact:true}).click();
        await expect(dashboard.getByRole('region',{name:'Event templates'})).toBeVisible();
        await tabs.getByRole('button',{name:'Help',exact:true}).click();
-       await expect(dashboard.locator('.hs-help')).toBeVisible();
+       await expect(dashboard.getByRole('heading',{name:'Host help centre',exact:true})).toBeVisible();
      }
    } finally {await ctx.close()}
  });
