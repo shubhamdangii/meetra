@@ -1,4 +1,6 @@
 "use client";
+import { createClient } from "@supabase/supabase-js";
+import { CONFIG } from "@/lib/config";
 import { SplitWordmark } from "../ApprovedMinglosUi";
 // /profile/?welcome=1: the short setup a member sees right after their first login. Name, photo, mobile and
 // city (Instagram optional), a progress bar, then on to the page they wanted or Explore. "Skip for now" is
@@ -8,7 +10,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
-import { CONTACT_PATH, accountContactComplete, contactComplete, skipSetup, useAuth } from "../AuthProvider";
+import { CONTACT_PATH, accountContactComplete, contactComplete, skipSetup, useAuth, useWhatsAppCooldown } from "../AuthProvider";
 import { PhotoCropper } from "../PhotoCropper";
 import ProfilePage from "./ProfilePage";
 import { compressImage } from "@/lib/imageCompress";
@@ -169,7 +171,7 @@ export function WelcomeSetup() {
           <input id="w-insta" value={f.insta} onChange={set("insta")} autoComplete="off" maxLength={60} aria-invalid={bad("insta")} placeholder="@yourhandle" /></div>
 
         {err && <p className="welcome-err" role="alert">{err.text}</p>}
-        <button type="submit" className="btn btn-ink btn-block" disabled={busy}>{busy ? "Saving…" : "Save and continue"}</button>
+        <button type="submit" className="btn btn-ink btn-block" disabled={busy || otpBusy || emailBusy}>{busy ? "Saving…" : "Save and continue"}</button>
         <button type="button" className="linkish welcome-skip" onClick={skip} disabled={busy}>Skip for now</button>
         <p className="welcome-fine">You can add more later in <Link href="/profile/">your full profile</Link>.</p>
       </motion.form>
@@ -184,6 +186,10 @@ function ContactDetails({ booking, returnProfile }: { booking: boolean; returnPr
   const [phone, setPhone] = useState(""); const [email, setEmail] = useState("");
   const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const saving = useRef(false);
+  const [emailInfo, setEmailInfo] = useState(""); const [emailBusy, setEmailBusy] = useState(false);
+  const emailSent = useRef(0);
+  const [otpPhone,setOtpPhone]=useState<string|null>(null); const [otp,setOtp]=useState(""); const [otpBusy,setOtpBusy]=useState(false); const [otpInfo,setOtpInfo]=useState("");
+  const otpLock=useRef(false); const { wait, canSend, startCooldown }=useWhatsAppCooldown();
   const uid = auth.me?.id;
   const phoneReadOnly = !!auth.me?.phone_verified && !!auth.me?.setup?.phone;
   useEffect(() => {
@@ -200,17 +206,60 @@ function ContactDetails({ booking, returnProfile }: { booking: boolean; returnPr
     });
     return () => { active = false; };
   }, [auth.ready, auth.session?.user.id, auth.client, uid, router]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function sendPhoneCode() {
+    const number=otpPhone ?? whatsappContact(phone);
+    if(!number){setError("Enter a valid WhatsApp number.");return;}
+    if(!CONFIG.mobileVerification || !auth.client || !auth.session || phoneReadOnly || otpLock.current || !canSend())return;
+    otpLock.current=true;setOtpBusy(true);setOtpInfo("");setError("");startCooldown();
+    try{
+      const {error}=await auth.client.auth.updateUser({phone:number});
+      if(error)throw error;
+      setOtpPhone(number);setOtp("");setOtpInfo("Enter the six-digit code sent to WhatsApp.");
+    }catch{setError("Could not send WhatsApp verification. Check the number and retry later.");}
+    finally{otpLock.current=false;setOtpBusy(false);}
+  }
+  async function confirmPhoneCode(){
+    if(!auth.session || !auth.client || !otpPhone || otpLock.current || !/^\d{6}$/.test(otp))return;
+    otpLock.current=true;setOtpBusy(true);setError("");
+    try{
+      const uid=auth.session.user.id;
+      const isolated=createClient(CONFIG.supabaseUrl,CONFIG.supabaseAnonKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:"contact-wa-"+crypto.randomUUID()}});
+      const {data,error}=await isolated.auth.verifyOtp({phone:otpPhone,token:otp,type:"phone_change"});
+      const current=await auth.client.auth.getSession();
+      if(error || !data.user || !data.session || data.user.id!==uid || data.session.user.id!==uid || current.data.session?.user.id!==uid)throw new Error("Verification failed");
+      const {error:sessionError}=await auth.client.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+      if(sessionError)throw sessionError;
+      const refreshed=await auth.refreshMe();
+      if(!refreshed?.phone_verified)throw new Error("Could not confirm number");
+      setPhone(otpPhone.slice(3));setOtpPhone(null);setOtp("");setOtpInfo("WhatsApp verified ✓");
+    }catch{setError("Incorrect or expired code. Please retry.");}
+    finally{otpLock.current=false;setOtpBusy(false);}
+  }
+  async function verifyEmail() {
+    const value = email.trim().toLowerCase();
+    if (!auth.client || !auth.session || emailBusy || saving.current || auth.me?.email_verified) return;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(value)) { setError("Enter a valid email address."); return; }
+    if (Date.now() - emailSent.current < 60000) { setEmailInfo("Please wait a minute before resending the email."); return; }
+    setEmailBusy(true); setError(""); setEmailInfo(""); emailSent.current = Date.now();
+    try {
+      const { error } = await auth.client.auth.updateUser({ email: value }, { emailRedirectTo: CONFIG.siteUrl + "/profile/?contact=1" });
+      if (error) throw error;
+      setEmailInfo("Check your inbox and spam folder, then open the confirmation link. Return here and continue.");
+    } catch { setError("Could not send verification email. Check that the address is available and retry later."); }
+    finally { setEmailBusy(false); }
+  }
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (!uid || !auth.client || !loaded || saving.current) return;
+    if (!uid || !auth.client || !loaded || saving.current || otpBusy || emailBusy) return;
     const value = whatsappContact(phone);
     if (!value) { setError("Enter a valid 10-digit Indian WhatsApp number starting with 6, 7, 8 or 9."); return; }
     saving.current = true; setBusy(true); setError("");
     try {
       if (!auth.me?.email_verified) {
         const current = await auth.refreshMe();
-        if (!current?.email_verified) throw new Error("Verify your email using your sign-in confirmation link, then sign in again.");
+        if (!current?.email_verified) throw new Error("Verify your email using the confirmation link before continuing.");
       }
+      if (CONFIG.mobileVerification && !(await auth.refreshMe())?.phone_verified) throw new Error("Verify your WhatsApp number using the code before continuing.");
       if (!phoneReadOnly) {
         const result = await auth.client.from("user_private").update({ phone: value }).eq("user_id", uid).select("user_id").maybeSingle();
         if (result.error || !result.data) throw result.error || new Error("Could not save your WhatsApp number. Try again.");
@@ -226,9 +275,10 @@ function ContactDetails({ booking, returnProfile }: { booking: boolean; returnPr
     <span className="eyebrow">One quick step</span><h1>Contact details</h1>
     <p className="welcome-sub">Add your WhatsApp number for booking confirmations, meetup reminders and important updates. Your contact details stay private.</p>
     {loaded ? <>
-      <div className="field"><label htmlFor="contact-email">Email {auth.me?.email_verified ? <span className="vtag yes">✓ Verified</span> : <span className="vtag no">Verification required</span>}</label><input id="contact-email" type="email" value={email} readOnly /></div>
-      <div className="field"><label htmlFor="contact-whatsapp">WhatsApp number <span className="hint">Required</span></label><div className="phone-row"><span>+91</span><input autoComplete="tel-national" id="contact-whatsapp" type="tel" inputMode="tel" maxLength={20} placeholder="98765 43210" value={phone} readOnly={phoneReadOnly} onChange={e => { setPhone(e.target.value); setError(""); }} /></div><small className="hint">No OTP required. Enter the number you actually use on WhatsApp.</small></div>
-      {!auth.me?.email_verified && <p className="welcome-sub">Verify your email via your existing sign-in confirmation. You can retry here after verification.</p>}
+      <div className="field"><label htmlFor="contact-email">Email {auth.me?.email_verified ? <span className="vtag yes">✓ Verified</span> : <span className="vtag no">Verification required</span>}</label><input id="contact-email" type="email" value={email} autoComplete="email" readOnly={!!auth.me?.email_verified} onChange={e => { setEmail(e.target.value); setError(""); setEmailInfo(""); }} />{!auth.me?.email_verified && <button type="button" className="btn btn-white btn-sm" disabled={emailBusy||busy} onClick={verifyEmail}>{emailBusy ? "Sending…" : "Send email verification"}</button>}</div>
+      <div className="field"><label htmlFor="contact-whatsapp">WhatsApp number <span className="hint">Required</span></label><div className="phone-row"><span>+91</span><input autoComplete="tel-national" id="contact-whatsapp" type="tel" inputMode="tel" maxLength={20} placeholder="98765 43210" value={phone} readOnly={phoneReadOnly || !!otpPhone || otpBusy} onChange={e => { setPhone(e.target.value); setError(""); }} /></div>{CONFIG.mobileVerification && !phoneReadOnly ? <><button type="button" className="btn btn-white btn-sm" disabled={otpBusy || busy || wait>0} onClick={sendPhoneCode}>{otpBusy?"Sending…":wait>0?"Resend in "+wait+"s":otpPhone?"Resend code":"Send WhatsApp OTP"}</button>{otpPhone && <><label htmlFor="contact-otp">Verification code</label><input id="contact-otp" value={otp} inputMode="numeric" autoComplete="one-time-code" maxLength={6} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))}/><button type="button" className="btn btn-ink btn-sm" disabled={otpBusy||otp.length!==6} onClick={confirmPhoneCode}>Verify WhatsApp</button><button type="button" className="linkish" disabled={otpBusy} onClick={()=>{setOtpPhone(null);setOtp("");setOtpInfo("");}}>Change number</button></>}</> : phoneReadOnly ? <small className="vtag yes">✓ Verified</small> : <small className="hint">Enter the WhatsApp number where you receive booking updates.</small>}{otpInfo && <p role="status">{otpInfo}</p>}</div>
+      {!auth.me?.email_verified && <p className="welcome-sub">A verified email is required, including when you sign in with WhatsApp.</p>}
+      {emailInfo && <p role="status" className="welcome-sub">{emailInfo}</p>}
       <button type="submit" className="btn btn-ink btn-block" disabled={busy}>{busy ? "Saving…" : "Save and continue"}</button>
     </> : <p role="status">Loading your contact details…</p>}
     {error && <p role="alert" className="welcome-err">{error}</p>}
