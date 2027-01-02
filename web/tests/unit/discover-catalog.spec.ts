@@ -55,14 +55,17 @@ test("Discover and the cover picker use the illustrated series while replacing p
   expect(eventCoverPath(type, "ahmedabad", "https://example.test/event.webp")).toBe(defaultCover);
   expect(eventCoverPath(type, "ahmedabad", "/images/events/Bluff%20%26%20Deal/IMG_1890.jpg")).toBe(defaultCover);
   expect(eventCoverPath(type, "ahmedabad", "/images/template-covers/bluff-and-deal/1.webp")).toBe(choices[1].src);
-  for (const retired of [3, 4, 5]) expect(eventCoverPath(type, "ahmedabad", `/images/template-covers/bluff-and-deal/${retired}.webp`)).toBe(defaultCover);
+  for (const legacy of [3, 4, 5]) {
+    const src = `/images/template-covers/bluff-and-deal/${legacy}.webp`;
+    expect(eventCoverPath(type, "ahmedabad", src)).toBe(src);
+  }
   const run = eventCoverChoices("Run & Coffee", "sports", "ahmedabad");
   expect(run.map(option => option.src)).toEqual(["/images/template-covers/run-and-coffee/2.webp", "/images/template-covers/run-and-coffee/1.webp"]);
   expect(eventCoverPath("Run Club", "ahmedabad", run[1].src)).toBe(run[1].src);
 });
 
 
-test("75 bundled event types expose exactly two lightweight covers and retired variants resolve safely", async () => {
+test("75 bundled event types expose two lightweight choices and preserve legacy covers", async () => {
   const slugs = Object.keys(manifest.templateCovers);
   expect(slugs).toHaveLength(75);
   expect(slugs.filter(slug => !EVENT_TYPES.map(typeSlug).includes(slug))).toEqual(["mountain-getaway"]);
@@ -71,7 +74,7 @@ test("75 bundled event types expose exactly two lightweight covers and retired v
     const slug = typeSlug(type);
     const dir = `public/images/template-covers/${slug}`;
     const paths = [`/images/template-covers/${slug}/1.webp`, `/images/template-covers/${slug}/2.webp`];
-    expect(readdirSync(dir).sort()).toEqual(["1.webp", "2.webp"]);
+    expect(readdirSync(dir)).toEqual(expect.arrayContaining(["1.webp", "2.webp"]));
     expect(eventCoverChoices(type, "other", "jaipur").map(c => c.src).sort()).toEqual(paths);
     for (const src of paths) {
       const file = `public${src}`;
@@ -81,8 +84,10 @@ test("75 bundled event types expose exactly two lightweight covers and retired v
       expect(eventCoverPath(type, "jaipur", src)).toBe(src);
     }
     for (const variant of [3, 4, 5]) {
-      expect(eventCoverPath(type, "jaipur", `/images/template-covers/${slug}/${variant}.webp`)).toBe(paths[1]);
-      expect(normalizeRetiredTemplateCover(`/images/template-covers/${slug}/${variant}.webp`)).toBe(paths[1]);
+      const source = `/images/template-covers/${slug}/${variant}.webp`;
+      const retained = readdirSync(dir).includes(`${variant}.webp`);
+      expect(eventCoverPath(type, "jaipur", source)).toBe(retained ? source : paths[1]);
+      expect(normalizeRetiredTemplateCover(source)).toBe(retained ? source : paths[1]);
     }
   }
 });

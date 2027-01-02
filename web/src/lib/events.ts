@@ -221,16 +221,19 @@ function templateIllustrations(type: string): string[] {
   const files = M.templateCovers[slug];
   if (!Array.isArray(files)) return [];
   const paths = files
-    .filter(file => /^[1-5]\.webp$/.test(file))
+    .filter(file => /^[12]\.webp$/.test(file))
     .map(file => `/images/template-covers/${slug}/${encodeURIComponent(file)}`);
   illustrationPaths.set(slug, paths);
   return paths;
 }
 
-/** Retired template URLs in saved drafts are mapped to the current default, never restored. */
+/** Preserve previously stored template covers that remain in the asset manifest. */
 export function normalizeRetiredTemplateCover(value: string): string {
-  // Existing stored template paths remain valid in the release.
-  return value;
+  const match = /^\/images\/template-covers\/([a-z0-9-]+)\/([345]\.webp)$/.exec(value);
+  if (!match) return value;
+  const files = M.templateCovers[match[1]];
+  if (!files?.includes("2.webp") || files.includes(match[2])) return value;
+  return `/images/template-covers/${match[1]}/2.webp`;
 }
 
 function typeCoverPath(type: string | null | undefined): string | null {
@@ -259,6 +262,8 @@ export function eventCoverPath(type: string | null | undefined, city: string, cu
   const resolvedType = type && typeCoverPath(type)
     ? type
     : eventTypeBySlug.get(typeSlug(title.split(" · ", 1)[0])) || type || "";
+  const slug = typeSlug(resolvedType);
+  if (current && [3, 4, 5].some(n => current === `/images/template-covers/${slug}/${n}.webp` && M.templateCovers[slug]?.includes(`${n}.webp`))) return current;
   // Avoid constructing every picker label while rendering event lists.
   const sport = sportCoverOptions(resolvedType);
   if (sport.length) return sport.find(option => option.src === current)?.src ?? sport[0].src;
