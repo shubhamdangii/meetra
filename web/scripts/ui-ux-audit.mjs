@@ -473,14 +473,14 @@ try {
    } finally {await ctx.close()}
  });
  // Local browser fixtures only: no real accounts, no external network or app mutations.
- for(const variant of ['member-no-photo','member-with-photo','active-host','team','confirmed-pass']) await check('Compact navigation signed-in '+variant,async()=>{
+ for(const variant of ['member-no-photo','member-with-photo','member-incomplete','active-host','team','confirmed-pass']) await check('Compact navigation signed-in '+variant,async()=>{
    const ctx=await context(390,true,true,1,'schedule');
    const uid='10000000-0000-4000-8000-000000000001';
    const user={id:uid,email:'nav-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Navigation Member'}};
    const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
    const exp=Math.floor(Date.now()/1000)+3600;
    const session={access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:uid,role:'authenticated',aud:'authenticated',exp,aal:'aal2',session_id:uid})+'.fixture',refresh_token:'mock-navigation',expires_in:3600,expires_at:exp,token_type:'bearer',user};
-   const me={id:uid,display_name:'Navigation Member',city_slug:'ahmedabad',avatar_url:variant==='member-with-photo'?new URL('images/brand/compact.webp',base).href:null,profile_score:72,role:'member',is_host:variant==='active-host',profile_complete:true,phone_verified:true,email_verified:true};
+   const me={id:uid,display_name:'Navigation Member',city_slug:'ahmedabad',avatar_url:variant==='member-with-photo'?new URL('images/brand/compact.webp',base).href:null,profile_score:variant==='member-incomplete'?15:72,role:'member',is_host:variant==='active-host',profile_complete:variant!=='member-incomplete',phone_verified:true,email_verified:true};
    await ctx.addInitScript(({session,uid})=>{
      for(const project of ['localfixture','fixtureqa','xzpujadspyhrtassekkd']) localStorage.setItem('sb-'+project+'-auth-token',JSON.stringify(session));
      localStorage.setItem('mt-setup-skip-'+uid,String(Date.now()+3600000));
@@ -508,6 +508,14 @@ try {
        await expect(top).toHaveCSS('background-image',/linear-gradient.*rgb\(32, 71, 128\)/);
        await expect(pass.getByRole('img',{name:'Door pass for Navigation'})).toBeVisible({timeout:20000});
        if(process.env.UI_AUDIT_SCREENSHOT_DIR)await pass.locator('.mg-ticket').screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/confirmed-pass-'+(safari?'webkit':'chromium')+'.png'});
+       return;
+     }
+     if(variant==='member-incomplete'){
+       const home=await open(ctx,'');
+       await expect(home.locator('header.site-header').getByRole('button',{name:/Your account/})).toBeVisible({timeout:20000});
+       await expect(home.locator('header .mg-mobile-priority')).toContainText('15%');
+       await expect(home.locator('.nudge')).toHaveCount(0);
+       await expect(home.getByText(/Finish your profile/)).toHaveCount(0);
        return;
      }
      const p=await open(ctx,'saved/');

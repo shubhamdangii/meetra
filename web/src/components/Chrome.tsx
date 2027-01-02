@@ -1,6 +1,6 @@
 "use client";
 import { responsiveImage } from "@/lib/responsive-images";
-// Site header (nav, city picker, account menu), mobile tab bar, profile nudge and footer.
+// Site header (nav, city picker, account menu), mobile tab bar and footer.
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
 import dynamic from "next/dynamic";
@@ -16,7 +16,7 @@ import { NotificationOptIn } from "./NotificationOptIn";
 import { useHostIdentity, useHostStatus } from "./host/useIsHost";
 import { InviteClaimer } from "./Quests";
 import { useApp } from "./AppProvider";
-import { setupLeft, useAuth } from "./AuthProvider";
+import { useAuth } from "./AuthProvider";
 import { CONFIG } from "@/lib/config";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { cityName } from "@/lib/events";
@@ -340,25 +340,6 @@ export function AccountSlot({ workspace = false }: { workspace?: boolean } = {})
       </AnimatePresence>
       <NotificationsSheet open={sheet} onClose={() => setSheet(false)} n={notes} returnFocusRef={trigger} />
     </div>
-  );
-}
-
-function ProfileNudge() {
-  const { session, me } = useAuth();
-  const path = usePathname();
-  const [hidden, setHidden] = useState(true);
-  useEffect(() => { setHidden(store.get("mt-nudge-off", 0) > Date.now()); }, []);
-  const left = setupLeft(me);
-  if (hidden || !session || !me || (!left && me.profile_score >= 70) || /\/(profile|admin|login|swipe|ticket|chat|saved|event)\/?$/.test(path)) return null;
-  const close = () => { store.set("mt-nudge-off", Date.now() + 3 * 864e5); setHidden(true); }; // back in 3 days
-  return (
-    <motion.div className="nudge" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}>
-      <div className="wrap">
-        {left ? <><span>👋 Finish your profile: {4 - left} of 4 done</span><Link className="btn btn-sun btn-sm" href="/profile/?welcome=1">Complete profile →</Link></>
-          : <><span>Profile score {me.profile_score}/100</span><Link className="btn btn-sun btn-sm" href="/profile/">Complete profile →</Link></>}
-        <button type="button" className="nudge-x" onClick={close} aria-label="Hide this reminder">×</button>
-      </div>
-    </motion.div>
   );
 }
 
@@ -732,7 +713,6 @@ export function Header() {
           </div>
         </div>
       </header>
-      <ProfileNudge />
       <NotificationOptIn />
       {!/^\/(login|ticket)\/?$/.test(path ?? "") && <TabBar active={active} compact={compact} />}
       <InviteClaimer />
