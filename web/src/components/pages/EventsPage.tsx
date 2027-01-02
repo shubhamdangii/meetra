@@ -171,7 +171,7 @@ export default function EventsPage() {
 
   const cardFor = (e: MeetEvent, i: number) => {
     const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-    return <EventCard key={e.id} e={e} index={i} compact ticket showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Also {[...new Set(dates.filter(d => d.id !== e.id).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)))].join(", ")}</small> : undefined} />;
+    return <EventCard key={e.id} e={e} index={i} compact ticket showCity={clubArchive} extra={dates && dates.length > 1 ? <small className={styles.repeatDates}>Next: {dates.filter(d => d.id !== e.id).slice(0,1).map(d => fmtDay(d.date)+(d.time===e.time?"":" · "+d.time)).join("")}</small> : undefined} />;
   };
   return (
     <div data-compact-footer data-simple-explore="" data-customer-ui="explore" className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
