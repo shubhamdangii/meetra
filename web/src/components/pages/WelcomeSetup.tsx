@@ -171,7 +171,7 @@ export function WelcomeSetup() {
           <input id="w-insta" value={f.insta} onChange={set("insta")} autoComplete="off" maxLength={60} aria-invalid={bad("insta")} placeholder="@yourhandle" /></div>
 
         {err && <p className="welcome-err" role="alert">{err.text}</p>}
-        <button type="submit" className="btn btn-ink btn-block" disabled={busy || otpBusy || emailBusy}>{busy ? "Saving…" : "Save and continue"}</button>
+        <button type="submit" className="btn btn-ink btn-block" disabled={busy}>{busy ? "Saving…" : "Save and continue"}</button>
         <button type="button" className="linkish welcome-skip" onClick={skip} disabled={busy}>Skip for now</button>
         <p className="welcome-fine">You can add more later in <Link href="/profile/">your full profile</Link>.</p>
       </motion.form>
@@ -279,7 +279,7 @@ function ContactDetails({ booking, returnProfile }: { booking: boolean; returnPr
       <div className="field"><label htmlFor="contact-whatsapp">WhatsApp number <span className="hint">Required</span></label><div className="phone-row"><span>+91</span><input autoComplete="tel-national" id="contact-whatsapp" type="tel" inputMode="tel" maxLength={20} placeholder="98765 43210" value={phone} readOnly={phoneReadOnly || !!otpPhone || otpBusy} onChange={e => { setPhone(e.target.value); setError(""); }} /></div>{CONFIG.mobileVerification && !phoneReadOnly ? <><button type="button" className="btn btn-white btn-sm" disabled={otpBusy || busy || wait>0} onClick={sendPhoneCode}>{otpBusy?"Sending…":wait>0?"Resend in "+wait+"s":otpPhone?"Resend code":"Send WhatsApp OTP"}</button>{otpPhone && <><label htmlFor="contact-otp">Verification code</label><input id="contact-otp" value={otp} inputMode="numeric" autoComplete="one-time-code" maxLength={6} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))}/><button type="button" className="btn btn-ink btn-sm" disabled={otpBusy||otp.length!==6} onClick={confirmPhoneCode}>Verify WhatsApp</button><button type="button" className="linkish" disabled={otpBusy} onClick={()=>{setOtpPhone(null);setOtp("");setOtpInfo("");}}>Change number</button></>}</> : phoneReadOnly ? <small className="vtag yes">✓ Verified</small> : <small className="hint">Enter the WhatsApp number where you receive booking updates.</small>}{otpInfo && <p role="status">{otpInfo}</p>}</div>
       {!auth.me?.email_verified && <p className="welcome-sub">A verified email is required, including when you sign in with WhatsApp.</p>}
       {emailInfo && <p role="status" className="welcome-sub">{emailInfo}</p>}
-      <button type="submit" className="btn btn-ink btn-block" disabled={busy}>{busy ? "Saving…" : "Save and continue"}</button>
+      <button type="submit" className="btn btn-ink btn-block" disabled={busy || otpBusy || emailBusy}>{busy ? "Saving…" : "Save and continue"}</button>
     </> : <p role="status">Loading your contact details…</p>}
     {error && <p role="alert" className="welcome-err">{error}</p>}
     {!loaded && error && <button type="button" className="btn btn-white" onClick={() => location.reload()}>Retry</button>}
