@@ -562,8 +562,26 @@ try {
        await expect(tabs.getByRole('button',{name:'Overview',exact:true})).toHaveAttribute('aria-pressed','true');
        await expect(dashboard.locator('.hs-overview-stats > div')).toHaveCount(6);
        await expect(dashboard.getByText('No upcoming events',{exact:true})).toBeVisible({timeout:20000});
+       const hostHeader=host.locator('header.site-header');
+       await expect(hostHeader).toHaveClass(/mg-compact-header/);
        for(const width of [390,1366]){
          await host.setViewportSize({width,height:850});
+         if(width<768){
+           const dock=host.getByRole('navigation',{name:'Main (mobile)'});
+           await expect(dock).toHaveClass(/mg-compact-tabs/);
+           await expect(dock.getByRole('button',{name:'Menu',exact:true})).toBeVisible();
+           await expect(hostHeader.locator('.mg-mobile-priority')).toBeVisible();
+           await dock.getByRole('button',{name:'Menu',exact:true}).click();
+           const menu=host.getByRole('dialog',{name:'More',exact:true});
+           await expect(menu.getByRole('link',{name:'Host Dashboard',exact:true})).toHaveAttribute('aria-current','page');
+           await host.keyboard.press('Escape');
+           await expect(menu).toHaveCount(0);
+         } else {
+           await expect(hostHeader).toHaveClass(/mg-desktop-glass/);
+           const mainNav=hostHeader.getByRole('navigation',{name:'Main',exact:true});
+           await expect(mainNav.getByRole('link',{name:'Host Dashboard',exact:true})).toHaveAttribute('aria-current','page');
+           await expect(hostHeader.getByRole('link',{name:'My plans',exact:true})).toBeVisible();
+         }
          await expect(tabs.getByRole('button',{name:'Overview',exact:true})).toHaveCSS('background-color','rgb(35, 74, 133)');
          await expect(dashboard.locator('.hd-head')).toHaveCSS('background-image',/linear-gradient.*rgb\(35, 74, 133\)/);
          assert.ok(await dashboard.evaluate(e=>e.scrollWidth<=e.clientWidth+2),'Host dashboard overflows at '+width);
