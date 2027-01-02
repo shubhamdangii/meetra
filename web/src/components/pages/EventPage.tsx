@@ -450,7 +450,9 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const travelError = auth.me ? crossCityBookingError(auth.me.city_slug, e.city, startsAt(e).getTime(), clock) : null;
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
-  const state = bookingState(e, clock);
+  // Direct QA checkout is intentionally excluded from customer Discovery. Open only the exact staging fixture for the authenticated test user after the test-only backend confirms availability; retain the stored cutoff.
+  const razorpayTest = testEvent && testUser && e.id === "x1368-ahmedabad-20270109" && testPaymentPlan === e.id;
+  const state = razorpayTest && phase === "upcoming" && clock < bookingClosesAt(e).getTime() ? "open" : bookingState(e, clock);
   const closed = state !== "open";
   const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
@@ -472,7 +474,6 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const rejoinLimit = bolly && closedAttempt && attemptCount >= 3;
   const adminGuestBlocked = !!auth.team;
   const freeBooking = hasFreeBooking(e);
-  const razorpayTest = testEvent && testUser && testPaymentPlan === e.id;
   const manual = paid && !testEvent;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && !myReq.is_complimentary && paid;
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "";
