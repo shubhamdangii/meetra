@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { selectPastHighlights } from "../../src/lib/pastHighlights";
+import { selectPastHighlights, publicArchiveArea } from "../../src/lib/pastHighlights";
 import { isSyntheticDirectoryHost, publicDirectoryBio } from "../../src/lib/hostDirectoryContent";
 
 test("Ahmedabad past archive includes genuine listings without photos and excludes other cities", () => {
@@ -18,4 +18,11 @@ test("only the explicitly identified synthetic QA host is filtered on staging", 
   expect(isSyntheticDirectoryHost("Real host", bio, true)).toBe(false);
   expect(publicDirectoryBio(" ghgh ")).toBe("");
   expect(publicDirectoryBio("Board games and chai")).toBe("Board games and chai");
+});
+
+test("public archive omits only the observed invalid venue placeholder", () => {
+  expect(publicArchiveArea(" juygftd ")).toBe("");
+  expect(publicArchiveArea("JUYGFTD")).toBe("");
+  expect(publicArchiveArea(null)).toBe("");
+  expect(publicArchiveArea(" Riverfront ")).toBe("Riverfront");
 });
