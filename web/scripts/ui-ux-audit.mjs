@@ -370,6 +370,25 @@ try {
        if(width===768) {
          await expect(nav.getByRole('link')).toHaveCount(5);
          for(const link of await nav.getByRole('link').all()) await expect(link).toBeVisible();
+       } else {
+         const routes=[['Home',''],['Explore meetups','events'],['Discover','swipe'],['Games','games'],['Past experiences','past'],['Become an IRL Host','host'],['Help & safety','safety'],['Contact support','contact']];
+         const checkDesktopMenu=async page=>{
+           const trigger=page.locator('header.site-header').getByRole('button',{name:'More',exact:true});
+           await trigger.click();
+           const dropdown=page.getByRole('menu',{name:'More navigation'});
+           await expect(dropdown.getByRole('menuitem')).toHaveCount(routes.length);
+           for(const [label,route] of routes){
+             const item=dropdown.getByRole('menuitem',{name:label,exact:true});
+             await expect(item).toHaveAttribute('href',new RegExp(route?'/'+route+'/$':'/$'));
+           }
+           const bounds=await dropdown.boundingBox();
+           assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=850,'Desktop menu is contained in viewport');
+           await page.keyboard.press('Escape');
+           await expect(trigger).toBeFocused();
+           await expect(trigger).toHaveAttribute('aria-expanded','false');
+         };
+         await checkDesktopMenu(p);
+         if(width===1366){const detail=await open(ctx,'saved/');await checkDesktopMenu(detail);await detail.close();}
        }
        return;
      }
@@ -402,13 +421,12 @@ try {
      await expect(dialog.getByRole('button',{name:'Close menu'})).toBeFocused();
      const b=await dialog.boundingBox();
      assert.ok(b&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<850,'Menu is contained in viewport');
-     await expect(dialog.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('href',/\/$/);
-     for(const [label,path] of [['Explore meetups','events'],['Discover','swipe'],['Party games','games'],['Online rooms','play'],['Meetup guides','guides'],['Privacy','privacy'],['Terms','terms']]){
-       await expect(dialog.getByRole('link',{name:label,exact:false})).toHaveAttribute('href',new RegExp('/'+path+'/$'));
+     const routes=[['Home',''],['Explore meetups','events'],['Discover','swipe'],['Games','games'],['Past experiences','past'],['Become an IRL Host','host'],['Help & safety','safety'],['Contact support','contact']];
+     await expect(dialog.getByRole('link')).toHaveCount(routes.length);
+     for(const [label,path] of routes){
+       await expect(dialog.getByRole('link',{name:label,exact:true})).toHaveAttribute('href',new RegExp(path?'/'+path+'/$':'/$'));
      }
-     assert.equal(await dialog.getByRole('link',{name:/merch/i}).count(),0);
-     await dialog.getByRole('link',{name:'Terms',exact:true}).scrollIntoViewIfNeeded();
-     await expect(dialog.getByRole('link',{name:'Terms',exact:true})).toBeInViewport();
+     await expect(dialog.getByRole('link',{name:'Contact support',exact:true})).toBeInViewport();
      await p.keyboard.press('Shift+Tab');
      assert.ok(await dialog.evaluate(e=>e.contains(document.activeElement)),'Menu focus escaped');
      await p.keyboard.press('Escape');
@@ -420,12 +438,15 @@ try {
      if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/phone-menu-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
      if(width===390) {
        // Real link navigation, no app data mutations.
-       await dialog.getByRole('link',{name:'Things to do',exact:true}).click();
-       await expect(p).toHaveURL(/#around-city$/);
+       await dialog.getByRole('link',{name:'Contact support',exact:true}).click();
+       await expect(p).toHaveURL(/\/contact\/$/);
        await expect(dialog).toHaveCount(0);
-       await expect(p.locator('#around-city')).toBeInViewport();
        assert.equal(await p.evaluate(()=>document.documentElement.style.overflow),'');
-       await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+       await menu.click();
+       await expect(dialog).toBeVisible();
+       await dialog.getByRole('link',{name:'Home',exact:true}).click();
+       await expect(p).toHaveURL(base);
+       await expect(dialog).toHaveCount(0);
        await menu.click();
        await expect(dialog).toBeVisible();
        await dialog.getByRole('link',{name:'Explore meetups',exact:true}).click();
@@ -452,14 +473,14 @@ try {
    } finally {await ctx.close()}
  });
  // Local browser fixtures only: no real accounts, no external network or app mutations.
- for(const variant of ['member-no-photo','member-with-photo','team','confirmed-pass']) await check('Compact navigation signed-in '+variant,async()=>{
+ for(const variant of ['member-no-photo','member-with-photo','active-host','team','confirmed-pass']) await check('Compact navigation signed-in '+variant,async()=>{
    const ctx=await context(390,true,true,1,'schedule');
    const uid='10000000-0000-4000-8000-000000000001';
    const user={id:uid,email:'nav-fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2024-01-01T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{full_name:'Navigation Member'}};
    const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
    const exp=Math.floor(Date.now()/1000)+3600;
    const session={access_token:b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:uid,role:'authenticated',aud:'authenticated',exp,aal:'aal2',session_id:uid})+'.fixture',refresh_token:'mock-navigation',expires_in:3600,expires_at:exp,token_type:'bearer',user};
-   const me={id:uid,display_name:'Navigation Member',city_slug:'ahmedabad',avatar_url:variant==='member-with-photo'?new URL('images/brand/compact.webp',base).href:null,profile_score:72,role:'member',is_host:false,profile_complete:true,phone_verified:true,email_verified:true};
+   const me={id:uid,display_name:'Navigation Member',city_slug:'ahmedabad',avatar_url:variant==='member-with-photo'?new URL('images/brand/compact.webp',base).href:null,profile_score:72,role:'member',is_host:variant==='active-host',profile_complete:true,phone_verified:true,email_verified:true};
    await ctx.addInitScript(({session,uid})=>{
      for(const project of ['localfixture','fixtureqa','xzpujadspyhrtassekkd']) localStorage.setItem('sb-'+project+'-auth-token',JSON.stringify(session));
      localStorage.setItem('mt-setup-skip-'+uid,String(Date.now()+3600000));
@@ -471,7 +492,7 @@ try {
      const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':req.headers()['access-control-request-headers']||'*','Access-Control-Allow-Methods':'GET,POST,HEAD,OPTIONS'};
      if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
      const endpoint=url.pathname.split('/').pop();
-     const fixture={me,plan_requests:variant==='confirmed-pass'?[{id:12345,plan_ref:'ui-audit-demo-985',status:'approved',party_size:2,is_complimentary:true,created_at:new Date().toISOString(),decided_at:new Date().toISOString()}]:[],my_door_token:'synthetic-visual-fixture-not-a-real-pass',my_team_access:variant==='team'?{is_super:true,cities:['ahmedabad']}:null,user_private:{full_name:'Navigation Member',phone:'+919876543210'},my_host:null,user,admin_mobile_inbox:{unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},approvals:{count:0,oldest_at:null}}};
+     const fixture={me,plan_requests:variant==='confirmed-pass'?[{id:12345,plan_ref:'ui-audit-demo-985',status:'approved',party_size:2,is_complimentary:true,created_at:new Date().toISOString(),decided_at:new Date().toISOString()}]:[],my_door_token:'synthetic-visual-fixture-not-a-real-pass',my_team_access:variant==='team'?{is_super:true,cities:['ahmedabad']}:null,user_private:{full_name:'Navigation Member',phone:'+919876543210'},my_host:variant==='active-host'?{status:'active',id:12345}:null,user,admin_mobile_inbox:{unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},approvals:{count:0,oldest_at:null}}};
      if(endpoint==='admin_notifications')return r.fulfill({status:200,headers:{...headers,'Content-Range':'0-0/1','Access-Control-Expose-Headers':'Content-Range'},...(req.method()==='HEAD'?{}:{json:[]})});
      if(Object.hasOwn(fixture,endpoint))return r.fulfill({status:200,headers,json:fixture[endpoint]});
      return r.fallback();
@@ -508,8 +529,27 @@ try {
      await expect(popup).toBeVisible();
      await expect(popup).toContainText('Navigation Member');
      await expect(popup).toContainText('72');
+     if(variant==='active-host') {
+       await expect(popup.getByRole('menuitem',{name:/Host Dashboard/})).toBeVisible();
+       await expect(popup.getByRole('menuitem',{name:/My Host Profile/})).toBeVisible();
+       await expect(popup.getByRole('menuitem',{name:/Create an Event/})).toBeVisible();
+     } else {
+       await expect(popup.getByRole('menuitem',{name:/Host Dashboard/})).toHaveCount(0);
+     }
      await p.keyboard.press('Escape');
      await expect(popup).toHaveCount(0);
+     await p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('button',{name:'Menu',exact:true}).click();
+     const publicMenu=p.getByRole('dialog',{name:'More',exact:true});
+     await expect(publicMenu.getByRole('link')).toHaveCount(8);
+     if(variant==='active-host'){
+       await expect(publicMenu.getByRole('link',{name:'Host Dashboard',exact:true})).toHaveAttribute('href',/\/host\/\?dashboard=1$/);
+       await expect(publicMenu.getByRole('link',{name:'Become an IRL Host',exact:true})).toHaveCount(0);
+     } else {
+       await expect(publicMenu.getByRole('link',{name:'Become an IRL Host',exact:true})).toHaveAttribute('href',/\/host\/$/);
+       await expect(publicMenu.getByRole('link',{name:'Host Dashboard',exact:true})).toHaveCount(0);
+     }
+     await p.keyboard.press('Escape');
+     await expect(publicMenu).toHaveCount(0);
      if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/phone-'+variant+'-'+(safari?'webkit':'chromium')+'.png'});
      await p.setViewportSize({width:768,height:850});
      await expect(header.locator('.mg-mobile-priority')).toBeHidden();
@@ -2183,7 +2223,8 @@ try {
        await expect(glassNav).toBeHidden();
        await p.getByRole('button',{name:'Menu',exact:true}).click();
        const menu=p.getByRole('dialog',{name:'More',exact:true});
-       await expect(menu.getByRole('link',{name:'Things to do',exact:true})).toHaveAttribute('href',/#around-city$/);
+       await expect(menu.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('href',/\/$/);
+       await expect(menu.getByRole('link')).toHaveCount(8);
        await menu.getByRole('button',{name:'Close menu'}).click();
        await expect(menu).toHaveCount(0);
      }
