@@ -161,8 +161,8 @@ if (mode === "production") {
     const [section, id] = new URL(url).pathname.split("/").filter(Boolean);
     const html = read(section + "/" + id + "/index.html");
     const file = await checkShare(html, url);
-    assert.ok([...html.matchAll(/<img\b[^>]*>/g)].some(([tag]) => tag.includes(`/images/games/${id}.webp"`) && /\balt="[^"]+"/.test(tag)), "missing visible game cover " + url);
-    const source = path.join(root, "images", section, id+".webp");
+    if (section === "games") assert.ok([...html.matchAll(/<img\b[^>]*>/g)].some(([tag]) => tag.includes(`/images/games/${id}.webp"`) && /\balt="[^"]+"/.test(tag)), "missing visible game cover " + url);
+    const source = path.join(root, "images", section, section === "games" ? id+".webp" : id+"-cover.webp");
     assert.ok(fs.readFileSync(file).equals(await jpegFrom(source)), "share card differs from original artwork " + url);
     assert.ok(!fs.readFileSync(file).equals(logo), "logo used instead of artwork " + url);
   }
@@ -174,7 +174,7 @@ if (mode === "production") {
     assert.ok(description.length > 50 && description.replace(/&#x27;/g,"\x27").replace(/&amp;/g,"&").length <= 160,"game snippet length "+id);
     assert.ok(llms.includes(expected+`/games/${id}/`),"AI game navigation "+id);
   }
-  console.log("Checked " + artworkUrls.length + " game previews against source artwork; event logo fallbacks: " + eventLogoFallbacks);
+  console.log("Checked " + artworkUrls.length + " game and merch previews against source artwork; event logo fallbacks: " + eventLogoFallbacks);
   const cityUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => url.startsWith(expected + "/meetups/"));
   for (const url of cityUrls) {
     if (/\/meetups\/[^/]+\/(?:strangers|make-friends|blind-date|couples|solo)\/$/.test(url)) assert.ok(llms.includes(url), "AI city topic link: "+url);
