@@ -163,22 +163,22 @@ body:has(.admin-v2) #main { padding-bottom: 0; }
 .ops-tabs button small {font-size:11px;color:#606a56}
 .ops-status-tabs button {flex:1 1 0}
 .ops-approvals .appr-list {margin:0;gap:10px}
-.ops-approvals .appr-list li {border-color:#e2e6dc;border-radius:14px;padding:14px;gap:12px;min-width:0}
+.ops-approvals .appr-list li {border-color:#dce4ef;border-radius:14px;padding:14px;gap:12px;min-width:0}
 .ops-approvals .appr-main {gap:4px}
 .ops-request-id {font-size:11px;color:#606a56;font-weight:700;overflow-wrap:anywhere}
-.ops-approvals .appr-list .adm-cta,.ops-approvals .appr-list .adm-link {min-height:44px;padding:8px 12px;border:1px solid #dce3d1;border-radius:9px;color:#405327;font-weight:700}
-.ops-approvals .appr-list .adm-cta {background:#405327;color:#fff}
-.ops-approval-detail {display:grid;gap:14px;min-width:0;color:#26331b}
-.adm-modal:has(.ops-approval-detail) {background:#f7f8f4;box-shadow:none}
-.adm-modal:has(.ops-approval-detail) .adm-modal-head {background:#fff;border-color:#e2e6dc}
+.ops-approvals .appr-list .adm-cta,.ops-approvals .appr-list .adm-link {min-height:44px;padding:8px 12px;border:1px solid #dce4ef;border-radius:9px;color:#234a85;font-weight:700}
+.ops-approvals .appr-list .adm-cta {background:#234a85;color:#fff}
+.ops-approval-detail {display:grid;gap:14px;min-width:0;color:#153457}
+.adm-modal:has(.ops-approval-detail) {background:#f4f8fd;box-shadow:none}
+.adm-modal:has(.ops-approval-detail) .adm-modal-head {background:#fff;border-color:#dce4ef}
 .ops-detail-head {display:flex;align-items:start;justify-content:space-between;gap:10px;min-width:0}
 .ops-detail-head div {min-width:0}
 .ops-detail-head h2 {margin:4px 0;font-size:21px;overflow-wrap:anywhere;line-height:1.3}
-.ops-detail-meta {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:12px;background:#fff;border:1px solid #e2e6dc;border-radius:12px}
-.ops-detail-meta dt {font-size:11px;color:#606a56;font-weight:700}
+.ops-detail-meta {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:12px;background:#fff;border:1px solid #dce4ef;border-radius:12px}
+.ops-detail-meta dt {font-size:11px;color:#526880;font-weight:700}
 .ops-detail-meta dd {margin:4px 0 0;overflow-wrap:anywhere;font-size:13px;font-weight:650}
-.ops-detail-note,.ops-detail-changes,.ops-approval-detail .adm-loc,.ops-approval-detail .adm-decided {padding:14px;background:#fff;border:1px solid #e2e6dc;border-radius:12px;min-width:0;overflow-wrap:anywhere;margin:0}
-.ops-detail-note h3,.ops-detail-changes h3 {font-size:14px;margin:0 0 10px;color:#405327}
+.ops-detail-note,.ops-detail-changes,.ops-approval-detail .adm-loc,.ops-approval-detail .adm-decided {padding:14px;background:#fff;border:1px solid #dce4ef;border-radius:12px;min-width:0;overflow-wrap:anywhere;margin:0}
+.ops-detail-note h3,.ops-detail-changes h3 {font-size:14px;margin:0 0 10px;color:#153457}
 .ops-detail-note p {margin:0;white-space:pre-wrap;font-size:14px}
 .ops-detail-changes .adm-diff {overflow-x:visible}
 .ops-detail-changes table {table-layout:fixed;width:100%}
@@ -187,8 +187,8 @@ body:has(.admin-v2) #main { padding-bottom: 0; }
 .ops-detail-changes .adm-diff tr.chg .old {background:#fbe9e7;text-decoration:none}
 .ops-detail-changes .adm-diff tr.chg .new {background:#e7efde}
 .ops-detail-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.ops-detail-actions button {flex:1 1 120px;min-height:44px;border-radius:10px;border:1px solid #dce3d1;background:white;color:#405327;font:inherit;font-size:14px;font-weight:700;padding:9px 12px;cursor:pointer}
-.ops-detail-actions button.ok {background:#405327;color:#fff}
+.ops-detail-actions button {flex:1 1 120px;min-height:44px;border-radius:10px;border:1px solid #b5c9e0;background:white;color:#234a85;font:inherit;font-size:14px;font-weight:700;padding:9px 12px;cursor:pointer}
+.ops-detail-actions button.ok {background:#234a85;color:#fff}
 .ops-detail-actions button.no {border-color:#dfb3b0;color:#943b30}
 .ops-detail-actions p,.ops-detail-actions .muted {flex-basis:100%}
 @media(max-width:560px) {
