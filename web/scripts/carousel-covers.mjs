@@ -1,8 +1,7 @@
 import sharp from "sharp";
 import fs from "node:fs/promises";
-const cfg=await fs.readFile("src/lib/config.ts","utf8");
-const url=process.env.NEXT_PUBLIC_SUPABASE_URL||cfg.match(/supabaseUrl: process[^"]+"([^"]+)"/)?.[1];
-const apikey=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||cfg.match(/supabaseAnonKey: process[^"]+"([^"]+)"/)?.[1];
+import { readPublicBuildConfig } from "./public-build-config.mjs";
+const { origin: url, key: apikey } = await readPublicBuildConfig();
 async function rows(path){
  const res=await fetch(url+"/rest/v1/"+path,{headers:{apikey},redirect:"error",signal:AbortSignal.timeout(20000)});
  if(!res.ok)throw Error("Carousel query failed "+res.status);
