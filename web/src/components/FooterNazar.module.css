@@ -118,3 +118,15 @@
   .footer :global(.foot-bottom) {margin-top:8px;padding-top:6px}
 }
 
+/* At 320px keep the compact footer within one short scroll in Safari.
+   Preserve every destination and the full 44px minimum touch height. */
+@media(max-width:350px) {
+  .footer:global(.site-footer)[data-footer-version="compact"] .footLinks:global(.foot-grid) {row-gap:2px}
+  .footer:global(.site-footer) .footLinks > .brandPanel {gap:8px;align-items:center}
+  .footer:global(.site-footer) .brandLink .brandMark {width:56px;height:40px}
+  .footer:global(.site-footer) .footLinks > .brandPanel p {font-size:13px;line-height:1.25;max-width:none}
+  .footer:global(.site-footer) .footLinks > .group {column-gap:8px;padding-block:1px 0}
+  .footer:global(.site-footer) .footLinks :global(.foot-heading) {margin:0;line-height:1.2}
+  .footer:global(.site-footer) .group > a {padding-block:0;min-height:44px}
+  .footer:global(.site-footer) .legal {gap:0 10px}
+}
