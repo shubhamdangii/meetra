@@ -82,7 +82,15 @@ if(process.argv.includes('--browser')) (async()=>{
      await expect(deck.getByRole('region',{name:'Upcoming events'})).toHaveCount(0);
     }finally{releaseCatalogue();}
    }
-   await page.locator('#deck').scrollIntoViewIfNeeded();
+   // Hydration may replace the initial CityFeed node as the stored city settles.
+   // Re-query the live DOM on each poll; do not retain a detached element handle.
+   await expect.poll(()=>page.evaluate(()=>{
+    const deck=document.querySelector('#main #deck');
+    if(!deck)return false;
+    deck.scrollIntoView({block:'start'});
+    const box=deck.getBoundingClientRect();
+    return deck.isConnected && box.bottom>0 && box.top<innerHeight;
+   }),{timeout:20000}).toBe(true);
    const rail=page.getByRole('region',{name:'Upcoming events'});
    await expect(rail).toBeVisible({timeout:20000});
    await expect(rail).toHaveAttribute('data-ready','',{timeout:10000});
