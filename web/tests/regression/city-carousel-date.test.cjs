@@ -94,7 +94,14 @@ if(process.argv.includes('--browser')) (async()=>{
    const rail=page.getByRole('region',{name:'Upcoming events'});
    await expect(rail).toBeVisible({timeout:20000});
    await expect(rail).toHaveAttribute('data-ready','',{timeout:10000});
-   assert.ok(await rail.evaluate(el=>el.getBoundingClientRect().height>=220),'landing carousel has a generous, responsive height');
+   // The approved compact feed sizes its fan with clamp(194px,51vw,218px)
+   // on phones and reserves 205px on desktop. Verify the rendered carousel
+   // fills that space instead of enforcing the retired hero's 220px minimum.
+   const minRailHeight=width<640?Math.max(194,Math.min(width*.51,218)):205;
+   await expect.poll(()=>rail.evaluate((el,minHeight)=>{
+    const box=el.getBoundingClientRect(),parent=el.parentElement.getBoundingClientRect();
+    return box.height>=minHeight-1 && Math.abs(box.height-parent.height)<=1 && box.width>0 && Math.abs(box.width-parent.width)<=1;
+   },minRailHeight),{timeout:10000}).toBe(true);
    await expect(rail.locator('.circular-carousel__stage')).toHaveCSS('opacity','1',{timeout:10000});
    await expect(rail.locator('.circular-carousel__tile:visible').first()).toBeVisible({timeout:10000});
    const cards=rail.locator('.circular-carousel__card');
