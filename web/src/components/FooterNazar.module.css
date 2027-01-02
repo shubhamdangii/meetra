@@ -69,14 +69,12 @@
   color:var(--footer-heading);font:700 15px/1.4 var(--type-ui);
   margin:0 0 10px;text-transform:none;letter-spacing:0;
 }
-.footer .group > :is(a,button,.blogNotice) {
+.footer .group > a {
   display:flex;align-items:center;min-height:32px;width:fit-content;max-width:100%;margin:0;padding:3px 0;
   color:var(--footer-text);font:400 14px/1.45 var(--type-ui);
   text-decoration:none;white-space:normal;overflow-wrap:anywhere;text-align:left;
 }
-.footer .group > .blogLink {background:none;border:0;cursor:pointer;border-radius:4px}
-.footer .group > .blogNotice {font-size:12px;color:#254867}
-.footer :is(a,button):focus-visible {outline:2px solid var(--footer-heading);outline-offset:3px;box-shadow:none}
+.footer a:focus-visible {outline:2px solid var(--footer-heading);outline-offset:3px;box-shadow:none}
 .footer :global(.foot-bottom) {
   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;
   color:var(--footer-text);border-top:1px solid var(--footer-line);
@@ -100,7 +98,7 @@
   .footer .shortcuts .contactIcon {display:none}
   .footer .group {display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding:12px 0;border-bottom:1px solid #dce4ef}
   .footer:global(.site-footer) .footLinks :global(.foot-heading) {flex:0 0 100%;font-size:15px;margin:0 0 6px}
-  .footer .group > :is(a,button,.blogNotice) {display:inline-flex;min-height:32px;width:auto;font-size:13px;color:#375571}
+  .footer .group > a {display:inline-flex;min-height:32px;width:auto;font-size:13px;color:#375571}
   .footer :global(.foot-bottom) {margin:0;padding-top:16px;border:0;line-height:1.6;font-size:12px;text-wrap:pretty}
   .footer .legal {width:100%;gap:0 12px}
   .footer .legal a {min-height:32px}
@@ -110,18 +108,18 @@
   .footer .footLinks > .brandPanel{grid-template-columns:70px minmax(0,1fr)}
   .desktopMark{width:70px;height:70px}
   .footer:global(.site-footer) .footLinks > .brandPanel p{font-size:12px}
-  .footer .group > :is(a,button,.blogNotice){font-size:12px}
+  .footer .group > a{font-size:12px}
   .contactIcon{width:22px;height:22px;font-size:17px}
 }
 @media(hover:hover){
   .footer .shortcuts a:hover {filter:brightness(1.03)}
-  .footer .legal a:hover,.footer .group > :is(a,button):hover {text-decoration:underline;text-underline-offset:4px}
+  .footer .legal a:hover,.footer .group > a:hover {text-decoration:underline;text-underline-offset:4px}
 }
 /* Keep existing city-picker class references compatible with shared chrome. */
 .cityPicker {min-width:0}
 .cityLink {color:var(--footer-text,#254867)}
 @media(hover:hover){
-  .footer:global(.site-footer) .group > :is(a,button):hover,
+  .footer:global(.site-footer) .group > a:hover,
   .footer:global(.site-footer) .legal a:hover {color:#234a85}
   .footer:global(.site-footer) .shortcuts :is(a.whatsappButton,a.emailButton):hover {color:#153457}
 }
