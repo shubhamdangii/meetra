@@ -9,16 +9,15 @@ import footerStyles from "./FooterNazar.module.css";
 import { SplitWordmark } from "./ApprovedMinglosUi";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NotificationsSheet, useNotifications } from "./Notifications";
 import { NotificationOptIn } from "./NotificationOptIn";
-import { useHostIdentity, useHostStatus } from "./host/useIsHost";
+import { NotHost, useHostIdentity, useHostStatus } from "./host/useIsHost";
 import { InviteClaimer } from "./Quests";
 import { useApp } from "./AppProvider";
 import { setupLeft, useAuth } from "./AuthProvider";
 import { CONFIG } from "@/lib/config";
-import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { cityName } from "@/lib/events";
 import { store } from "@/lib/store";
 import { buzz } from "./fx";
@@ -319,7 +318,7 @@ function AccountSlot() {
               <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
               <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
               <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
-              {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
+              {team && <Link href="/admin/" className={path.startsWith("/admin") ? "current" : ""} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
             </div>
             <div className="acct-menu-footer">
               <div className="acct-divider" />
@@ -685,18 +684,11 @@ export function Header() {
   usePageStart(path);
   const active = activeKey(path);
   const home = path === "/";
-  const { team } = useAuth();
-  // Preserve specialised workflows and Akash's admin inbox navigation.
-  const hostRoute = /^\/host\/?$/.test(path ?? "");
-  const customerUi = (!team || hostRoute) && !/^\/admin(?:\/|$)/.test(path ?? "");
-  // Workspace routes share brand colours without changing role navigation.
-  const workspace = /^\/(admin|host|chat)(?:\/|$)/.test(path ?? "");
-  const routeTheme = path?.split("/")[1] || "home";
-  const customerTheme = !team || workspace || routeTheme === "profile" ? routeTheme : undefined;
+  // One chrome for every role; authorization remains in the workspace and Account.
+  const customerUi = true;
+  const customerTheme = path?.split("/")[1] || "home";
   const hostSt = useHostStatus();
-  // Keep the current customer chrome on /host/ before and after host identity resolves.
-  // Staff-only routes still retain their own navigation; host actions live in Account.
-  const compact = hostRoute || (!team && !/^\/(admin|host|login|ticket)(?:\/|$)/.test(path ?? ""));
+  const compact = !/^\/(login|ticket)(?:\/|$)/.test(path ?? "");
   // Render the approved desktop navigation from the first paint. Phone CSS hides
   // desktop-only controls until the layout effect resolves the viewport.
   const [desktop, setDesktop] = useState(true);
@@ -707,7 +699,7 @@ export function Header() {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  const glass = home || (desktop && (hostRoute || (!/^\/(admin|host)(?:\/|$)/.test(path) && (!team || !/^\/chat(?:\/|$)/.test(path)))));
+  const glass = home || desktop;
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 8);
@@ -744,48 +736,101 @@ export function Header() {
   );
 }
 
-export function Footer({ copyrightYear }: { meetupCities?: { slug: string; name: string }[]; copyrightYear: number }) {
-  const whatsapp = /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? whatsappDraftLink("Hi Minglos team, I need help with:", CONFIG.whatsapp) : null;
-  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const NAZAR_SURPRISES = [
+  { title: "Touch me and you’ll stay single. 🌶️", detail: "Just kidding. Go say hello at a meetup!" },
+  { title: "Drop me and you owe me ₹30. 🍋", detail: "Have you seen lemon prices lately? Keep the receipt." },
+  { title: "Bad luck’s gone. Time to make plans!", detail: "Stay home again and even the lemon will judge you. 🍋" },
+  { title: "I’ll handle the bad luck. You make the first move. 👀", detail: "Just say hello. Let the tea do the rest." },
+  { title: "Easy! I’m a lemon, not a maraca. 🪇", detail: "Save some energy for the weekend." },
+];
+
+function FooterNazar() {
+  const { showPlanReaction } = useApp();
+  const pendulum = useRef<HTMLDivElement>(null);
+  const swing = useRef<Animation | null>(null);
+  const previousIndex = useRef<number | null>(null);
+
+  function nudge() {
+    const previous = previousIndex.current;
+    const option = Math.floor(Math.random() * (previous === null ? NAZAR_SURPRISES.length : NAZAR_SURPRISES.length - 1));
+    const index = previous !== null && option >= previous ? option + 1 : option;
+    previousIndex.current = index;
+    showPlanReaction({ kind: "nazar", ...NAZAR_SURPRISES[index] });
+    const charm = pendulum.current;
+    if (!charm?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    swing.current?.cancel();
+    swing.current = charm.animate(
+      [
+        { transform: "rotate(0deg)" },
+        { transform: "rotate(var(--tap-angle))", offset: .24 },
+        { transform: "rotate(calc(var(--tap-angle) * -.7))", offset: .56 },
+        { transform: "rotate(calc(var(--tap-angle) * .36))", offset: .8 },
+        { transform: "rotate(0deg)" },
+      ],
+      { duration: 1400, easing: "ease-in-out", composite: "add" },
+    );
+  }
+
+  return <div className={footerStyles.nazar}>
+    <div className={footerStyles.pendulum} ref={pendulum} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} {...responsiveImage((process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp", "96px")} width={312} height={510} alt="" loading="lazy" />
+    </div>
+    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the lemon and chili charm" aria-haspopup="dialog" />
+  </div>;
+}
+
+export function Footer({ meetupCities = [], copyrightYear }: { meetupCities?: { slug: string; name: string }[]; copyrightYear: number }) {
+  const { city, ready } = useApp();
+  return <FooterContent city={city} ready={ready} meetupCities={meetupCities} copyrightYear={copyrightYear} />;
+}
+
+const FooterContent = memo(function FooterContent({ city, ready, meetupCities, copyrightYear }: {
+  city: string; ready: boolean; meetupCities: { slug: string; name: string }[]; copyrightYear: number;
+}) {
+  const localMeetupCity = meetupCities.find(item => item.slug === city);
+  const explore = <><Link prefetch={false} href="/events/?when=weekend">This weekend</Link>{ready && city && <Link prefetch={false} href={localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/"}>Meetups in {localMeetupCity?.name ?? cityName(city)}</Link>}<CityPicker footer /><Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
+  const games = <><Link prefetch={false} href="/games/" className="foot-more">Browse all games →</Link><Link prefetch={false} href="/play/">Online rooms</Link><Link prefetch={false} href="/santa/">Secret Santa</Link></>;
+  const help = <><Link prefetch={false} href="/safety/#report">Report someone</Link><Link prefetch={false} href="/safety/#faq">Common questions</Link><Link prefetch={false} href="/about/">How it works</Link><Link prefetch={false} href="/guides/">Meetup guides</Link></>;
+  const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
+  const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/merch/">Merch · Drop 01</Link><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
   return (
-    <footer className={`site-footer ${footerStyles.footer}`} data-footer-version="compact">
+    <footer className={`site-footer ${footerStyles.footer}`} data-footer-version="restored">
+      {/* Two blue wave layers over the page surface, with no white separator. */}
+      <svg className="foot-wave" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 65C34 87 86 107 166 111C326 119 430 39 596 23C752 9 856 57 1008 87C1176 119 1318 103 1440 47V170H0Z" fill="#9bb8df" />
+        <path d="M0 78C34 100 86 120 166 124C326 132 430 52 596 36C752 22 856 70 1008 100C1176 132 1318 116 1440 60V170H0Z" fill="#234a85" />
+      </svg>
       <div className="wrap">
+        <div className={footerStyles.linkArea}>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
-          <div className={footerStyles.brandPanel}>
-            <Link href="/" prefetch={false} className={footerStyles.brandLink} aria-label="Minglos home">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className={footerStyles.desktopMark} src={base + "/images/brand/footer-logo.png"} width={72} height={72} loading="lazy" decoding="async" alt="" />
-            </Link>
-            <p>Small-group meetups and experiences near you.</p>
+          <div><Logo /><p>{CONFIG.tagline}</p>
+            <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
+              <Link prefetch={false} href="/events/">Find a meetup</Link>
+              <Link prefetch={false} href="/saved/">Your plans &amp; passes</Link>
+            </nav>
           </div>
-          <div className={footerStyles.group}><h2 className="foot-heading">Explore</h2>
-            <Link prefetch={false} href="/events/">Explore plans</Link>
-            <Link prefetch={false} href="/past/">Past experiences</Link>
-            <Link prefetch={false} href="/games/">Games</Link>
-            <Link prefetch={false} href="/meetups/">City guides</Link>
-          </div>
-          <div className={footerStyles.group}><h2 className="foot-heading">Minglos</h2>
-            <Link prefetch={false} href="/about/">About us</Link>
-            <Link prefetch={false} href="/host/">Become an IRL host</Link>
-            <Link prefetch={false} href="/partners/">Partner with us</Link>
-          </div>
-          <div className={`${footerStyles.group} ${footerStyles.support}`}><h2 className="foot-heading">Support</h2>
-            <Link prefetch={false} href="/contact/">Contact &amp; business details</Link>
-            <a href={`mailto:${CONFIG.email}`}>Email us</a>
-            {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp us</a>}
-            <Link prefetch={false} href="/safety/">Safety</Link>
-            <a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>
-          </div>
+          <div><h2 className="foot-heading">Explore</h2>{explore}</div>
+          <div><h2 className="foot-heading">Help</h2><Link prefetch={false} href="/contact/">Contact support</Link><Link prefetch={false} href="/delivery/">Event pass delivery</Link><Link prefetch={false} href="/safety/">Help &amp; safety</Link>{help}</div>
+          <div><h2 className="foot-heading">Games</h2>{games}</div>
+          <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
         </div>
-        <div className="foot-bottom">
-          <span>© {copyrightYear} Minglos.</span>
-          <nav className={footerStyles.legal} aria-label="Legal">
-            <Link prefetch={false} href="/privacy/">Privacy</Link>
-            <Link prefetch={false} href="/terms/">Terms</Link>
-            <Link prefetch={false} href="/refunds/">Refunds</Link>
-          </nav>
+        <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
+          come solo<i>.</i>
+        </motion.div>
         </div>
+        <div className="foot-bottom"><span>© {copyrightYear} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
+          <Link prefetch={false} href="/terms/">Terms</Link>
+          <Link prefetch={false} href="/privacy/">Privacy</Link>
+          <Link prefetch={false} href="/refunds/">Cancellation &amp; refunds</Link>
+          <Link prefetch={false} href="/safety/#contact">Contact</Link>
+          <button type="button" onClick={() => {
+            document.getElementById("main")?.focus({ preventScroll: true });
+            window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+          }}>Back to top ↑</button>
+        </span></div>
       </div>
+      <FooterNazar />
     </footer>
   );
-}
+});
