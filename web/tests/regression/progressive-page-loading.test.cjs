@@ -56,15 +56,18 @@ if(process.argv.includes('--browser'))(async()=>{
     if(route==='/login/'){
      const card=page.locator('.login-layout .auth-card');
      await card.waitFor({state:'visible',timeout:5000});
-     assert(await page.getByRole('heading',{level:1,name:/Welcome to/i}).isVisible(),'login title visible');
+     await card.getByRole('heading',{level:1,name:/Log in or sign up|Continue with email/i}).waitFor({state:'visible',timeout:5000});
      const layout=await page.locator('.login-layout').evaluate(root=>{
-      const card=root.querySelector('.auth-card'),hero=root.querySelector('.login-desktop-note'),photo=root.querySelector('.login-hero-photo');
+      const card=root.querySelector('.auth-card'),mark=root.querySelector('.login-brand-mark');
       const rect=card.getBoundingClientRect();
-      return {fits:rect.left>=-1&&rect.right<=innerWidth+1&&card.scrollWidth<=card.clientWidth+1,hero:getComputedStyle(hero).display!=='none',image:getComputedStyle(photo).backgroundImage!=='none'};
+      return {fits:rect.left>=-1&&rect.right<=innerWidth+1&&card.scrollWidth<=card.clientWidth+1,brand:!!mark?.getClientRects().length};
      });
-     assert.deepEqual(layout,{fits:true,hero:viewport.width>=900,image:viewport.width>=900},'responsive login layout');
+     assert.deepEqual(layout,{fits:true,brand:true},'responsive compact login layout');
      const form=card.locator('.email-box');
-     if(await form.count()){
+     const chooseEmail=card.getByRole('button',{name:'Log in with email instead'});
+     if(await chooseEmail.isVisible())await chooseEmail.click();
+     await form.waitFor({state:'visible',timeout:10000});
+     {
       await form.getByRole('button',{name:'Show password',exact:true}).click();
       assert.equal(await form.locator('#pw').getAttribute('type'),'text');
       await form.getByRole('button',{name:'Hide password',exact:true}).click();

@@ -54,13 +54,17 @@ assert.match(css, /height:var\(--discover-stage-height,clamp\(390px,calc\(100svh
 assert.match(swipe, /window\.visualViewport\?\.height/);
 assert.match(swipe, /nav\.offsetHeight/);
 assert.match(swipe, /if \(!originalImage && "srcSet" in pictureSources\) setOriginalImage\(true\)/);
-assert.match(chrome, /meetupCities\.find\(item => item\.slug === city\)/);
-assert.doesNotMatch(chrome, /meetupCities\.map\(city => <Link/);
-assert.match(chrome, /<CityPicker footer/);
-assert.match(footer, /\.footer \.cityLink \{[^}]*min-height:\s*32px/);
+const compactFooter = chrome.slice(chrome.indexOf("export function Footer("));
+assert.match(compactFooter, /data-footer-version="compact"/);
+assert.match(compactFooter, /href="\/meetups\/"\s*>City guides/);
+assert.match(compactFooter, /href="\/events\/"\s*>Explore plans/);
+assert.match(chrome, /<CityPicker\s*\/>/);
+assert.match(chrome, /className="city-btn"[^>]+aria-haspopup="dialog"/);
+assert.doesNotMatch(compactFooter, /meetupCities\.map\(city => <Link|<CityPicker footer/);
+assert.match(footer, /\.group > a,\.footer:global\(\.site-footer\) \.legal a \{min-height:44px\}/);
 const landing = fs.readFileSync("src/app/landing-desktop.css", "utf8");
 assert.doesNotMatch(chrome, /<svg className="foot-wave"/);
-assert.match(footer, /background:\s*linear-gradient\(to bottom,\s*var\(--footer-surface,\s*#fff\)\s*2px,\s*transparent\)/);
+assert.match(footer, /background-image:linear-gradient\(to bottom,#fff 0,#edf5fc 36px\)/);
 console.log("Page history restoration, responsive photo display, fallback and compact city footer: PASS");
 
 if (process.argv.includes("--browser")) {
@@ -74,24 +78,25 @@ if (process.argv.includes("--browser")) {
         await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
           <style>*{box-sizing:border-box}body{margin:0;font:16px Arial;--ink:#304404;--olive:#304404;--sage:#e8eed9;--bd:#d4d8c6;--neon:#f3ff25;--paper:white}button{font:inherit}h1,h2,p{margin:0}a{color:inherit}.wrap{margin:0 15px}.foot-grid{display:grid;gap:18px}.site-footer{position:relative;padding-top:100px}.foot-wave{position:absolute;left:0;width:100%;display:block;pointer-events:none}${style}</style>
           <main class="page swipePage"><div class="swipeLayout"><div><div class="stage hasCards"><div class="cardSlot"><article class="card"><div class="flipper"><div class="face"><div class="photo"><img alt="Test portrait"></div><div class="body"><div class="meta">Date to be announced</div><h2>Vision Board Party</h2><p class="summary">Bring people together for an experience.</p><p class="where"><span>Venue to be confirmed</span><span>Fee to be confirmed</span></p><div class="cardButtons"><button>The Plan</button><a>Create this</a></div></div></div></div></article></div></div></div><section class="ranking">Most wanted</section></div></main>
-          <footer class="footer site-footer"><div class="wrap"><div class="linkArea"><div class="foot-grid footLinks"><div>Minglos</div><div><h2 class="foot-heading">Explore</h2><a>This weekend</a><a>Meetups in Bhilwara</a><div class="cityPicker"><a class="cityLink">Other city meetups</a></div><a>Discover by swiping</a></div><div><h2 class="foot-heading">Help</h2><a>Contact support</a><a>Safety</a></div><div><h2 class="foot-heading">Games</h2><a>Browse all games</a></div><div><h2 class="foot-heading">Minglos</h2><a>Instagram</a></div></div></div></div></footer>`);
+          <footer class="footer site-footer" data-footer-version="compact"><div class="wrap"><div class="foot-grid footLinks"><div class="brandPanel"><a class="brandLink" href="/">Minglos</a><p>Small, in-person meetups to meet new people.</p></div><div class="group"><h2 class="foot-heading">Explore</h2><a href="/events/">Explore plans</a><a href="/past/">Past experiences</a><a href="/games/">Games</a><a href="/meetups/">City guides</a></div><div class="group"><h2 class="foot-heading">Minglos</h2><a href="/about/">About us</a><a href="/host/">Become an IRL host</a><a href="/partners/">Partner with us</a></div><div class="group support"><h2 class="foot-heading">Support</h2><a href="/contact/">Contact &amp; business details</a><a href="mailto:support@example.invalid">Email us</a><a href="/safety/">Safety</a></div></div><div class="foot-bottom"><span>© Minglos</span><nav class="legal" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></nav></div></div></footer>`);
         const result = await page.evaluate(() => ({
           photo: document.querySelector(".photo").getBoundingClientRect().height,
           stage: document.querySelector(".stage").getBoundingClientRect().height,
           fit: getComputedStyle(document.querySelector(".photo img")).objectFit,
           scrollWidth: document.documentElement.scrollWidth,
           width: innerWidth,
-          footerLink: document.querySelector(".cityLink").getBoundingClientRect().height,
-          footerGradient: getComputedStyle(document.querySelector(".site-footer"), "::before").backgroundImage,
+          footerLink: document.querySelector('.group a[href="/meetups/"]').getBoundingClientRect().height,
+          minTarget: Math.min(...Array.from(document.querySelectorAll(".group > a,.legal a"),el=>el.getBoundingClientRect().height)),
+          footerGradient: getComputedStyle(document.querySelector(".site-footer")).backgroundImage,
           footerColor: getComputedStyle(document.querySelector(".site-footer")).backgroundColor
         }));
         assert.ok(result.stage >= 190 && result.stage <= viewport.height - 200, JSON.stringify(result));
         assert.ok(result.photo >= 80, JSON.stringify(result));
         assert.equal(result.fit, "cover");
         assert.ok(result.scrollWidth <= result.width + 1, JSON.stringify(result));
-        assert.ok(result.footerLink <= 48, JSON.stringify(result));
+        assert.ok(result.footerLink <= 48 && result.minTarget >= (viewport.width <= 820 ? 44 : 32), JSON.stringify(result));
         assert.equal(result.footerColor, "rgb(237, 245, 252)");
-        assert.match(result.footerGradient, /rgb\(255, 255, 255\).*rgba\(0, 0, 0, 0\)/);
+        assert.match(result.footerGradient, /rgb\(255, 255, 255\).*rgb\(237, 245, 252\)/);
         console.log("Responsive layout", viewport, result);
         await page.close();
       }
@@ -101,13 +106,13 @@ if (process.argv.includes("--browser")) {
       <main id="main"><div class="landing-below">Landing content</div></main><footer class="footer site-footer"><div>Footer content</div></footer>`);
       const seam = await page.evaluate(() => {
         const landing = document.querySelector(".landing-below"), el = document.querySelector(".site-footer"), style = getComputedStyle(el);
-        return { landing: getComputedStyle(landing).backgroundColor, border: style.borderTopWidth, margin: style.marginTop, gradient: getComputedStyle(el, "::before").backgroundImage, gap: el.getBoundingClientRect().top - landing.getBoundingClientRect().bottom };
+        return { landing: getComputedStyle(landing).backgroundColor, border: style.borderTopWidth, margin: style.marginTop, gradient: style.backgroundImage, gap: el.getBoundingClientRect().top - landing.getBoundingClientRect().bottom };
       });
       assert.equal(seam.landing, "rgb(251, 247, 238)");
       assert.equal(seam.border, "0px");
       assert.equal(seam.margin, "0px");
       assert.equal(seam.gap, 0);
-      assert.match(seam.gradient, /rgb\(251, 247, 238\).*rgba\(0, 0, 0, 0\)/);
+      assert.match(seam.gradient, /rgb\(255, 255, 255\).*rgb\(237, 245, 252\)/);
       console.log("Desktop landing footer fade:", seam);
       await page.close();
     } finally { await browser.close(); }
