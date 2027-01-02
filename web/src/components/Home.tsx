@@ -892,7 +892,9 @@ function CityFeed() {
   const filters = useRef<HTMLDialogElement>(null);
   const now = useEventPhaseClock(list);
   const categories = (CATEGORIES as {id:string; label:string}[]).filter(c => c.id !== "all" && (["games","sports","food","art","outing"].includes(c.id) || list.some(e=>e.cat===c.id)));
-  const cards = landingCards(list, now);
+  // Defer carousel work until its reserved space approaches the viewport and data is usable.
+  const [deckRef, near] = useNearby<HTMLElement>(80);
+  const cards = useMemo(() => near && ready && customLoaded && !catalogError ? landingCards(list, now) : [], [near, ready, customLoaded, catalogError, list, now]);
   const groups = useMemo(() => landingWeekDays(list, now), [list, now]);
   const weekEvents = useMemo(() => groups.flatMap(group => group.events), [groups]);
   const counts = useLandingEventCounts(weekEvents,now);
@@ -982,10 +984,10 @@ function CityFeed() {
         <button className="btn btn-sun" value="apply">Apply filters</button>
       </form>
     </dialog>
-    <section id="deck" className="feed-deck">
+    <section id="deck" className="feed-deck" ref={deckRef}>
       <div className="feed-heading"><h2>Next 7 days</h2><Link href="/events/?when=week">See all</Link></div>
       {catalogError ? <div className="deck-empty" role="alert">Events couldn’t load. <button onClick={()=>location.reload()}>Retry</button></div>
-        : !ready || !customLoaded ? <div className="skeleton deck-skel" role="status" aria-label="Loading events"><span className="deck-loading-label">Loading plans…</span></div>
+        : !ready || !customLoaded || !near ? <div className="skeleton deck-skel" role="status" aria-label="Loading events"><span className="deck-loading-label">Loading plans…</span></div>
         : cards.length ? <LandingCarouselRail key={JSON.stringify(cards.map(c=>c.id))} desktop={desktop} cards={cards} related={list} today={today} counts={counts} now={now}/>
         : <div className="deck-empty">No events in the next 7 days.</div>}
     </section>
