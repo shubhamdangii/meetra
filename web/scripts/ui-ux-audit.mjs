@@ -492,7 +492,7 @@ try {
      const headers={'Access-Control-Allow-Origin':u.origin,'Access-Control-Allow-Headers':req.headers()['access-control-request-headers']||'*','Access-Control-Allow-Methods':'GET,POST,HEAD,OPTIONS'};
      if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
      const endpoint=url.pathname.split('/').pop();
-     const fixture={me,plan_requests:variant==='confirmed-pass'?[{id:12345,plan_ref:'ui-audit-demo-985',status:'approved',party_size:2,is_complimentary:true,created_at:new Date().toISOString(),decided_at:new Date().toISOString()}]:[],my_door_token:'synthetic-visual-fixture-not-a-real-pass',my_team_access:variant==='team'?{is_super:true,cities:['ahmedabad']}:null,user_private:{full_name:'Navigation Member',phone:'+919876543210'},my_host:variant==='active-host'?{status:'active',id:12345}:null,user,admin_mobile_inbox:{unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},approvals:{count:0,oldest_at:null}}};
+     const fixture={me,plan_requests:variant==='confirmed-pass'?[{id:12345,plan_ref:'ui-audit-demo-985',status:'approved',party_size:2,is_complimentary:true,created_at:new Date().toISOString(),decided_at:new Date().toISOString()}]:[],my_door_token:'synthetic-visual-fixture-not-a-real-pass',my_team_access:variant==='team'?{is_super:true,cities:['ahmedabad']}:null,user_private:{full_name:'Navigation Member',phone:'+919876543210'},my_host:variant==='active-host'?{status:'active',id:12345,name:'Navigation Host',city_slug:'ahmedabad',bio:'Mock host',photo_url:null,avg_rating:null,reviews:0}:null,host_my_events:[],event_extras:[],user,admin_mobile_inbox:{unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},approvals:{count:0,oldest_at:null}}};
      if(endpoint==='admin_notifications')return r.fulfill({status:200,headers:{...headers,'Content-Range':'0-0/1','Access-Control-Expose-Headers':'Content-Range'},...(req.method()==='HEAD'?{}:{json:[]})});
      if(Object.hasOwn(fixture,endpoint))return r.fulfill({status:200,headers,json:fixture[endpoint]});
      return r.fallback();
@@ -554,6 +554,34 @@ try {
      await p.setViewportSize({width:768,height:850});
      await expect(header.locator('.mg-mobile-priority')).toBeHidden();
      await expect(account).toBeVisible();
+     if(variant==='active-host'){
+       const host=await open(ctx,'host/?dashboard=1');
+       const dashboard=host.locator('[data-host-dashboard="sapphire"]');
+       await expect(dashboard.getByRole('heading',{name:'Host Dashboard',exact:true})).toBeVisible({timeout:20000});
+       const tabs=dashboard.getByRole('navigation',{name:'Host workspace'});
+       await expect(tabs.getByRole('button',{name:'Overview',exact:true})).toHaveAttribute('aria-pressed','true');
+       await expect(dashboard.locator('.hs-overview-stats > div')).toHaveCount(6);
+       await expect(dashboard.getByText('No upcoming events',{exact:true})).toBeVisible({timeout:20000});
+       for(const width of [390,1366]){
+         await host.setViewportSize({width,height:850});
+         await expect(tabs.getByRole('button',{name:'Overview',exact:true})).toHaveCSS('background-color','rgb(35, 74, 133)');
+         await expect(dashboard.locator('.hd-head')).toHaveCSS('background-image',/linear-gradient.*rgb\(35, 74, 133\)/);
+         assert.ok(await dashboard.evaluate(e=>e.scrollWidth<=e.clientWidth+2),'Host dashboard overflows at '+width);
+         if(process.env.UI_AUDIT_SCREENSHOT_DIR) await host.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/host-dashboard-'+width+'-'+(safari?'webkit':'chromium')+'.png'});
+       }
+       await dashboard.getByRole('button',{name:/Create an event/}).click();
+       await expect(host.getByRole('button',{name:/Start fresh/})).toBeVisible();
+       await expect(host.getByRole('button',{name:/Use a template/})).toBeVisible();
+       await host.keyboard.press('Escape');
+       await expect(host.getByRole('button',{name:/Start fresh/})).toBeHidden();
+       await tabs.getByRole('button',{name:/My events/}).click();
+       await expect(dashboard.getByRole('region',{name:'My events controls'})).toBeVisible();
+       await expect(dashboard.getByRole('button',{name:/Create an event/})).toBeVisible();
+       await tabs.getByRole('button',{name:'Templates',exact:true}).click();
+       await expect(dashboard.getByRole('region',{name:'Event templates'})).toBeVisible();
+       await tabs.getByRole('button',{name:'Help',exact:true}).click();
+       await expect(dashboard.locator('.hs-help')).toBeVisible();
+     }
    } finally {await ctx.close()}
  });
  // Run against the exact static export using read-only mock catalogue data.
