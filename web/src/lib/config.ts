@@ -59,7 +59,7 @@ export const CONFIG: {
   // Google button talks to Google directly, so Google's screen says "minglos.in" instead of the Supabase address.
   googleClientId: IS_STAGING ? "" : "992008775171-ldqvv337belj45mo7b56bjkk521vg4sf.apps.googleusercontent.com",
   vapidPublicKey: IS_STAGING ? "" : "BD0VsBuhWW5t20gjGrNrx9CPhYd1as12jZESKk93XrUdIWD_uWhnyMU90-i79-6F8T9NBgOS4EqKefNG7KS2Cl8", // public half of the admin push key (safe to share; the private half is a Supabase secret)
-  mobileVerification: IS_STAGING && process.env.NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN === "true",
-  loginWithWhatsApp: IS_STAGING && process.env.NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN === "true", // enable only after Renflair hook, phone confirmations and rate limits have been verified on staging
+  mobileVerification: IS_STAGING ? process.env.NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN === "true" : process.env.NEXT_PUBLIC_PRODUCTION_WHATSAPP_LOGIN === "true" && (process.env.NEXT_PUBLIC_SUPABASE_URL || "https://eqzwolwhecotwiphmjrd.supabase.co").replace(/\/$/, "") === "https://eqzwolwhecotwiphmjrd.supabase.co",
+  loginWithWhatsApp: IS_STAGING ? process.env.NEXT_PUBLIC_STAGING_WHATSAPP_LOGIN === "true" : process.env.NEXT_PUBLIC_PRODUCTION_WHATSAPP_LOGIN === "true" && (process.env.NEXT_PUBLIC_SUPABASE_URL || "https://eqzwolwhecotwiphmjrd.supabase.co").replace(/\/$/, "") === "https://eqzwolwhecotwiphmjrd.supabase.co", // production flag stays OFF until the signed hook, rate limits and real test OTP are verified
   // Renflair receives signed Auth hook requests server-side; no provider credential belongs in this bundle.
 };

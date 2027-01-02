@@ -338,3 +338,8 @@ verify_jwt = false   # only the database calls it, with the X-Push-Secret header
 
 [functions.razorpay-webhook]
 verify_jwt = false   # Razorpay calls it; protected by the X-Razorpay-Signature check instead
+
+# Production Auth SMS hook. Signature verification is mandatory inside the handler.
+# Deploy this one function only. Never push this entire auth config over live Google/Apple settings.
+[functions.renflair-send-sms-production]
+verify_jwt = false
