@@ -924,7 +924,7 @@ try {
      await expect(exploreCards.first().locator('[data-ticket-date]')).toBeHidden();
      if(width<768){
        await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
-       await expect(exploreCards.first()).toHaveCSS('border-top-color','rgb(35, 74, 133)');
+       await expect(exploreCards.first()).toHaveCSS('border-top-color','rgb(220, 228, 239)');
        await expect(exploreCards.first()).toHaveCSS('border-top-left-radius','12px');
        const cutout=await exploreCards.first().evaluate(el=>getComputedStyle(el,'::before').content);
        assert.equal(cutout,'none','Explore cards must not have ticket cutouts');
