@@ -47,6 +47,10 @@ jobs:
         run: npm run test:unit -- marketplace-draft.spec.ts conversion-attribution.spec.ts search-analytics.spec.ts search-guide-content.spec.ts conversion-report.spec.ts weekend-seo.spec.ts ga4.spec.ts seo-improvements.spec.ts browsing-city.spec.ts
       - name: Test customer booking rules and landing carousel
         run: npm run test:unit -- booking-cutoff.spec.ts landing-carousel.spec.ts login-return-path.spec.ts seat-icebreakers.spec.ts payment-pause.spec.ts whatsapp-draft.spec.ts event-phase.spec.ts host-event-status.spec.ts event-sharing.spec.ts
+      - name: Test production WhatsApp auth safeguards
+        run: |
+          node --test tests/regression/production-whatsapp-gate.test.cjs
+          node --test ../supabase/functions/renflair-send-sms-production/index.test.ts
       - name: Verify carousel stops animating at rest
         run: node tests/regression/carousel-idle.test.cjs
       - name: Verify shared community chat room requests
@@ -57,6 +61,8 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_SITE_ANALYTICS_ENABLED: "true"
+          # Default false. Enable only after the separate production hook and OTP smoke gate.
+          NEXT_PUBLIC_PRODUCTION_WHATSAPP_LOGIN: ${{ vars.MINGLOS_PRODUCTION_WHATSAPP_LOGIN == 'true' && 'true' || 'false' }}
           NEXT_PUBLIC_BASE_PATH: ""   # served at https://minglos.in/ (custom domain, no /meetra)
       - name: Audit search export
         run: node scripts/search-export-audit.mjs out production

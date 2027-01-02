@@ -74,15 +74,16 @@ export default function LoginPage() {
   const errText = params.get("error_description") || params.get("error");
   const cameBack = params.has("code");
   const resetMode = params.get("reset") === "1";
-  const showWa = (CONFIG.loginWithWhatsApp || (!IS_STAGING && waTest)) && auth.enabled;
-  useEffect(() => { if (!IS_STAGING) setWaTest(window.location.hash === "#whatsapp-test"); }, []);
+  const legacyWa = !IS_STAGING && !CONFIG.loginWithWhatsApp;
+  const showWa = (CONFIG.loginWithWhatsApp || (legacyWa && waTest)) && auth.enabled;
+  useEffect(() => { if (legacyWa) setWaTest(window.location.hash === "#whatsapp-test"); }, []);
   const showGoogle = auth.enabled && (CONFIG.loginWithGoogle || IS_STAGING);
   const hasProviders = showWa || showGoogle || appleEnabled;
   const controlsReady = auth.ready && !busy;
   function choose(next: "whatsapp" | "email") {
     lastChoice.current = next;
     setMsg("");
-    if (next === "whatsapp" && !IS_STAGING) { void startWa(); return; }
+    if (next === "whatsapp" && legacyWa) { void startWa(); return; }
     setMethod(next);
   }
   function back() {
@@ -134,10 +135,10 @@ export default function LoginPage() {
   useEffect(() => { setInApp(/Instagram|FBAN|FBAV|FB_IAB|Line\/|WhatsApp|Snapchat|; wv\)/i.test(navigator.userAgent)); }, []);
 
   // Came back from WhatsApp (page reloaded)? Keep waiting for the same code.
-  useEffect(() => { if (IS_STAGING) return; const p = loadWa(); if (p && new Date(p.expiresAt) > new Date()) setWa(p); }, []);
+  useEffect(() => { if (!legacyWa) return; const p = loadWa(); if (p && new Date(p.expiresAt) > new Date()) setWa(p); }, []);
 
   useEffect(() => {
-    if (IS_STAGING || !wa || !auth.client) return;
+    if (!legacyWa || !wa || !auth.client) return;
     let active = true; setQr(null);
     setWaState("waiting"); setWaMsg("");
     if (!/Android|iPhone|iPad/i.test(navigator.userAgent)) import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(wa.waLink, { width: 180, margin: 1 })).then(url => { if (active) setQr(url); }).catch(() => { if (active) setQr(null); });
@@ -250,7 +251,7 @@ export default function LoginPage() {
             <div className="login-brand-mark"><SplitWordmark animated={false} /></div>
             {resetMode && auth.session ? (
               <NewPassword onDone={() => router.replace(auth.takeNext("/"))} />
-            ) : !IS_STAGING && wa ? (
+            ) : legacyWa && wa ? (
               <section aria-label="WhatsApp sign-in">
                 <h1>Send one <span className="serif">WhatsApp.</span></h1>
                 <p>Tap the button. WhatsApp opens with your code already typed. Just press <b>Send</b> and come back here.</p>
