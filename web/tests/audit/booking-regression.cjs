@@ -841,7 +841,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(guest);
    const f=await fixture({width:390,touch:true});
    await f.page.goto(base+'/profile/');
-   await expect(f.page.locator('.pf-score')).toHaveAttribute('open','');
+   await expect(f.page.locator('.pf-score')).not.toHaveAttribute('open','');
+   await expect(f.page.locator('.ps-checks')).toBeHidden();
+   await f.page.locator('.pf-score summary').click();
    await expect(f.page.locator('.ps-checks')).toBeVisible();
    await close(f);
  });

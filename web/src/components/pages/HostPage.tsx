@@ -5,6 +5,7 @@ import { responsiveImage } from "@/lib/responsive-images";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { usePhoneLayout } from "@/lib/usePhoneLayout";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { useMyHost } from "../host/useMyHost";
@@ -87,11 +88,14 @@ function HostApply({ rev }: { rev: number }) {
   const auth = useAuth();
   const [f, setF] = useState<Form>({ name: "", city: "", phone: "", email: "", instagram: "", reason: "" });
   const [step, setStep] = useState(0);
+  const phone = usePhoneLayout();
+  const [submittedHere, setSubmittedHere] = useState(false);
   const question = QUESTIONS[step];
   const last = step === QUESTIONS.length - 1;
   const formRef = useRef<HTMLFormElement>(null);
   const questionRef = useRef<HTMLHeadingElement>(null);
   const focusStep = useRef(false);
+  const focusResult = useCallback((node: HTMLDivElement | null) => { node?.focus({preventScroll:true}); }, []);
   const draftFields = useRef(new Set<keyof Form>());
   const submitting = useRef(false);
   const [app, setApp] = useState<App | null | undefined>(undefined);   // undefined = loading
@@ -110,7 +114,7 @@ function HostApply({ rev }: { rev: number }) {
     if (!focusStep.current || !formRef.current) return;
     focusStep.current = false;
     questionRef.current?.focus({ preventScroll: true });
-    formRef.current.scrollIntoView({ block: "start", behavior: "instant" });
+    if (!window.matchMedia("(max-width: 767px)").matches) formRef.current.scrollIntoView({ block: "start", behavior: "instant" });
   }, []);
   const attachForm = useCallback((node: HTMLFormElement | null) => {
     formRef.current = node;
@@ -196,6 +200,7 @@ function HostApply({ rev }: { rev: number }) {
     const phone = cleanPhone(f.phone), insta = cleanInsta(f.instagram), email = f.email.trim();
     if (!auth.enabled) {
       const c = CONFIG.cities[f.city]?.name ?? f.city;
+      setSubmittedHere(true);
       setWaText(`Hi! I'd like to become a ${CONFIG.brand} host.\n\nName: ${f.name.trim()}\nCity: ${c}\nMobile: +91 ${phone}${email ? "\nEmail: " + email : ""}${insta ? "\nInstagram: @" + insta : ""}${f.reason.trim() ? "\nWhy: " + f.reason.trim() : ""}`);
       return;
     }
@@ -216,8 +221,9 @@ function HostApply({ rev }: { rev: number }) {
     }
     const { error } = await auth.client.from("host_applications").insert({ city_slug: f.city, pitch: f.reason.trim() || null });
     if (error) return fail("", /one_open|duplicate|unique/i.test(error.message) ? "You already have an open application." : /already a (meetra|minglos) host/i.test(error.message) ? "You're already a host. Reload to open your Host Dashboard." : error.message);
+    setSubmittedHere(true);
     await load();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!window.matchMedia("(max-width: 767px)").matches) window.scrollTo({ top: 0, behavior: "smooth" });
     } catch { fail("", "Couldn’t submit your application. Please retry."); } finally { submitting.current = false; setBusy(false); }
   }
 
@@ -233,20 +239,8 @@ function HostApply({ rev }: { rev: number }) {
   const atCall = app?.status === "call_scheduled" || app?.status === "trial";
   const currentStep = atCall ? 1 : 0;
   if (loadFailed) return <HostLoadError label="host application" retry={() => void load()} />;
-  const formerHost = app?.status === "approved";   // approved before, but the host profile was removed since
-  return (
-    <section className="host-apply">
-      <AnimatePresence mode="wait">
-        {waText ? <WhatsAppDone key="wa" text={waText} heading="One last tap" link={whatsappLink(waText)} />
-          : app === undefined && auth.enabled && auth.session ? <div key="load" className="skeleton" style={{ minHeight: 420 }} />
-          : formerHost ? (
-            <motion.div key="former" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-              <span className="host-status">Host access off</span>
-              <h1>Your host access is switched off</h1>
-              <p>You were approved as a host before, but your host profile is not active now. Email the team at {CONFIG.email} to switch it back on.</p>
-            </motion.div>
-          ) : open ? (
-            <motion.div key="done" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
+  const inlineResult = phone && submittedHere && (open || !!waText);
+  const applicationStatus = open ? (<motion.div key="done" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
               <span className={`host-status s-${atCall ? "call_scheduled" : "applied"}`}>{STEPS[currentStep]}</span>
               <ol className="host-track" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }} aria-label="Application progress">
                 {STEPS.map((label, i) => (
@@ -262,7 +256,21 @@ function HostApply({ rev }: { rev: number }) {
               <p className="muted">{app!.status==="waitlisted" ? "The team will contact you when a hosting opportunity is available." : atCall ? "Keep your phone available. If you haven’t received call details, contact the team with your reference." : "The team will contact you on your registered number. No action is needed until then."} No confirmed reply date yet.</p><a className="btn btn-white btn-sm" href={`mailto:${CONFIG.email}?subject=${encodeURIComponent("Host application HOST-"+app!.id)}`}>Ask about your application</a>
               {app!.team_note && <div className="team-note"><b>Note from the team:</b> {app!.team_note}</div>}
               <button className="linkish" type="button" onClick={withdraw}>Withdraw application</button>
+            </motion.div>) : null;
+  const formerHost = app?.status === "approved";   // approved before, but the host profile was removed since
+  return (
+    <section className="host-apply">
+      <AnimatePresence mode="wait">
+        {waText && !inlineResult ? <WhatsAppDone key="wa" text={waText} heading="One last tap" link={whatsappLink(waText)} />
+          : app === undefined && auth.enabled && auth.session ? <div key="load" className="skeleton" style={{ minHeight: 420 }} />
+          : formerHost ? (
+            <motion.div key="former" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+              <span className="host-status">Host access off</span>
+              <h1>Your host access is switched off</h1>
+              <p>You were approved as a host before, but your host profile is not active now. Email the team at {CONFIG.email} to switch it back on.</p>
             </motion.div>
+          ) : open && !inlineResult ? (
+            applicationStatus
           ) : (
             <div key="form" className="creator-page">
               {app?.status==="rejected" && <div className="host-done"><h2>Application not approved</h2><p>You can apply again with an updated introduction.</p>{app.team_note&&<p className="team-note">{app.team_note}</p>}<a href="#host-application">Start a new application</a></div>}
@@ -271,7 +279,7 @@ function HostApply({ rev }: { rev: number }) {
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
                   <h1 id="host-apply-title">Host your own <span className="serif">meetup.</span></h1>
                   <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
-                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application" onClick={(event) => { if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) requestAnimationFrame(() => questionRef.current?.focus({ preventScroll: true })); }}>Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
+                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application" onClick={(event) => { if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) requestAnimationFrame(() => questionRef.current?.focus({ preventScroll: true })); }}>{inlineResult ? "View application status" : "Start host application"} <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
                   <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>
                 </div>
                 <div className="creator-hero-visual" aria-label="Minglos plans in your city">
@@ -284,7 +292,7 @@ function HostApply({ rev }: { rev: number }) {
                 </div>
               </section>
 
-              <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" tabIndex={-1} aria-labelledby="host-application-title" onSubmit={submit} noValidate>
+              {inlineResult ? <div id="host-application" className="host-inline-result" role="status" tabIndex={-1} ref={focusResult}>{waText ? <WhatsAppDone text={waText} heading="One last tap" link={whatsappLink(waText)} /> : applicationStatus}</div> : <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" tabIndex={-1} aria-labelledby="host-application-title" onSubmit={submit} noValidate>
                 <div className="host-wizard-top"><span className="eyebrow">IRL Host application</span><Link className="host-wizard-time" href="/safety/#contact">Need help?</Link></div>
                 <div className="host-wizard-progress">
                   <div><b>Step {step + 1} of {QUESTIONS.length}</b></div>
@@ -310,7 +318,7 @@ function HostApply({ rev }: { rev: number }) {
                 {question.optional && !last && <button className="host-wizard-skip linkish" type="button" disabled={busy} onClick={() => { setF(x => ({ ...x, [question.key]: "" })); go(step + 1); }}>Skip for now</button>}
                 {last && <p className="fine">Your reason is optional. You can submit without adding one.</p>}
                 {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link> when you submit.</> : "You'll log in first to complete your application."}</p>}
-              </motion.form>
+              </motion.form>}
 
               <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
                 <div className="creator-section-heading"><h2 id="creator-how-title">How to become a host</h2></div>

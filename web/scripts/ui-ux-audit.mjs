@@ -588,6 +588,11 @@ try {
      const past=await open(ctx,'past/');
      const albums=past.getByRole('region',{name:'Meetup photo albums'}),listings=past.getByRole('region',{name:'Past meetup listings'});
      await expect(albums.getByRole('link').filter({hasText:'Finished Meetup'})).toBeVisible({timeout:20000});
+     await expect(albums.locator('.diary-card img')).toBeVisible();
+     if(width<768) {
+       await expect(listings).toHaveCount(0);
+       await expect(past.locator('#main')).not.toContainText(/Previous Chai Meetup|Previous Jaipur Meetup|Back-to-Back Draw/);
+     } else {
      await expect(listings.getByRole('link').filter({hasText:'Previous Chai Meetup'})).toContainText('No photos yet');
      await expect(listings).not.toContainText('Previous Jaipur Meetup');
      await expect(past.locator('#main')).not.toContainText(/Staging audit|STAGING FOUR ROLE TEST|Staging practice|juygftd/i);
@@ -601,6 +606,7 @@ try {
        return {height:box.height,fits:box.left>=-1&&box.right<=innerWidth+1&&copy.scrollWidth<=copy.clientWidth+1};
      });
      assert.ok(geometry.height>=44&&geometry.height<=120&&geometry.fits,'Photo-less archive row should be compact and readable: '+JSON.stringify(geometry));
+     }
      assert.ok(await past.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
      await past.close();
      await ctx.route(/\/rest\/v1\/rpc\/public_host(?:\?|$)/,route=>{
@@ -781,7 +787,10 @@ try {
      await expect(page.locator('.home-more,.swap-hero')).toHaveCount(0);
      await expect(page.getByText('More from Minglos',{exact:false})).toHaveCount(0);
      await expect(page.getByRole('heading',{name:/^Next weekend/})).toHaveCount(0);
-     await expect(page.locator('#request-plan')).toHaveCount(0);
+     if(width<768) {
+       await expect(page.locator('#request-plan')).toBeVisible();
+       assert.ok(await page.locator('#around-city + #request-plan').count());
+     } else await expect(page.locator('#request-plan')).toHaveCount(0);
      const rows=schedule.locator('.week-event-link');
      await expect(schedule.locator('[data-ticket-card="week"]')).toHaveCount(4);
      await expect(rows.first().locator('.week-event-image img')).toBeVisible();
@@ -934,7 +943,7 @@ try {
      };
      await changeCity('jaipur');
      await expect(titles).toHaveText(['Jaipur Games']);
-     await expect(request).toHaveCount(0);
+     if(width<768) await expect(request).toBeVisible(); else await expect(request).toHaveCount(0);
      await expect(deck.getByRole('button',{name:'Next plan'})).toBeDisabled();
      await expect(deck.getByRole('button',{name:'Previous plan'})).toBeDisabled();
      await changeCity('delhi');
@@ -972,12 +981,13 @@ try {
      await expect(schedule.locator('.week-event-title')).toHaveText(['Board Games & Chai','Riverfront Run']);
    }finally{await ctx.close()}
  });
- await check('Landing catalogue failure hides request section',async()=>{
+ await check('Phone catalogue failure retains request and Explore CTA',async()=>{
    const ctx=await context(390,true,true,1,'error');
    try{
      const page=await open(ctx,'');
      await expect(page.locator('#main #deck').getByRole('alert')).toContainText('Events couldn’t load',{timeout:20000});
-     await expect(page.locator('#request-plan')).toHaveCount(0);
+     await expect(page.locator('#request-plan')).toBeVisible();
+     await expect(page.locator('#around-city').getByRole('link',{name:'Explore all events'})).toBeVisible();
      await expect(page.locator('#main #deck .landing-carousel')).toHaveCount(0);
      await expect(page.locator('#weekly-schedule .week-event-link')).toHaveCount(0);
    }finally{await ctx.close()}
@@ -1988,9 +1998,14 @@ try {
      await expect(profile.locator('.pf-top')).toHaveCSS('background-image',/linear-gradient.*rgb\(35, 74, 133\)/);
      await expect(profile.locator('.pf-who h2')).toHaveCSS('color','rgb(255, 255, 255)');
      await expect(profile.getByRole('heading',{name:'Account settings'})).toBeVisible();
+     if(width<768){
+       await expect(profile.locator('#bio')).toBeHidden();
+       await profile.locator('#profile-public-optional > summary').click();
+     }
      await expect(profile.locator('#bio')).toBeVisible();
      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Profile overflows');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR)await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/remaining-profile-'+(safari?'webkit':'chromium')+'-'+name.replace(/ /g,'-')+'.png',animations:'disabled'});
+     if(width<768) { await expect(profile.locator('.pf-optional-showcase')).not.toHaveAttribute('open',''); await profile.locator('.pf-optional-showcase > summary').click(); }
      const memberCard=profile.getByRole('region',{name:'Your Minglos ID'});
      const card=memberCard.locator('[data-back]');
      await expect(memberCard).toBeVisible();
@@ -2052,8 +2067,14 @@ try {
      await expect(form.getByRole('alert')).toHaveText('Enter your full name.');
      await name.fill('QA Host Applicant');
      await expect(form.getByRole('alert')).toHaveCount(0);
+     await next.scrollIntoViewIfNeeded();
+     const beforeContinue=await p.evaluate(()=>scrollY);
      await next.click();
      const city=form.getByLabel(/City/);
+     if(width<768) {
+       await expect(city).toBeVisible();
+       assert.ok(Math.abs(await p.evaluate(()=>scrollY)-beforeContinue)<100,'Host Continue must retain the phone scroll position');
+     }
      await expect(city).toBeVisible();
      await city.selectOption('ahmedabad');
      await expect(form.getByRole('progressbar')).toHaveAttribute('value','1');
@@ -2457,8 +2478,8 @@ try {
      await expect(card).toBeVisible({timeout:20000});
      await expect(card.locator('img')).toBeVisible();
      const listings=p.getByRole('region',{name:'Past meetup listings'});
-     await expect(listings.getByRole('link').filter({hasText:'Previous Chai Meetup'})).toContainText('No photos yet');
-     await expect(listings).not.toContainText('Previous Jaipur Meetup');
+     await expect(listings).toHaveCount(0);
+     await expect(p.locator('#main')).not.toContainText(/Previous Chai Meetup|Previous Jaipur Meetup/);
      const positions=await card.evaluate(el=>{const image=el.querySelector('img').getBoundingClientRect(), copy=el.querySelector('div').getBoundingClientRect();return {sideBySide:copy.left>=image.right-1, fits:copy.right<=el.getBoundingClientRect().right+1}});
      assert.ok(positions.sideBySide&&positions.fits,'Archive card image and text do not fit side by side');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR) await p.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/polish-filled-past-'+(safari?'webkit':'chromium')+'.png',animations:'disabled'});
@@ -2480,6 +2501,10 @@ try {
        await isolation.assertPolishViewport(p,root,width);
        if(marker==='profile'){
          await expect(root.getByRole('heading',{name:'Account settings'})).toBeVisible();
+         if(width<768){
+           await expect(root.locator('#bio')).toBeHidden();
+           await root.locator('#profile-public-optional > summary').click();
+         }
          await expect(root.locator('#bio')).toBeVisible();
          await expect(root.locator('#phone')).toBeVisible();
        }else if(marker==='welcome'){

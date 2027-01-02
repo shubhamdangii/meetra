@@ -1,4 +1,5 @@
 "use client";
+import { usePhoneLayout } from "@/lib/usePhoneLayout";
 import { PlanActions, RequestPlan, WeeklySchedule } from "./HomeSections";
 import {CityCarousel} from "./CityCarousel";
 import type { Shot } from "@/lib/cityPhotos";
@@ -914,7 +915,8 @@ function CityFeed() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const showRequest = ready && (requestedFromFooter || (customLoaded && !catalogError && !!city && city !== "all" && shouldShowRequestPlan(list, now)));
+  const phone = usePhoneLayout();
+  const showRequest = phone || (ready && (requestedFromFooter || (customLoaded && !catalogError && !!city && city !== "all" && shouldShowRequestPlan(list, now))));
   useEffect(() => {
     if (!requestedFromFooter || !showRequest || footerScrollInterrupted.current) return;
     // The week schedule can appear above the anchor after catalogue hydration.
@@ -989,7 +991,7 @@ function CityFeed() {
     </section>
     <div id="around-city" className="customer-week">
       {ready && customLoaded && !catalogError && <WeeklySchedule days={groups} counts={counts} now={now} />}
-      {catalogError && <Link className="customer-more-events" href="/events/">Explore all events <span aria-hidden="true">→</span></Link>}
+      {(catalogError || (phone && (!ready || !customLoaded))) && <Link className="customer-more-events" href="/events/">Explore all events <span aria-hidden="true">→</span></Link>}
     </div>
     {showRequest && <RequestPlan />}
   </>;

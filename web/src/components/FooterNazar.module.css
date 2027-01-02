@@ -92,3 +92,11 @@
 /* Retain city-picker class references used by shared chrome. */
 .cityPicker {min-width:0}
 .cityLink {color:var(--footer-text,#254867)}
+
+@media(max-width:767px) {
+  .footer:global(.site-footer) {padding-top:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  :global(body:not(:has(.tabbar))) .footer:global(.site-footer) {padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .footer .footLinks:global(.foot-grid) {padding-top:0;row-gap:8px}
+  .footer .footLinks > .brandPanel,.footer .support {padding-block:8px}
+  .footer :global(.foot-bottom) {margin-top:8px;padding-top:6px}
+}

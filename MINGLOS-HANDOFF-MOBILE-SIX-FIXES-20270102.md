@@ -1,0 +1,7 @@
+# Minglos mobile task continuation
+
+## CONTINUE • 2 January 2027 IST • Shubham — Six mobile-only UX fixes
+- Owner Shubham; base exact published normal staging source 3c14c25891f1bc651917986a21b9f7318b4e3157. Work isolated; do not modify production, Akash's branches, design previews or desktop/tablet behavior.
+- Candidate: reduce footer padding while retaining dock clearance; city archive shows only genuine photo albums on phones (desktop listings preserved); stop forced host wizard scroll, display successful submit in place on phones; compact profile via optional disclosures (keep scoring, features, saving, account settings); compact city selector with search and two-column cards; always render Request your plan immediately after Explore all events on phone, even catalogue loading/error.
+- Compared relevant mobile reference screenshots in minglos-ui-reference (city, past, profile, landing). Existing published CI run 53245640506 has mobile screenshot artifacts, but this session could not retrieve screenshot binaries or resize live browser. Before/after actual phone comparison still pending.
+- Updated existing WebKit/Chromium regressions for approved behavior; exact export build, full browser regressions, screenshots and post-publish verification remain mandatory. Do not claim published or verified until gates succeed. No real host submission in testing. Keep concise, one scoped batch and reuse existing tests.

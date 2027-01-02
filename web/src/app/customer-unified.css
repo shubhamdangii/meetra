@@ -383,3 +383,39 @@ body:has(header[data-customer-theme="host"]) .hd .hs-overview-stats > div {
 @media (min-width:768px) {
   #main #deck .deck-loading-label {display:none}
 }
+
+/* Shubham: compact phone customer surfaces; desktop/tablet retain their layout. */
+@media (min-width:768px) {
+  .pf-premium .pf-public-fields {display:contents}
+}
+@media (max-width:767px) {
+  body:has(.plan-sheet) #main + footer.site-footer {padding-top:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  body:not(:has(.tabbar)):has(.plan-sheet) #main + footer.site-footer {padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  body #main + footer.site-footer {padding-top:16px}
+  body #main + footer.site-footer .foot-grid {padding-top:0;row-gap:8px}
+  body #main + footer.site-footer .foot-bottom {margin-top:8px;padding-top:6px}
+  .mg-city-overlay {align-items:flex-end;padding:0}
+  .mg-city-overlay .mg-city-dialog {width:100%;max-height:calc(100dvh - max(12px,env(safe-area-inset-top)));padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;gap:10px}
+  .mg-city-dialog .mg-city-heading h2 {font-size:22px}
+  .mg-city-dialog .mg-city-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1 1 auto;min-height:0;scrollbar-width:thin}
+  .mg-city-dialog .mg-city-cover {aspect-ratio:1.9}
+  .mg-city-dialog .mg-city-list .mg-city-copy {min-height:48px;height:auto;padding:7px 8px}
+  .mg-city-dialog .mg-city-selected {display:none}
+  .mg-city-dialog .mg-city-done {min-height:48px}
+  #main .pf-premium {padding-top:14px}
+  #main .pf-premium .pf-page-title {margin-bottom:10px}
+  #main .pf-premium .pf-page-title>p {display:none}
+  #main .pf-premium :is(.pf-top,.pcard,.pf-completion,.pf-extra) {padding:12px;margin-top:8px;margin-bottom:8px}
+  #main .pf-premium .profile-jump {margin-block:8px}
+  #main .pf-premium .pf-completion-head p {display:none}
+  #main .pf-premium progress {margin:8px 0}
+  #main .pf-premium :is(.pf-optional-showcase,.pf-public-optional) {border:1px solid var(--bd);border-radius:12px;padding:0 10px;background:#fff}
+  #main .pf-premium :is(.pf-optional-showcase,.pf-public-optional)>summary {min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;cursor:pointer;list-style:none}
+  #main .pf-premium :is(.pf-optional-showcase,.pf-public-optional)>summary::-webkit-details-marker {display:none}
+  #main .pf-premium :is(.pf-optional-showcase,.pf-public-optional)>summary::after {content:"+";font-size:18px}
+  #main .pf-premium :is(.pf-optional-showcase,.pf-public-optional)[open]>summary::after {content:"−"}
+  #main .pf-premium .pf-public-optional>.pgrid {padding-bottom:10px}
+  #main .pf-premium .pgrid {gap:10px}
+  #main .host-inline-result {scroll-margin-top:100px;outline:none;overflow-anchor:none}
+  #main #host-application {overflow-anchor:none}
+}

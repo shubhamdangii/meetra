@@ -5,7 +5,8 @@ import { ProfileMemberCard } from "../profile/ProfileMemberCard";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { usePhoneLayout } from "@/lib/usePhoneLayout";
 import { useApp } from "../AppProvider";
 import { CONTACT_PATH, useAuth, useWhatsAppCooldown } from "../AuthProvider";
 import { burst } from "../fx";
@@ -51,6 +52,10 @@ const HOUSE_RULES = [
   "The details in my profile are true.",
 ];
 
+function PhoneDisclosure({phone, id, className, label, children}: {phone: boolean; id?: string; className: string; label: string; children: ReactNode}) {
+  return phone ? <details id={id} className={className}><summary>{label}</summary>{children}</details> : <>{children}</>;
+}
+
 export default function ProfilePage() {
   const auth = useAuth();
   return <ProfileForm key={auth.session?.user.id ?? "guest"} />;
@@ -62,6 +67,7 @@ function ProfileForm() {
   const hostHref = host ? ownHostProfileHref(host) : null;
   const { toast, city, cities } = useApp();
   const router = useRouter();
+  const phone = usePhoneLayout();
   const [f, setF] = useState<Form>(EMPTY);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -310,19 +316,19 @@ function ProfileForm() {
         <a className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</a>
       </section>}
 
-      <ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
+      <PhoneDisclosure phone={phone} className="pf-optional-showcase" label="My Minglos ID & journey"><ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
         bio={f.bio.trim()} words={quest.data?.three_words ?? []} />
 
-      <MinglosJourney />
+      <MinglosJourney /></PhoneDisclosure>
 
       <section className="pf-completion" aria-labelledby="pf-completion-title">
         <div className="pf-completion-head"><div><h2 id="pf-completion-title">Priority score</h2><p className="muted">A fuller profile helps you get seats at popular plans.</p></div><div className="ps-num" aria-label={`Priority score ${score} of 100`}><b>{score}</b><small>/100</small></div></div>
         <progress value={score} max={100} aria-label="Priority score progress" />
-        <details className="pf-score" open={score < 100}>
+        <details className="pf-score" open={!phone && score < 100}>
         <summary><b>{doneN} of {parts.length} done</b><span>{score >= 100 ? "Top priority ✓" : `${100 - score} points left`}</span></summary>
         <ul className="ps-checks" aria-label="Ways to raise your score">
           {[...todo, ...parts.filter((x) => x[2])].map(([l, w, ok]) => (
-            <li key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span><span>{l[0].toUpperCase() + l.slice(1)}</span>{!ok && l === "email verified" && <small className="muted"> · via sign-in</small>}{!ok && l !== "email verified" && <a className="pf-task-link" href={l === "photo" ? "#profile-photo" : l.startsWith("bio") ? "#bio" : l === "house rules" ? "#profile-rules" : "#profile-personality"} onClick={() => { if (l === "three words" || l === "prompt answer") { const d = document.getElementById("profile-personality") as HTMLDetailsElement | null; if (d) d.open = true; } }} aria-label={`Complete ${l}`}> · Go</a>}</span><b>+{w}</b></li>
+            <li key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span><span>{l[0].toUpperCase() + l.slice(1)}</span>{!ok && l === "email verified" && <small className="muted"> · via sign-in</small>}{!ok && l !== "email verified" && <a className="pf-task-link" href={l === "photo" ? "#profile-photo" : l.startsWith("bio") ? "#bio" : l === "house rules" ? "#profile-rules" : "#profile-personality"} onClick={() => { if (l.startsWith("bio")) { const d = document.getElementById("profile-public-optional") as HTMLDetailsElement | null; if (d) d.open = true; } if (l === "three words" || l === "prompt answer") { const d = document.getElementById("profile-personality") as HTMLDetailsElement | null; if (d) d.open = true; } }} aria-label={`Complete ${l}`}> · Go</a>}</span><b>+{w}</b></li>
           ))}
         </ul>
         </details>
@@ -337,9 +343,9 @@ function ProfileForm() {
               <select id="city" value={f.city} onChange={(e) => set("city", e.target.value)}>
                 <option value="">Choose…</option>{f.city && !cities.some(c => c.is_live && c.slug === f.city) && <option value={f.city}>{cityName} (current city)</option>}{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
               </select></div>
-            {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
+            <PhoneDisclosure phone={phone} className="pf-public-optional full" id="profile-public-optional" label="Bio & occupation (optional)"><div className="pgrid pf-public-fields">{field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you </label>
-              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Tell us a little about yourself…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Try sharing what you enjoy doing on weekends or what you could talk about for hours.</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ 25 profile points earned" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
+              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Tell us a little about yourself…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Try sharing what you enjoy doing on weekends or what you could talk about for hours.</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ 25 profile points earned" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div></div></PhoneDisclosure>
           </div>
         </div>
 
