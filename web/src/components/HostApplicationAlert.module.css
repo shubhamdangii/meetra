@@ -6,11 +6,11 @@
   width: min(360px, calc(100vw - 24px));
   box-sizing: border-box;
   padding: 13px 48px 12px 15px;
-  border: 1px solid #cbd8ad;
+  border: 1px solid #b8cce5;
   border-radius: 16px;
-  background: #f2f8df;
-  color: #293e08;
-  box-shadow: 0 12px 32px #293e0830;
+  background: #edf5ff;
+  color: #153457;
+  box-shadow: 0 12px 32px #15345730;
   font-size: 14px;
   line-height: 1.35;
 }

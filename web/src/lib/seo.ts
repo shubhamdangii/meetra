@@ -6,7 +6,7 @@ import { brandPreviewPath } from "./brand-share";
 import { CONFIG } from "./config";
 
 export const LIVE_CITIES = "Ahmedabad/Gandhinagar, Bhilwara, Delhi, Jaipur & Mumbai";   // the live cities (update when a city goes live)
-export const HOME_TITLE = "Minglos – Social Meetups, Events & Things to Do Near You";
+export const HOME_TITLE = "Minglos · Social Meetups, Events & Things to Do Near You";
 export const HOME_DESCRIPTION = `Discover local social meetups, weekend events, board games, group dinners and new experiences. Come solo, meet new people and make friends with Minglos.`;
 
 export const SHARE_IMAGE = { url: CONFIG.siteUrl + brandPreviewPath("home"), width: 1200, height: 630, type: "image/jpeg", alt: `${CONFIG.brand}: hosted meetups for people coming solo` };

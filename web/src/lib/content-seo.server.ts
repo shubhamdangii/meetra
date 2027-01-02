@@ -21,6 +21,7 @@ export const gameSeo = (game: typeof gamePages[number]) => ({
   title: GAME_SEARCH_COPY[game.id]?.title ?? `Play ${game.name} · Free party game`, description: GAME_SEARCH_COPY[game.id]?.description ?? compactSearchDescription(`${game.summary} Play with friends on Minglos. ${game.group}.`), path: gamePath(game.id),
   image: shareImagePath(`game-${game.id}`), alt: game.name,
 });
+
 export const merchSeo = (item: typeof MERCH[number]) => ({
   title: item.name + " · Drop 01", description: `${item.blurb} ${item.fit} Explore colours and sizes and join Minglos Drop 01.`, path: merchPath(item.id),
   image: shareImagePath(`merch-${item.id}`), alt: item.name,

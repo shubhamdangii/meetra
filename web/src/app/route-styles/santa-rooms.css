@@ -13,7 +13,7 @@
 .santa-field{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:13px}
 .santa-field small{font-weight:500;color:var(--muted)}
 .santa-field input,.santa-field select,.santa-cap{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--faded);background:var(--paper);font-size:16px;font-weight:500;width:100%}
-.santa-field input:focus,.santa-field select:focus,.santa-cap:focus{outline:0;border-color:var(--olive);box-shadow:0 0 0 3px rgba(94,107,59,.18)}
+.santa-field input:focus,.santa-field select:focus,.santa-cap:focus{outline:0;border-color:var(--olive);box-shadow:0 0 0 3px rgba(35,74,133,.18)}
 .santa-check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
 .santa-check input{width:20px;height:20px;accent-color:var(--olive)}
 .santa-err{margin:8px 0;padding:12px 16px;border-radius:14px;background:#F6E1D8;color:#7A2F22;font-weight:600}
@@ -83,13 +83,13 @@
 .santa-room-title h2{margin:2px 0 0}
 .santa-room-pill{padding:7px 10px;border-radius:99px;background:#f0f1e9;color:var(--muted);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
 .santa-room-pill.in_progress{background:#fff4d0;color:#71570a}
-.santa-room-pill.completed{background:#e9f3e5;color:#356c3c}
+.santa-room-pill.completed{background:#edf5ff;color:#356c3c}
 .santa-room-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .santa-room-metrics>div{display:grid;gap:3px;padding:12px;border:1px solid var(--bd);border-radius:15px;background:#fff}
 .santa-room-metrics b{font-size:21px;color:var(--olive)}
 .santa-room-metrics small{font-size:10px;color:var(--muted)}
 .santa-window-status{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--bd);border-radius:13px;font-size:12px;font-weight:750;color:var(--muted)}
-.santa-window-status.open{background:#f1f6e8;color:#446b35;border-color:#d5e1c5}
+.santa-window-status.open{background:#f6faff;color:#234a85;border-color:#dce4ef}
 .santa-window-status small{margin-left:auto;font-size:10px;font-weight:600}
 .santa-live-dot{width:8px;height:8px;border-radius:50%;background:#aaa}
 .santa-window-status.open .santa-live-dot{background:#51a54e;box-shadow:0 0 0 4px rgba(81,165,78,.12)}
@@ -105,14 +105,14 @@
 .santa-roster .santa-players li{gap:8px;flex-wrap:wrap;padding:7px 0}
 .santa-roster-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .santa-roster-actions .linkish{font-size:10px;font-weight:750}
-.santa-presence{display:inline-flex;vertical-align:middle;margin-left:5px;padding:3px 7px;border-radius:99px;background:#edf4e8;color:#477144;font-size:9px;font-style:normal;font-weight:800;text-transform:uppercase;letter-spacing:.035em;white-space:nowrap}
+.santa-presence{display:inline-flex;vertical-align:middle;margin-left:5px;padding:3px 7px;border-radius:99px;background:#edf5ff;color:#477144;font-size:9px;font-style:normal;font-weight:800;text-transform:uppercase;letter-spacing:.035em;white-space:nowrap}
 .santa-presence.disconnected{background:#fff1d4;color:#8a6420}
 .santa-presence.left,.santa-presence.removed{background:#f3e9e8;color:#9b4f51}
 .santa-presence.next-round{background:#e9eafa;color:#545f9e}
 .santa-next-round{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;padding-top:13px;border-top:1px solid var(--bd)}
 .santa-next-round h3{grid-column:1/-1;margin-bottom:0}
 .santa-next-round .santa-field{margin:0}
-.santa-late-state{border-color:#dce3cb;background:linear-gradient(140deg,#fff 0%,#f7f8ef 100%)}
+.santa-late-state{border-color:#dce4ef;background:linear-gradient(140deg,#fff 0%,#f7f8ef 100%)}
 .santa-late-state h2{margin:1px 0 0;font-size:21px}
 .santa-late-state p{margin:0;color:var(--muted);font-size:13px}
 @media(max-width:620px){.santa-room-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.santa-request{align-items:flex-start;flex-direction:column}.santa-request>div{justify-content:flex-start}.santa-roster .santa-players li{align-items:flex-start;flex-direction:column}.santa-roster-actions{justify-content:flex-start}.santa-next-round{grid-template-columns:1fr}.santa-next-round h3{grid-column:1}.santa-next-round .btn{justify-self:start}}

@@ -145,7 +145,7 @@ export function EventPhotoAlbumViewer({planRef}:{planRef:string}) {
     } catch {setFailed(true);}
     finally {setBusy(false);}
   }
-  return <section className={styles.page}>
+  return <section className={styles.page} data-ui-polish="album">
     <Link href="/saved/" className="btn btn-white btn-sm">‹ Your plans</Link>
     <div className={styles.panel}>
       <h1>Event photos</h1>

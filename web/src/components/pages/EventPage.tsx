@@ -19,11 +19,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useApp } from "../AppProvider";
 import { CityMismatch } from "../CityScope";
 import { matchesBrowsingCity } from "@/lib/browsing-city";
-import { crossCityBookingError, PROFILE_CITY_MESSAGE, CROSS_CITY_MIN_LEAD_MS } from "@/lib/cross-city-booking";
+import { crossCityBookingError, PROFILE_CITY_MESSAGE } from "@/lib/cross-city-booking";
 import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
-import { CONFIG } from "@/lib/config";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 import { recordConversionRequest, recordAudienceActivity } from "@/lib/conversion-attribution";
 import { gaEvent } from "@/lib/ga4";
 import { reportSiteMetric } from "@/lib/search-analytics";
@@ -32,7 +32,7 @@ import { canonicalEventTarget } from "@/lib/public-event-path";
 import { eventOfferAvailability } from "@/lib/event-offer-seo";
 import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, hostTba, fmtWhen, hostNames, priceLabel, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
-import { rupees } from "@/lib/razorpay";
+import { isRazorpayTestUser, payForSeat, RAZORPAY_TEST_EVENT_TITLE, rupees } from "@/lib/razorpay";
 import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
 import { eventAlbumPhotos, eventPageMedia } from "@/lib/eventAlbums";
 import { PhotoStrip } from "../Photos";
@@ -137,6 +137,13 @@ const samePlan = (a: MeetEvent, b: MeetEvent) =>
 const desktopEventQuery = "(min-width: 1024px) and (hover: hover) and (pointer: fine)";
 const isDesktopEvent = () => window.matchMedia(desktopEventQuery).matches;
 const serverDesktopEvent = () => false;
+const phoneEventQuery = "(max-width: 767px)";
+const isPhoneEvent = () => window.matchMedia(phoneEventQuery).matches;
+function subscribePhoneEvent(onChange: () => void) {
+  const media = window.matchMedia(phoneEventQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
 // BollyTech uses the approved two-column layout on touch tablets as well as laptops.
 const bollyWideQuery = "(min-width: 700px)";
 const isBollyWide = () => window.matchMedia(bollyWideQuery).matches;
@@ -186,6 +193,17 @@ export default function EventPage({ eventId, initialSummary, publicVenue }: { ev
 }
 
 function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationToken }: { rawId: string; indexed: boolean; initialSummary?: React.ReactNode; publicVenue?: PublicVenue | null; invitationToken: string }) {
+  const [informationTab, setInformationTab] = useState("details");
+  const phoneEvent = useSyncExternalStore(subscribePhoneEvent, isPhoneEvent, serverDesktopEvent);
+  useEffect(() => {
+    const sync = () => {
+      if (["#where", "#host", "#going"].includes(location.hash)) setInformationTab("plan");
+      else if (location.hash === "#before") setInformationTab("faqs");
+      else if (["#photos", "#preview-photos", "#phone-agenda"].includes(location.hash)) setInformationTab("details");
+    };
+    sync(); window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const standardDesktop = useSyncExternalStore(subscribeDesktopEvent, isDesktopEvent, serverDesktopEvent);
   const bollyWide = useSyncExternalStore(subscribeBollyWide, isBollyWide, serverDesktopEvent);
   const desktop = rawId === BOLLYTECH_REF ? bollyWide : standardDesktop;
@@ -257,6 +275,19 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   useSeoHead(e && !indexed ? { title: `${e.title} · ${cityName(e.city)} · ${CONFIG.brand}`,
     canonical: publicPath.startsWith("/e/") ? CONFIG.siteUrl + publicPath : undefined } : null);
   const [paymentOpen,setPaymentOpen]=useState(false);
+  const [testPaymentBusy, setTestPaymentBusy] = useState(false);
+  const [testPaymentError, setTestPaymentError] = useState("");
+  const [testPaymentPlan, setTestPaymentPlan] = useState<string | null>(null);
+  const testEvent = IS_STAGING && e?.title === RAZORPAY_TEST_EVENT_TITLE;
+  const testUser = isRazorpayTestUser(auth.session?.user.email);
+  useEffect(() => {
+    if (!testEvent || !testUser || !eventRef || !auth.client) return;
+    let active = true;
+    void auth.client.functions.invoke("payments", { body: { action: "test-availability", plan_ref: eventRef } })
+      .then(({ data, error }) => { if (active && !error && data?.available === true) setTestPaymentPlan(eventRef); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [testEvent, testUser, eventRef, auth.client]);
   const [passSize, setPassSize] = useState<BollyTechPassSize>(1);
   useEffect(() => {
     if (eventRef !== BOLLYTECH_REF) return;
@@ -306,9 +337,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const cancelLock = useRef(false);
   const [cancelling, setCancelling] = useState(false);
   const [waText, setWaText] = useState<string | null>(null);
-  // hide the sticky phone bar while the booking card itself is on screen (it used to cover the form)
-  const [bookOnScreen, setBookOnScreen] = useState(false);
-
+  // Hide the floating booking shortcut whenever its target is already visible.
+  const [bookOnScreen, setBookOnScreen] = useState(true);
   const previews = useEventPreviewPhotos(e?.id ?? null, !!e?.startInstant && eventPhase(e, clock) !== "ended");
   const completedPhotos = useCompletedEventPhotos(e?.id ?? null, !!e && eventPhase(e, clock) === "ended");
   const { photoFor } = usePastPhoto(e && eventPhase(e, clock) === "ended" ? e.city : undefined);
@@ -317,8 +347,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     const nearbyDeadlines = upcoming
       .filter(plan => plan.city === e.city && (plan.day <= e.day + 7 || samePlan(e, plan)) && bookingState(plan, clock) === "open")
       .map(bookingClosesAt);
-    const travelDeadline = auth.me?.city_slug && auth.me.city_slug !== e.city ? [new Date(startsAt(e).getTime() - CROSS_CITY_MIN_LEAD_MS)] : [];
-    const next = [startsAt(e), endsAt(e), bookingClosesAt(e), addressDropAt(e), ...nearbyDeadlines, ...travelDeadline]
+    const next = [startsAt(e), endsAt(e), bookingClosesAt(e), addressDropAt(e), ...nearbyDeadlines]
       .map(date => date.getTime()).filter(at => at > clock).sort((a, b) => a - b)[0];
     if (!next) return;
     const timer = window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
@@ -338,11 +367,23 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       node.textContent = JSON.stringify(data).replace(/</g, "\\u003c");
     } catch { /* Never emit guessed or duplicate schema. */ }
   }, [indexed, e, rawId, counts, clock, publicPath]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setBookOnScreen(true);
     const el = document.getElementById("book"); if (!el || !("IntersectionObserver" in window)) return;
-    const io = new IntersectionObserver(([x]) => setBookOnScreen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
-    io.observe(el); return () => io.disconnect();
-  }, [e?.id, ready, desktop, browsingCity]);
+    // Both event layouts use a single shortcut; hide it as soon as the form
+    // or footer enters the viewport, including the first paint of a new event.
+    const footer = document.querySelector("footer.site-footer");
+    const visible = new Set<Element>();
+    const io = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      setBookOnScreen(visible.size > 0);
+    });
+    io.observe(el); if (footer) io.observe(footer);
+    return () => io.disconnect();
+  }, [e?.id, rawId, ready, desktop, browsingCity]);
 
   // Don't display guessed availability or allow a request until live counts have loaded.
   const [countsError, setCountsError] = useState(false);
@@ -392,6 +433,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const phase = eventPhase(e, clock);
   const ended = phase === "ended";
   const bolly = !ended && e.id === BOLLYTECH_REF;
+  const simpleEvent = e.id !== BOLLYTECH_REF && rawId !== BOLLYTECH_REF;
   const pastPhoto = ended ? photoFor(e) : null;
   const city = cityName(e.city);
   const pt = areaPoint(e.area, e.city);
@@ -408,7 +450,10 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const travelError = auth.me ? crossCityBookingError(auth.me.city_slug, e.city, startsAt(e).getTime(), clock) : null;
   const retryBooking = () => { setCountsError(false); if (accountUnavailable) void auth.refreshMe(); refreshBooking(); };
   // real events close for requests at their booking deadline; sample plans once their day has passed
-  const state = bookingState(e, clock);
+  // Direct QA checkout is intentionally excluded from customer Discovery. Open only the exact staging fixture for the authenticated test user after the test-only backend confirms availability; retain the stored cutoff.
+  const razorpayTest = testEvent && testUser && e.id === "x1368-ahmedabad-20270109" && testPaymentPlan === e.id;
+  const freeStagingQa = IS_STAGING && testUser && e.id === "x1369-ahmedabad-20270102" && e.title === "QA Free E2E - STAGING ONLY" && e.verified === true && hasFreeBooking(e);
+  const state = (razorpayTest || freeStagingQa) && phase === "upcoming" && clock < bookingClosesAt(e).getTime() ? "open" : bookingState(e, clock);
   const lateCreatorOpen = inviteMode && (!!inviteToken || walkIn) && !!inviteInfo?.valid && !ended && clock < Date.parse("2026-12-26T23:00:00+05:30");
   const closed = state !== "open" && !lateCreatorOpen;
   const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
@@ -431,10 +476,23 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const rejoinLimit = bolly && closedAttempt && attemptCount >= 3;
   const adminGuestBlocked = !!auth.team;
   const freeBooking = hasFreeBooking(e);
-  const manual = paid; // All new paid-seat checkout is temporarily manual.
+  const manual = paid && !testEvent;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && !myReq.is_complimentary && paid;
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "";
   const due = (size: number) => rupees(e.price * size * 100);
+  const openTestPayment = async () => {
+    if (!razorpayTest || !needsPay || closed || testPaymentBusy || !myReq || !auth.client) return;
+    setTestPaymentBusy(true);
+    setTestPaymentError("");
+    try {
+      const result = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, party_size: myReq.party_size });
+      if (result.seat) refreshBooking();
+    } catch (error) {
+      setTestPaymentError(error instanceof Error ? error.message : "Payment status is unavailable. Check Your Plans.");
+    } finally {
+      setTestPaymentBusy(false);
+    }
+  };
   const audience = e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : null;
   const seatsLabel = !closed && (!auth.client || counts) ? (left === 0 ? "Waitlist open" : `${left} of ${e.seats} seats left`) : null;
   const bookingSummary = [audience, seatsLabel].filter(Boolean).join(" · ");
@@ -664,6 +722,12 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
             {bolly ? <a className={styles.bollyVenueLink} href={BOLLYTECH_MAP} target="_blank" rel="noopener noreferrer">Spectrum Restro &amp; Bar</a> : <span>{publicAreaLabel(e.area, city)}</span>}</div>
         </div>
+        {simpleEvent && <div className={styles.referenceSummary} aria-label="Event summary">
+          <div><small>When</small><b>{fmtDay(e.date)}</b><span>{e.time}{endLabel}</span></div>
+          <div><small>Where</small><b>{publicAreaLabel(e.area, city)}</b><span>{city}</span></div>
+          <div><small>Group</small><b>{phase === "live" ? "Live now" : ended ? "Event ended" : bookingLoading ? "Checking availability…" : full ? "Full" : "Group forming"}</b>{bookingSummary && <span>{bookingSummary}</span>}</div>
+          <div><small>Price</small><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></div>
+        </div>}
         <div className="meta" style={{ marginTop: 8 }}>
           {hostTba(e) ? <span className="host-tba">🎙️ {announcedHost ? <>Hosted by <a className={styles.hostNameLink} href="#host">{announcedHost}</a></> : "Host not confirmed yet"}</span> : <>
           <div className={styles.headingAvatars} aria-hidden="true">
@@ -680,8 +744,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
       <motion.div className="ev-hero" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }}>{bolly ? <img src={BOLLYTECH_PHOTOS[0]} alt="BollyTech dance floor" style={{width:"100%",height:"100%",objectFit:"cover"}} /> : <Poster e={e} badge={false} priority />}</motion.div>
     );
   const venue = (
-    <section className={`ev-sec ${desktop ? styles.detailCard : ""}`} id="where">
-      <h2>{desktop ? "Location & arrival" : "Location"}</h2>
+    <section className={`ev-sec ${simpleEvent ? styles.simpleSection : desktop ? styles.detailCard : ""}`} id="where">
+      <h2>{simpleEvent || desktop ? "Location & arrival" : "Location"}</h2>
       <EventLocation key={locationAccess} e={e} city={city} spotTiming={spotTiming} needsPayment={paid && !myReq?.is_complimentary} publicVenue={e.id === rawId && e.verified === true ? publicVenue : null} />
       {!bolly && <details className={styles.disclosure} onToggle={ev=>setMapOpen(ev.currentTarget.open)}>
         <summary>Area map</summary>
@@ -724,7 +788,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
             </motion.div>
           ) : !showStatus && travelError ? (
             <div key="travel-restriction" className="status-card s-closed" role="status">
-              <b>{travelError === PROFILE_CITY_MESSAGE ? "Profile city required" : "Other-city registration closed"}</b>
+              <b>{travelError === PROFILE_CITY_MESSAGE ? "Profile city required" : "Registration unavailable"}</b>
               <p>{travelError}</p>
               {travelError === PROFILE_CITY_MESSAGE ? <Link className="btn btn-white btn-sm" href="/profile/">Complete your profile</Link> : <Link className="btn btn-white btn-sm" href="/events/">Explore other events</Link>}
             </div>
@@ -736,7 +800,13 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               </div>
               <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? bolly ? "Your spot is reserved while you complete payment." : manual ? "Seat held, not confirmed. Pay only after receiving official instructions. No transaction number is needed from you." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : myReq!.is_complimentary && myReq!.status === "pending" ? "Your seat request is awaiting approval from the host or Minglos team. Your entry QR unlocks after approval. No payment needed." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-              {needsPay && !ended && (paymentOpen ? <dialog aria-label="Complete payment" ref={el=>{if(el && !el.open)el.showModal()}} onClose={()=>setPaymentOpen(false)} style={{margin:"auto",padding:16,width:"min(94vw,440px)",maxHeight:"85dvh",border:0,borderRadius:20,color:"inherit",background:"white"}}>
+              {needsPay && !ended && (testEvent ? <div>
+                {razorpayTest && !closed && <button type="button" className="btn btn-ink btn-block" disabled={testPaymentBusy} onClick={openTestPayment}>
+                  {testPaymentBusy ? "Checking test payment…" : `Pay ${due(myReq!.party_size)} in Razorpay Test Mode`}
+                </button>}
+                <p className="fine">{razorpayTest ? "Use Razorpay test payment details. No real charge will be made." : "Test checkout is unavailable. Do not transfer money for this QA event."}</p>
+                {testPaymentError && <p role="alert">{testPaymentError}</p>}
+              </div> : paymentOpen ? <dialog aria-label="Complete payment" ref={el=>{if(el && !el.open)el.showModal()}} onClose={()=>setPaymentOpen(false)} style={{margin:"auto",padding:16,width:"min(94vw,440px)",maxHeight:"85dvh",border:0,borderRadius:20,color:"inherit",background:"white"}}>
                 <button type="button" className="btn btn-white btn-sm" onClick={()=>setPaymentOpen(false)}>Close</button>
                 <ManualSeatPayment id={myReq!.id} onConfirmed={refreshBooking}/>
               </dialog> : <ManualSeatPayment key={myReq!.id} id={myReq!.id} onConfirmed={refreshBooking} />)}
@@ -773,7 +843,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               </>}
             </motion.section>
           ) : (
-            <motion.form id="booking-form" className={styles.bookingForm} key="form" onSubmit={request} initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.form id="booking-form" data-ui-polish={bolly ? undefined : "booking"} className={styles.bookingForm} key="form" onSubmit={request} initial={false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               {!auth.enabled && <div className="field"><label htmlFor="nm">Your name</label><input id="nm" required autoComplete="given-name" placeholder="First name is fine" value={name} onChange={(x) => setName(x.target.value)} /></div>}
               {bolly && closedAttempt && <div className={styles.rejoinNotice} role="status"><strong>{rejoinLimit?"Rejoin limit reached":`Rejoin available · ${3-attemptCount} left`}</strong><p>{rejoinLimit?"You have already used both rejoin attempts.":"Your previous booking remains closed. A new payment is required if you join again. Check any earlier payment or eligible refund separately in your booking history."}</p><Link href="/saved/">View booking &amp; refund history</Link></div>}
               {bolly && !rejoinLimit && <fieldset className={styles.passes}>
@@ -823,16 +893,58 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     {!ended && <a href="#before">Before you go</a>}
   </nav>;
   return (
-    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} className={`wrap ${styles.eventPage} ${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}>
+    <div data-page-pending={!!auth.client && ((!counts && !countsError) || (!!memberId && checkedBooking !== eventRef && !bookingError) || (!!hostId && !currentHost)) ? "true" : undefined} data-simple-event-detail={simpleEvent ? "" : undefined} data-special-event-detail={simpleEvent ? undefined : ""} className={`wrap ${styles.eventPage} ${simpleEvent ? styles.simplePage : `${styles.ticketRiot} ${bolly ? styles.bollyRiot : ""} ${desktop ? styles.desktopPage : ""}`}`}>
       <div className={styles.toolbar}>
-        <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link> / <Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
+        <nav className="crumbs" aria-label="Breadcrumb"><Link href="/events/">Explore</Link><span aria-hidden="true">/</span><Link href={`/events/?cat=${e.cat}`}>{cat.label}</Link></nav>
         <div className={styles.actions}>
           <SaveButton id={e.id} label />
           {!closed && full && <SavedSeatWatch eventId={e.id} />}
           <EventShareButton event={e} />
         </div>
       </div>
-      {desktop ? (
+      {simpleEvent ? (
+        <div className={`ev-layout ${styles.simpleHero}`} data-has-poster={!!poster} data-existing-request={showStatus ? "" : undefined}>
+          {heading}
+          {poster && <div className={styles.simplePoster} data-preview-gallery={previews.length >= 3 ? "" : undefined}>{poster}{previews.length >= 3 && <div className={styles.referenceCollage}><PhotoStrip photos={previews.slice(0,3).map(src => ({src}))} label="Event preview photos" /></div>}</div>}
+          <div className={styles.simpleBooking} data-event-booking>{booking}</div>
+          <div className={styles.simpleContent} id="event-details">
+            <nav className={styles.informationTabs} aria-label="Event information">
+              {[["details", "Details"], ["plan", "The plan"], ["faqs", "FAQs"]].map(([key, label]) => <button key={key} type="button" aria-pressed={informationTab === key} aria-controls={`event-${key}-panel`} onClick={() => setInformationTab(key)}>{label}</button>)}
+            </nav>
+            <div className={styles.informationPanel} id="event-details-panel" data-active={informationTab === "details"}>
+            <section className={styles.simpleSection} aria-labelledby="expect-title">
+              <h2 id="expect-title"><span className={styles.phoneCopy}>What you’ll do</span><span className={styles.wideCopy}>About the meetup</span></h2>
+              <EventIntro key={e.id} text={introText} desktop={desktop} />
+              {workshopInclusions}
+              {agenda && <><section className={styles.referenceAgenda} id="phone-agenda"><h2>How the plan runs</h2>{agenda}</section><details className={`${styles.disclosure} ${styles.wideCopy}`} id="unfolds"><summary>What to expect</summary>{agenda}</details></>}
+            </section>
+            {(previewStrip || photoStrip) && <section className={`${styles.simpleSection} ${styles.referencePhotos}`} aria-label="Event photos">
+              {previewStrip && <section id="preview-photos"><h2>Event preview photos</h2>{previewStrip}</section>}
+              {photoStrip && <section id="photos"><h2>{media?.pastLabel ?? "Event photos"}</h2>{photoStrip}</section>}
+            </section>}
+            </div>
+            <div className={styles.informationPanel} id="event-plan-panel" data-active={informationTab === "plan"}>
+            {venue}
+            {hostDetails && <section className={styles.simpleSection} id="host" aria-labelledby="meet-host-title">
+              <h2 id="meet-host-title">Meet your host</h2>
+              {hostDetails}
+            </section>}
+            {whoComing && <section className={styles.simpleSection} aria-label="Attendees">{whoComing}</section>}
+            </div>
+            <div className={styles.informationPanel} id="event-faqs-panel" data-active={informationTab === "faqs"}>
+            {!ended && <section className={styles.simpleSection} id="before" aria-labelledby="before-title">
+              <h2 id="before-title">Before you go</h2>
+              <p className={styles.arrivalNote}>{arrivalNote}</p>
+              <details className={styles.faq}><summary>Can I come solo?</summary><p>Yes. Request one seat for yourself and come meet the group.</p></details>
+              <details className={styles.faq}><summary>How does my seat get confirmed?</summary><p>Check Your Plans after the team reviews your request.{paid ? (manual ? " Our team shares the official payment QR via WhatsApp or email after approval. Pay once; the team verifies the credit and confirms your seat." : " Complete payment when prompted to confirm your spot.") : " There is no booking fee."}</p></details>
+              <details className={styles.faq}><summary>Where’s my QR pass?</summary><p>After confirmation, open your pass in Your Plans and show the QR at check-in.</p></details>
+              <details className={styles.faq}><summary>What if I can’t make it?</summary><p>Cancel through Your Plans. If Minglos cancels, you get a full refund. <Link href="/safety/">Help &amp; safety</Link></p></details>
+            </section>}
+            {ended && <section className={styles.simpleSection}><h2>Past event</h2><p>This meetup has ended. Open Your plans for your booking history, or explore another date.</p><Link href="/saved/">Your plans →</Link></section>}
+            </div>
+          </div>
+        </div>
+      ) : desktop ? (
         <div className={styles.desktop}>
           <DesktopEventHero key={e.id} hasPoster={!!poster}>
             {poster && <div className={styles.desktopPoster}>{poster}</div>}
@@ -913,7 +1025,11 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           <ul>{moreDates.slice(4).map((x) => <li key={x.id}><Link href={pathFor(x)}>{fmtDay(x.date)} · {x.time}</Link></li>)}</ul>
         </details>}
       </section>}
-      {others.length > 0 && <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>}
+      {others.length > 0 && (simpleEvent ? <details className={styles.simpleRelated} open={phoneEvent}>
+        <summary>More plans to try</summary>
+        <div className="group-head"><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div>
+        <div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div>
+      </details> : <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>)}
 
       {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{bolly || myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{bolly || myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Free entry · Approval required" : bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);}}>{bookingCta}</a></div>}
 

@@ -5,13 +5,15 @@ import { ProfileMemberCard } from "../profile/ProfileMemberCard";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { usePhoneLayout } from "@/lib/usePhoneLayout";
 import { useApp } from "../AppProvider";
-import { CONTACT_PATH, useAuth } from "../AuthProvider";
+import { CONTACT_PATH, useAuth, useWhatsAppCooldown } from "../AuthProvider";
 import { burst } from "../fx";
 import { XpCard } from "../xp";
 import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
+import { createClient } from "@supabase/supabase-js";
 import { instagramUrl as instaUrl, linkedinUrl, adultDate, loginReturnPath, whatsappContact } from "@/lib/profile-validation";
 import "../profile-account.css";
 import { useHostIdentity } from "../host/useIsHost";
@@ -50,6 +52,10 @@ const HOUSE_RULES = [
   "The details in my profile are true.",
 ];
 
+function PhoneDisclosure({phone, id, className, label, children}: {phone: boolean; id?: string; className: string; label: string; children: ReactNode}) {
+  return phone ? <details id={id} className={className}><summary>{label}</summary>{children}</details> : <>{children}</>;
+}
+
 export default function ProfilePage() {
   const auth = useAuth();
   return <ProfileForm key={auth.session?.user.id ?? "guest"} />;
@@ -61,6 +67,7 @@ function ProfileForm() {
   const hostHref = host ? ownHostProfileHref(host) : null;
   const { toast, city, cities } = useApp();
   const router = useRouter();
+  const phone = usePhoneLayout();
   const [f, setF] = useState<Form>(EMPTY);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -68,10 +75,16 @@ function ProfileForm() {
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [photoMsg, setPhotoMsg] = useState("");
   const [verifyMsg, setVerifyMsg] = useState("");
-  const [link, setLink] = useState<{ code: string; waNumber: string; waLink: string } | null>(null);
+  const [emailVerifyMsg, setEmailVerifyMsg] = useState("");
+  const [emailVerifyBusy, setEmailVerifyBusy] = useState(false);
+  const emailSent = useRef(0);
+  const [link, setLink] = useState<string | null>(null);
+  const [otp, setOtp] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const verifyLock = useRef(false);
+  const { wait: verifyWait, canSend: canVerifySend, startCooldown: startVerifyCooldown } = useWhatsAppCooldown();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string>("");   // snapshot of the form as last loaded/saved
-  const linkPoll = useRef<ReturnType<typeof setInterval> | null>(null);
   const me = auth.me;
   const saveLock = useRef(false);
   const uploadLock = useRef(false);
@@ -121,7 +134,6 @@ function ProfileForm() {
     window.addEventListener("hashchange", scroll);
     return () => { cancelAnimationFrame(frame); window.removeEventListener("hashchange", scroll); };
   }, [loaded, auth.session?.user.id]);
-  useEffect(() => () => { if (linkPoll.current) clearInterval(linkPoll.current); }, []);
   // warn before leaving with unsaved changes
   const dirty = loaded && JSON.stringify(f) !== saved;
   useEffect(() => {
@@ -182,24 +194,64 @@ function ProfileForm() {
     } finally { uploadLock.current = false; if (alive.current) setUploading(false); }
   }
 
+  async function verifyEmail() {
+    const value = f.email.trim().toLowerCase();
+    if (!auth.client || !auth.session || me?.email_verified || emailVerifyBusy || saveLock.current || verifyLock.current) return;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(value)) { setEmailVerifyMsg("Enter a valid email address."); return; }
+    if (Date.now() - emailSent.current < 60000) { setEmailVerifyMsg("Please wait a minute before resending."); return; }
+    setEmailVerifyBusy(true); setEmailVerifyMsg(""); emailSent.current = Date.now();
+    try {
+      const { error } = await auth.client.auth.updateUser({ email: value }, { emailRedirectTo: CONFIG.siteUrl + "/profile/" });
+      if (error) throw error;
+      setEmailVerifyMsg("Check your inbox and spam folder. Open the confirmation link to verify your email.");
+    } catch { setEmailVerifyMsg("Could not send the verification email. Check the address and retry later."); }
+    finally { if (alive.current) setEmailVerifyBusy(false); }
+  }
   async function verifyWhatsApp() {
-    if (!auth.client) return;
-    const { data, error } = await auth.client.functions.invoke("wa-login", { body: { action: "start", purpose: "link" } });
-    if (error || data?.error) return setVerifyMsg(data?.error || "WhatsApp verification isn't available right now.");
-    setLink(data); setVerifyMsg("");
-    if (linkPoll.current) clearInterval(linkPoll.current);
-    linkPoll.current = setInterval(async () => {
-      const r = await auth.client!.functions.invoke("wa-login", { body: { action: "poll", id: data.id, secret: data.secret } });
-      const d = r.data; if (!d || d.status === "pending") return;
-      clearInterval(linkPoll.current!); setLink(null);
-      if (d.linked) { set("phone", d.phone.replace(/^\+91/, "")); await auth.refreshMe(); setVerifyMsg("WhatsApp number verified ✓"); }
-      else setVerifyMsg(d.error || (d.status === "expired" ? "That code expired. Tap Verify again." : "Couldn't verify. Tap Verify again."));
-    }, 2500);
+    const number = link ?? whatsappContact(f.phone);
+    if (!number) return setVerifyMsg("Enter a valid 10-digit Indian WhatsApp number.");
+    if (!auth.client || !auth.session || me?.phone_verified || saveLock.current || verifyLock.current || !canVerifySend()) return;
+    verifyLock.current = true; setVerifyBusy(true); setVerifyMsg(""); setOtp("");
+    startVerifyCooldown();
+    try {
+      // Never create another account, or mark a number verified from client-side profile data.
+      const { error } = await auth.client.auth.updateUser({ phone: number });
+      if (error) { setVerifyMsg("Couldn't send a code. This number may already be linked, or verification is temporarily unavailable."); return; }
+      startVerifyCooldown();
+      setLink(number); setVerifyMsg("Check WhatsApp for your verification code.");
+    } catch { setVerifyMsg("Couldn't send a code. Please check your connection."); }
+    finally { verifyLock.current = false; if (alive.current) setVerifyBusy(false); }
+  }
+  async function confirmWhatsApp() {
+    if (!auth.client || !auth.session || !link || saveLock.current || verifyLock.current) return;
+    if (!/^\d{6}$/.test(otp)) return setVerifyMsg("Enter the 6-digit code from WhatsApp.");
+    verifyLock.current = true; setVerifyBusy(true); setVerifyMsg("");
+    try {
+      const originalId = auth.session.user.id;
+      // Auth-js stores verifyOtp sessions automatically. Verify in an isolated client
+      // so a mismatched account can never replace the current signed-in session.
+      const isolated = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { auth: {
+        persistSession: false, autoRefreshToken: false, detectSessionInUrl: false,
+        storageKey: `renflair-phone-${crypto.randomUUID()}`,
+      } });
+      const { data, error } = await isolated.auth.verifyOtp({ phone: link, token: otp, type: "phone_change" });
+      const current = await auth.client.auth.getSession();
+      if (error || !data.user || !data.session || data.user.id !== originalId || data.session.user.id !== originalId || current.data.session?.user.id !== originalId || !alive.current) { setOtp(""); setVerifyMsg("That code is incorrect or expired. Try again or resend."); return; }
+      const { error: sessionError } = await auth.client.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+      if (sessionError) throw sessionError;
+      const refreshed = await auth.refreshMe();
+      if (!refreshed?.phone_verified) throw new Error("Phone confirmation is not reflected in the profile yet.");
+      const verifiedPhone = link.slice(3);
+      set("phone", verifiedPhone); setSaved(old => { try { return JSON.stringify({ ...JSON.parse(old), phone: verifiedPhone }); } catch { return old; } });
+      setOtp(""); setLink(null);
+      setVerifyMsg("WhatsApp number verified ✓");
+    } catch { setVerifyMsg("Couldn't confirm your number. Refresh your profile and retry if needed."); }
+    finally { verifyLock.current = false; if (alive.current) setVerifyBusy(false); }
   }
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
-    if (!auth.client || !me || saveLock.current) return;
+    if (!auth.client || !me || saveLock.current || verifyLock.current || verifyBusy || link) return;
     const submitted = { ...f };
     const invalid = (field: string, text: string) => { setMsg({ text, ok: false }); const node = document.getElementById(field); const details = node?.closest("details"); if (details) details.open = true; node?.focus(); };
     const insta = instaUrl(f.instagram), li = linkedinUrl(f.linkedin);
@@ -248,7 +300,7 @@ function ProfileForm() {
   const savedPhone = saved ? (JSON.parse(saved) as Form).phone : "";
   const needsWhatsApp = !!auth.session && loaded && !whatsappContact(savedPhone);
   return (
-    <div className="wrap profile-wrap pf pf-premium">
+    <div className="wrap profile-wrap pf pf-premium" data-ui-polish="profile">
       <div className="pf-page-title"><h1>My profile</h1><p className="muted">Make it easier for people to get to know you.</p></div>
       {hostHref && <section className="pf-host-shortcut" aria-label="Host workspace">
         <div><span className="acct-host-label">✓ Verified Host</span><h2>Your Host Dashboard</h2><p>Manage your events and public host profile separately from your personal account.</p></div>
@@ -282,19 +334,19 @@ function ProfileForm() {
         <a className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</a>
       </section>}
 
-      <ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
+      <PhoneDisclosure phone={phone} className="pf-optional-showcase" label="My Minglos ID & journey"><ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
         bio={f.bio.trim()} words={quest.data?.three_words ?? []} />
 
-      <MinglosJourney />
+      <MinglosJourney /></PhoneDisclosure>
 
       <section className="pf-completion" aria-labelledby="pf-completion-title">
         <div className="pf-completion-head"><div><h2 id="pf-completion-title">Priority score</h2><p className="muted">A fuller profile helps you get seats at popular plans.</p></div><div className="ps-num" aria-label={`Priority score ${score} of 100`}><b>{score}</b><small>/100</small></div></div>
         <progress value={score} max={100} aria-label="Priority score progress" />
-        <details className="pf-score" open={score < 100}>
+        <details className="pf-score" open={!phone && score < 100}>
         <summary><b>{doneN} of {parts.length} done</b><span>{score >= 100 ? "Top priority ✓" : `${100 - score} points left`}</span></summary>
         <ul className="ps-checks" aria-label="Ways to raise your score">
           {[...todo, ...parts.filter((x) => x[2])].map(([l, w, ok]) => (
-            <li key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span><span>{l[0].toUpperCase() + l.slice(1)}</span>{!ok && l === "email verified" && <small className="muted"> · via sign-in</small>}{!ok && l !== "email verified" && <a className="pf-task-link" href={l === "photo" ? "#profile-photo" : l.startsWith("bio") ? "#bio" : l === "house rules" ? "#profile-rules" : "#profile-personality"} onClick={() => { if (l === "three words" || l === "prompt answer") { const d = document.getElementById("profile-personality") as HTMLDetailsElement | null; if (d) d.open = true; } }} aria-label={`Complete ${l}`}> · Go</a>}</span><b>+{w}</b></li>
+            <li key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span><span>{l[0].toUpperCase() + l.slice(1)}</span>{!ok && l === "email verified" && <small className="muted"> · via sign-in</small>}{!ok && l !== "email verified" && <a className="pf-task-link" href={l === "photo" ? "#profile-photo" : l.startsWith("bio") ? "#bio" : l === "house rules" ? "#profile-rules" : "#profile-personality"} onClick={() => { if (l.startsWith("bio")) { const d = document.getElementById("profile-public-optional") as HTMLDetailsElement | null; if (d) d.open = true; } if (l === "three words" || l === "prompt answer") { const d = document.getElementById("profile-personality") as HTMLDetailsElement | null; if (d) d.open = true; } }} aria-label={`Complete ${l}`}> · Go</a>}</span><b>+{w}</b></li>
           ))}
         </ul>
         </details>
@@ -309,9 +361,9 @@ function ProfileForm() {
               <select id="city" value={f.city} onChange={(e) => set("city", e.target.value)}>
                 <option value="">Choose…</option>{f.city && !cities.some(c => c.is_live && c.slug === f.city) && <option value={f.city}>{cityName} (current city)</option>}{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
               </select></div>
-            {field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
+            <PhoneDisclosure phone={phone} className="pf-public-optional full" id="profile-public-optional" label="Bio & occupation (optional)"><div className="pgrid pf-public-fields">{field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
             <div className="field full"><label htmlFor="bio">About you </label>
-              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Tell us a little about yourself…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Try sharing what you enjoy doing on weekends or what you could talk about for hours.</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ 25 profile points earned" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div>
+              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Tell us a little about yourself…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Try sharing what you enjoy doing on weekends or what you could talk about for hours.</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ 25 profile points earned" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div></div></PhoneDisclosure>
           </div>
         </div>
 
@@ -319,20 +371,20 @@ function ProfileForm() {
           <h2>Contact details</h2><p className="muted">Private · only your host and the {CONFIG.brand} team can see this.</p>
           <div className="pgrid">
             <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">Required for bookings</span>}</label>
-              <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && <button className="btn btn-white btn-sm" type="button" onClick={verifyWhatsApp} style={{ marginTop: 8 }}>Verify</button>}</div>
+              <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified || !!link || verifyBusy} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && !link && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp} style={{ marginTop: 8 }}>{verifyBusy ? "Sending…" : verifyWait > 0 ? `Try again in ${verifyWait}s` : "Send WhatsApp OTP"}</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
-              <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
+              <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => { set("email", e.target.value); setEmailVerifyMsg(""); }} />{auth.enabled && !me?.email_verified && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || emailVerifyBusy} onClick={verifyEmail}>{emailVerifyBusy ? "Sending…" : "Verify email"}</button>}{!me?.email_verified && <small className="hint">Verified email is required for booking, including WhatsApp sign-in.</small>}{emailVerifyMsg && <p role="status" className="form-msg">{emailVerifyMsg}</p>}</div>
             <AnimatePresence>
               {link && (
                 <motion.div className="full" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
-                  <div className="wa-code"><small>Send this on WhatsApp from your number</small><b>LOGIN {link.code}</b><small>to {link.waNumber}</small></div>
-                  <a className="btn btn-sun btn-sm" href={link.waLink} target="_blank" rel="noopener noreferrer">Open WhatsApp &amp; send</a>
-                  <p className="wa-wait" style={{ marginTop: 10 }}><span className="spinner" aria-hidden="true" /> Waiting for your message…</p>
+                  <div className="field"><label htmlFor="profile-wa-otp">Verification code</label><input id="profile-wa-otp" className="wa-otp-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} placeholder="000000" disabled={verifyBusy} onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} /></div>
+                  <button className="btn btn-ink btn-sm" type="button" disabled={verifyBusy} onClick={confirmWhatsApp}>Verify code</button>
+                  <div className="login-wa-actions"><button className="linkish" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp}>{verifyWait > 0 ? `Resend in ${verifyWait}s` : "Resend code"}</button><button className="linkish" type="button" disabled={verifyBusy} onClick={() => { setLink(null); setOtp(""); setVerifyMsg(""); }}>Cancel</button></div>
                 </motion.div>
               )}
             </AnimatePresence>
-            {verifyMsg && <p className="form-msg ok full">{verifyMsg}</p>}
+            {verifyMsg && <p className="form-msg full" role="status">{verifyMsg}</p>}
           </div>
         </div>
 
@@ -361,7 +413,7 @@ function ProfileForm() {
 
         {(dirty || saving) && <div className="save-bar">
           <div><b>{dirty ? "Unsaved changes" : "All saved ✓"}</b><br /><small>Priority score {score}/100</small></div>
-          <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
+          <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || verifyBusy || emailVerifyBusy || !!link || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
         </div>}
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>

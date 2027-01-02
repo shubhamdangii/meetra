@@ -21,7 +21,7 @@ import { EventLibrary } from "../EventLibrary";
 import type { AdminEvent } from "../admin/Events";
 import { usePlanCount } from "@/lib/eventMedia";
 import { hostEventDisplayStatus, sortHostEvents } from "@/lib/hostEvents";
-import { cityName } from "@/lib/events";
+import { cityName, imgSrc, normalizeRetiredTemplateCover } from "@/lib/events";
 
 function WaitCount({ planRef }: { planRef: string }) {
   const c = usePlanCount(planRef, true, 15000);
@@ -302,16 +302,16 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   ];
 
   return (
-    <section className="hd" data-page-pending={!events && !loadError ? "true" : undefined}>
+    <section className="hd" data-host-dashboard="sapphire" data-page-pending={!events && !loadError ? "true" : undefined}>
       <motion.div className="hd-head" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <HostPhoto h={host} className="hd-av" />
         <div className="grow">
-          <span className="eyebrow">Host Studio · Verified host</span>
-          <h2>Hi {host.name.split(" ")[0]} 👋</h2>
-          <p className="muted">{cityName(host.city_slug)} · {host.reviews ? `★ ${Number(host.avg_rating).toFixed(1)} from ${host.reviews} review${host.reviews > 1 ? "s" : ""}` : "no reviews yet"}</p>
+          <span className="eyebrow">Verified host · {cityName(host.city_slug)}</span>
+          <h2>Host Dashboard</h2>
+          <p className="muted">Welcome back, {host.name.split(" ")[0]}. {host.reviews ? `★ ${Number(host.avg_rating).toFixed(1)} from ${host.reviews} review${host.reviews > 1 ? "s" : ""}` : ""}</p>
         </div>
         <div className="hd-head-btns">
-          <button type="button" className="btn btn-ink btn-sm" onClick={() => setEditOpen(true)}>✏️ Edit host profile</button>
+          <button type="button" className="btn btn-ink btn-sm" onClick={() => setEditOpen(true)}>Edit host profile</button>
           <Link className="btn btn-white btn-sm" href={`/host-profile/?id=${host.id}`}>Public profile</Link>
           {auth.team && <Link className="btn btn-white btn-sm" href="/admin/">Admin desk →</Link>}
         </div>
@@ -320,19 +320,11 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
 
       <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t || (t==="events" && (tab==="guests" || tab==="door"))} onClick={() => t === "events" ? showMyEvents() : setTab(t)}>{({overview:"Overview",events:"My events",templates:"Templates",help:"Help"})[t]}{t === "events" && totalEvents !== null && ` (${totalEvents})`}</button>)}</nav>
       {tab === "overview" && <>
+        <div className="hs-overview-heading"><div><h3>Overview</h3><p>Manage your meetups and guests.</p></div><button type="button" className="btn btn-ink" onClick={openCreate}>＋ Create an event</button></div>
         {visibilityUnknown && <p role="status">Checking event visibility… <button className="pill" onClick={load}>Refresh</button></p>}
         {loadError && <p role="alert">Couldn’t load events. <button className="pill" onClick={load}>Retry</button></p>}
-        <div className="hs-stats hs-overview-stats">{[
-          ["Completed events", completed.length], ["Guests attended", attended],
-          ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)],
-          ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length],
-          ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
-        ].map(([label,value]) => <div key={label}><strong>{label === "Host rating" || totalEvents !== null && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
-        <div className="hs-overview-summary">
-          <button type="button" className="btn btn-white btn-sm" onClick={showMyEvents}>Total events · {totalEvents ?? "—"} →</button>
-          {!loadError && completed[0] && <button type="button" className="hs-latest-completed" onClick={()=>{showMyEvents();setOrder("smart");setFilter("completed");}}><span>Last completed event</span><strong>{completed[0].title}</strong><small>{completed[0].attended ?? 0} {(completed[0].attended ?? 0) === 1 ? "guest" : "guests"} attended · View history →</small></button>}
-        </div>
-        <div className="hs-overview-grid">
+        <div className="hs-dashboard-grid">
+          <div className="hs-overview-grid">
           {!events ? <div className="skeleton hs-next-placeholder" aria-label="Loading next event" /> : next ? (
             <article className="hs-next">
               <span className="eyebrow">Your next event</span>
@@ -350,6 +342,20 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
             <div className="hs-next-empty"><h3>No upcoming events</h3><p>Create a meetup or browse your drafts and past events.</p><button className="btn btn-white btn-sm" onClick={showMyEvents}>Open My events</button></div>
           ) : null}
         </div>
+          <section className="hs-dashboard-metrics" aria-label="Host activity">
+            <div className="hs-metrics-heading"><h3>Your activity</h3></div>
+        <div className="hs-stats hs-overview-stats">{[
+          ["Completed events", completed.length], ["Guests attended", attended],
+          ["Upcoming events", upcoming.length], ["Confirmed upcoming guests", upcoming.reduce((n,e)=>n+e.confirmed,0)],
+          ["Pending team approval", (events??[]).filter(e=>e.status==="pending").length],
+          ["Host rating", host.reviews ? Number(host.avg_rating).toFixed(1)+" ★" : "—"]
+        ].map(([label,value]) => <div key={label}><strong>{label === "Host rating" || totalEvents !== null && (!visibilityUnknown || (label !== "Upcoming events" && label !== "Confirmed upcoming guests")) ? value : "—"}</strong><small>{label}</small></div>)}</div>
+        <div className="hs-overview-summary">
+          <button type="button" className="btn btn-white btn-sm" onClick={showMyEvents}>Total events · {totalEvents ?? "—"} →</button>
+          {!loadError && completed[0] && <button type="button" className="hs-latest-completed" onClick={()=>{showMyEvents();setOrder("smart");setFilter("completed");}}><span>Last completed event</span><strong>{completed[0].title}</strong><small>{completed[0].attended ?? 0} {(completed[0].attended ?? 0) === 1 ? "guest" : "guests"} attended · View history →</small></button>}
+        </div>
+          </section>
+        </div>
       </>}
       {(tab==="door" || tab==="guests") && <button type="button" className="btn btn-white btn-sm" onClick={() => setTab("events")}>‹ My events</button>}
       <AnimatePresence>{tab==="door" && (
@@ -357,7 +363,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
           <AdminCheckIn key={doorRef} plans={doorPlans.filter(p=>p.id===doorRef)} guestsFn="host_guest_list" />
         </motion.div>
       )}</AnimatePresence>
-      {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} allowCapacityRequest />}
+      {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} onChanged={()=>{void load();reloadCustom();}} onSupport={showSupport} allowCapacityRequest />}
       {tab==="help" && <HostSupport events={guestEvents.filter(e=>e.status==="approved"&&["active","completed"].includes(e.display_status))} selected={supportEvent} />}
       <div hidden={tab!=="templates"}>
       <section className="hd-lib" aria-label="Event templates">
@@ -461,7 +467,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
           {step < 3 ? <EventForm creating={form.id===null} value={form.f} onChange={f => { setForm({ ...form, f }); setDirty(true); setErr(""); setFieldIssue(null); }} hosts={[]} lockCity hideHost step={step} error={fieldIssue} /> : <div className="hs-preview">
             <span className="eyebrow">Event preview</span>
             <h3>{form.f.title}</h3>
-            {form.f.image_url && <img src={form.f.image_url} alt="Event cover" />}
+            {form.f.image_url && <img src={imgSrc(normalizeRetiredTemplateCover(form.f.image_url))!} alt="Event cover" />}
             <div className="hs-review-line"><div><b>Event details</b><p>{cityName(form.f.city_slug)} · {form.f.event_type || form.f.category}</p></div><button type="button" className="btn btn-white btn-sm" aria-label="Edit event details" onClick={() => goToStep(0)}>Edit</button></div>
             <div className="hs-review-line"><div><b>Place and time</b><p>{form.f.area} · {form.f.starts.replace("T", " ")} to {form.f.ends.replace("T", " ")} IST</p><p>Booking closes {(form.f.closes || toLocalInput(defaultBookingClose(form.f))).replace("T", " ")} IST</p>{form.f.address && <p>Guest-only address · {form.f.address}</p>}{form.f.maps_url && <p>Guest-only map link added</p>}<p>{draftDateCount} event date{draftDateCount !== 1 ? "s" : ""}</p></div><button type="button" className="btn btn-white btn-sm" aria-label="Edit place and time" onClick={() => goToStep(1)}>Edit</button></div>
             <div className="hs-review-line"><div><b>Tickets and description</b><p>{form.f.seats} seats · {form.f.price_type === "free" || Number(form.f.price) === 0 ? "Free" : `₹${form.f.price} · ${form.f.price_type}`}</p><p>{form.f.blurb}</p></div><button type="button" className="btn btn-white btn-sm" aria-label="Edit tickets and description" onClick={() => goToStep(2)}>Edit</button></div>

@@ -11,6 +11,7 @@ import { CATEGORIES } from "@/lib/data";
 import { DOW, MON, type MeetEvent, bookingClosesAt, bookingState, cityName, dayPart, endsAt, eventPhase, hostLine, hostNames, hostTba, palette, hasFreeBooking, bookingPriceLabel, bookingPriceText, startsAt, runningCover } from "@/lib/events";
 import { usePlanCount } from "@/lib/eventMedia";
 import exploreCard from "./ExploreEventCard.module.css";
+import { TicketDate, ticketFacts } from "./ApprovedMinglosUi";
 
 export const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -29,8 +30,8 @@ export function DateBadge({ date }: { date: Date }) {
 }
 
 const SOFT_POSTERS: [string, string][] = [
-  ["#DFE4D5", "#C98F6E"], ["#E8DDC9", "#8E9C6E"], ["#EFE6DA", "#B9774F"], ["#D3D9C9", "#A8735C"],
-  ["#F3D9CB", "#7E8C5A"], ["#E7EBDF", "#C08A66"], ["#EADFCC", "#6F7D52"], ["#E3E7DA", "#B07A60"],
+  ["#DFE8F4", "#C98F6E"], ["#E8DDC9", "#7899BF"], ["#EFE6DA", "#B9774F"], ["#D8E5F3", "#A8735C"],
+  ["#F3D9CB", "#6686B2"], ["#E7EFF8", "#C08A66"], ["#EADFCC", "#48617D"], ["#E3ECF8", "#B07A60"],
 ];
 export function Poster({ e, title = false, badge = true, className = "", freeBooking = false, priority = false }: { e: MeetEvent; title?: boolean; badge?: boolean; className?: string; freeBooking?: boolean; priority?: boolean }) {
   // Linen & Sage: soft grounds with one warm accent, picked from the plan's palette number
@@ -146,7 +147,7 @@ function CardDetail({ compact, ...props }: React.ComponentProps<typeof FitLine> 
 
 import { isSoloEvent } from "@/lib/tribes";
 
-export function EventCard({ e, index = 0, extra, compact = false, showCity = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean; showCity?: boolean }) {
+export function EventCard({ e, index = 0, extra, compact = false, showCity = false, ticket = false }: { e: MeetEvent; index?: number; extra?: React.ReactNode; compact?: boolean; showCity?: boolean; ticket?: boolean }) {
   const { city } = useApp();
   const publicPath = usePublicEventPath(e.id);
   const real = e.key.startsWith("x");
@@ -170,35 +171,42 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
   const free = hasFreeBooking(e);
   const animated = !compact && !ended;
   const tilt = useTilt(6);
+  const facts = ticket ? ticketFacts(e) : null;
+  const simpleExplore = compact && ticket;
+  const shownPlace = simpleExplore ? (e.area?.trim() || cityLabel) : (facts?.place ?? place);
   const bookingDetails = !ended && (
-    <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`}>
-      {free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>}
+    <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`} data-plan-booking={ticket ? "" : undefined}>
+      {!simpleExplore && facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
+      {!simpleExplore && (free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>)}
       {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{!hasCapacity ? "Check availability" : left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
-        {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
+        {!simpleExplore && cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
     </div>
   );
   return (
-    <motion.article className={`card${compact ? ` ${exploreCard.card}` : ""}${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
+    <motion.article data-program-ticket={ticket ? "" : undefined} className={`card${compact ? ` ${exploreCard.card}` : ""}${ended ? " card-closed" : ""}${live ? " card-live" : ""}${free && !ended ? " card-free-booking" : ""}`} style={animated ? { ...tilt.style, ["--gx" as string]: tilt.glareX } : undefined} {...(animated ? tilt.handlers : {})}
       initial={animated ? { opacity: 0, y: 48, scale: 0.92, rotate: index % 2 ? 3 : -3 } : false} whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }} viewport={{ once: true, margin: "0px 0px -40px 0px" }}
       transition={{ type: "spring", stiffness: 170, damping: 19, delay: (index % 2) * 0.08 }}
       whileHover={animated ? { y: -6, boxShadow: "0 26px 54px rgba(37,48,42,.14)" } : undefined} whileTap={animated ? { scale: 0.97 } : undefined}>
       <span className="glare" aria-hidden="true" />
-      <Poster e={e} className={compact ? exploreCard.cover : undefined} freeBooking={false} />
-      {!ended && <SaveButton id={e.id} />}
+      <Poster e={e} badge={!ticket} className={compact ? exploreCard.cover : undefined} freeBooking={false} />
+      {ticket && <span data-ticket-perforation aria-hidden="true" />}
+      {!ended && !simpleExplore && <SaveButton id={e.id} />}
       <div className="card-body">
         {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
-        {isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
+        {!simpleExplore && isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
         <div className="event-card-heading">
-          <span className="when">{e.time}</span>
+          <span className="when" data-plan-time={ticket ? "" : undefined}>{simpleExplore ? e.time : facts?.time ?? e.time}</span>
           <h3 className="event-card-line" title={e.title}>{e.title}</h3>
         </div>
-        <div className="event-card-line card-place" title={place}>{place}</div>
-        {!ended && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
+        <div className="event-card-line card-place" title={shownPlace} data-plan-place={ticket ? "" : undefined}>{shownPlace}</div>
+        {!simpleExplore && ended && facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
+        {!ended && !simpleExplore && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
         <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</CardDetail>
         {!compact && bookingDetails}</>}
       </div>
+      {ticket && <TicketDate date={e.date}/>}
       {compact && bookingDetails}
-      <Link prefetch={false} className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
+      <Link prefetch={false} className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && !simpleExplore && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
     </motion.article>
   );
 }

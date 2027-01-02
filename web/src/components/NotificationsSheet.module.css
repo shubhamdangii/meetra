@@ -7,7 +7,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(24, 32, 20, .52);
+  background: rgba(21,52,87, .52);
   box-sizing: border-box;
 }
 .sheet {
@@ -20,7 +20,7 @@
   color: var(--ink, #25302a);
   background: var(--paper, #fff);
   border-radius: 22px 22px 0 0;
-  box-shadow: 0 -8px 48px rgba(24, 32, 20, .2);
+  box-shadow: 0 -8px 48px rgba(21,52,87, .2);
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -31,7 +31,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid #e1e6d9;
+  border-bottom: 1px solid #dce4ef;
 }
 .header h2 { margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.025em; }
 .close {
@@ -40,7 +40,7 @@
   flex: 0 0 44px;
   width: 44px;
   height: 44px;
-  border: 1px solid #e1e6d9;
+  border: 1px solid #dce4ef;
   border-radius: 50%;
   background: var(--paper, #fff);
   color: var(--ink, #25302a);

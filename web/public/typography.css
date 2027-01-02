@@ -1,20 +1,45 @@
-/* Minglos hybrid typography — loaded after the existing responsive styles.
-   Brand and landing hero retain their approved Plus Jakarta Sans styling. */
+/* Minglos type system. Self-hosted variable UI font; limited accent faces.
+   Keep image/SVG wordmarks, emoji, identifiers and game glyphs unchanged. */
 :root {
-  --brand: var(--font-brand), "Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif;
-  --display: var(--font-display), "Manrope", "Helvetica Neue", Arial, sans-serif;
-  --body: var(--font-body), "Inter", "Helvetica Neue", Arial, sans-serif;
-  --serif: var(--font-display), "Manrope", Arial, sans-serif;
+  --type-ui:var(--font-geist),system-ui,-apple-system,"Segoe UI",sans-serif;
+  --type-playful:var(--font-bricolage),var(--type-ui);
+  --type-editorial:var(--font-lora),Georgia,serif;
+  /* Compatibility aliases for every existing customer and staff stylesheet. */
+  --font-brand:var(--font-geist);
+  --font-display:var(--font-geist);
+  --font-body:var(--font-geist);
+  --font-home-heading:var(--font-geist);
+  --font-home-body:var(--font-geist);
+  --font-footer:var(--font-geist);
+  --font-hand:var(--font-bricolage);
+  --brand:var(--type-ui);
+  --display:var(--type-ui);
+  --body:var(--type-ui);
+  --serif:var(--type-ui);
+  --hand:var(--type-playful);
+  --type-hero-size:clamp(28px,5vw,40px);
+  --type-page-size:clamp(24px,4vw,34px);
+  --type-section-size:clamp(18px,2.4vw,24px);
+  --type-card-size:clamp(16px,2vw,18px);
+  --type-body-size:clamp(14px,1.8vw,16px);
+  --type-nav-size:14px;
+  --type-button-size:15px;
+  --type-caption-size:13px;
+  --type-stat-size:clamp(32px,5vw,52px);
 }
-h1,h2,h3,h4,h5,h6,.h2{font-family:var(--display)}
-h1,.hero h1,.page-hero h1,h2,.sec-head h2,.h2{font-weight:700}
-h1:not(.swap-h1),.page-hero h1,h2,.sec-head h2,.h2{letter-spacing:-.035em}
-.swap-hero{--display:var(--brand);--body:var(--brand);--serif:var(--brand);font-family:var(--brand)}
-.swap-hero h1{font-weight:800}
-.logo,.brand-wordmark,.wordmark{font-family:var(--brand)}
-.btn{font-weight:600}
-.swap-hero .btn{font-weight:700}
-.card h3,.card h3.fit1{line-height:1.25;letter-spacing:-.02em}
-.book-top .amt{font-family:var(--display);font-weight:700;font-variant-numeric:tabular-nums}
-.field label{font-weight:600}
-.book .fine{font-size:13px;line-height:1.5}
+body {font-family:var(--type-ui);font-size:16px;line-height:1.5}
+h1,h2,h3,h4,h5,h6,.h2 {font-family:var(--type-ui)}
+h1,.page-hero h1 {font-size:var(--type-page-size);font-weight:700;line-height:1.15;letter-spacing:-.035em}
+h2,.sec-head h2,.h2 {font-size:var(--type-section-size);font-weight:600;line-height:1.3;letter-spacing:-.025em}
+h3,.card h3 {font-size:var(--type-card-size);font-weight:600;line-height:1.3;letter-spacing:-.015em}
+.hero h1,.swap-hero h1 {font-size:var(--type-hero-size);font-weight:700;line-height:1.12}
+.swap-hero {font-family:var(--type-ui)}
+/* Editorial quotations only; the historical .serif heading span stays Geist. */
+.oh-top blockquote,.creator-review-grid blockquote,.guide-article blockquote {font-family:var(--type-editorial);font-style:italic;font-weight:500;line-height:1.55}
+.swap-to,.hand,.pol figcaption {font-family:var(--type-playful)}
+.nav-links a {font-size:var(--type-nav-size);font-weight:500}
+.btn {font-family:var(--type-ui);font-weight:600}
+.card h3,.card h3.fit1 {line-height:1.3;letter-spacing:-.015em}
+.book-top .amt {font-family:var(--type-ui);font-weight:700;font-variant-numeric:tabular-nums}
+.field label {font-weight:600}
+.book .fine {font-size:var(--type-caption-size);line-height:1.5}

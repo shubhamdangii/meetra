@@ -1,0 +1,577 @@
+/* Shubham's mobile-only modernization. No declarations outside this boundary.
+   Use existing DOM/hooks so booking, roles, games and desktop rendering stay intact. */
+@media (max-width: 767px) {
+  :root {
+    --mg-mobile-modern: 1;
+    --mg-m-ink: #17365c;
+    --mg-m-blue: #234a85;
+    --mg-m-action: #2d65ad;
+    --mg-m-muted: #48617d;
+    --mg-m-wash: #edf5ff;
+    --mg-m-line: #d1e1f3;
+    --mg-m-input-line: #778fa9;
+    --mg-m-surface: #fff;
+    --mg-m-space: 8px;
+    --mg-m-radius: 20px;
+    --mg-m-shadow: 0 4px 20px #234a8510;
+    --mg-m-title: var(--type-ui);
+    --mg-m-body: var(--type-ui);
+  }
+
+  /* Scoped palette for customer surfaces that still inherited the old olive
+     theme. Semantic alert/status colors and role workspaces are untouched. */
+  #main :is(.login-layout,.explore,.your-plans,.pf-premium,.ev-head,.ev-layout,
+    .ticket-wrap,.game-wrap,.og-wrap,.sf,.wrap:has(> .games-hero),
+    .wrap:has(> .past-memories),.wrap:has(> .faq-grid),
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"]),
+    [data-compact-footer]:has([aria-label="Discover"])) {
+    --ink: #17365c;
+    --ink-2: #355578;
+    --muted: #48617d;
+    --olive: #234a85;
+    --olive-2: #17365c;
+    --violet: #234a85;
+    --line: #234a85;
+    --bd: #d1e1f3;
+    --soft: #edf5ff;
+    --sky: #edf5ff;
+    --sage: #edf5ff;
+    --sage-2: #f6faff;
+    --sun: #dceeff;
+    --neon: #dceeff;
+    --faded: #48617d;
+    --mg-hair: #d1e1f3;
+    --mg-lift: var(--mg-m-shadow);
+    color: var(--mg-m-ink);
+  }
+  #main .login-layout .auth-card .serif { color: var(--mg-m-blue); }
+  #main .login-layout .auth-card :is(.field input,.provider:not(.wa),.auth-seg) {
+    border-color: var(--mg-m-line);
+  }
+  #main :is(.login-layout,.explore,.your-plans,.pf-premium,.ev-layout,.game-wrap,.og-wrap)
+    .field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea),
+  #main .login-layout .auth-card .field input,
+  #main .mg-game-discovery :is(input,select),
+  #main .explore #explore-search {
+    border-color: var(--mg-m-input-line);
+  }
+  #main .login-layout .auth-card .auth-seg { background: var(--mg-m-wash); }
+  #main .login-layout .auth-card .auth-seg button.on {
+    color: var(--mg-m-blue);
+    background: var(--mg-m-surface);
+  }
+  #main .login-layout .auth-card .email-box .btn-ink:not(:disabled),
+  #main .login-layout .auth-card .email-box .btn-sun:not(:disabled) {
+    color: #fff;
+    background: var(--mg-m-blue);
+  }
+
+  /* Customer navigation only. Keep the existing light foreground on dark sapphire
+     for contrast; the admin/host desks do not match these customer surface hooks.
+     The new phone-only compact plans/menu dock has its own scoped sapphire styling. */
+  body:not(:has(.home-header)):has(#main :is(.login-layout,.explore,.your-plans,
+    .pf-premium,.ev-head,.ticket-wrap,.games-hero,.game-wrap,.og-wrap,
+    .past-memories,.sf,[aria-label="Discover"],
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"])))
+    nav.tabbar:not(.mg-compact-tabs):not(.reading):not(.typing) {
+    background: #234a85;
+    border-color: #3e7fc3;
+  }
+  body:not(:has(.home-header)):has(#main :is(.login-layout,.explore,.your-plans,
+    .pf-premium,.ev-head,.ticket-wrap,.games-hero,.game-wrap,.og-wrap,
+    .past-memories,.sf,[aria-label="Discover"],
+    .page-hero:has(a[href*="/guides/"]),.page-hero:has(a[href*="/meetups/"])))
+    nav.tabbar:not(.mg-compact-tabs) a.active {
+    background: #dceeff;
+    color: #17365c;
+  }
+
+  /* 01: Preserve the original logo, sliding indicator and homepage layout. */
+  .home-header .nav-links {
+    border-color: #b9d2ee;
+    box-shadow: 0 6px 24px #17365c1c;
+  }
+  /* The existing shared bottom bar already has a glass treatment and is also
+     used by the role workspaces. Keep its foreground/background intact. */
+  #main [data-ticket-card="week"].week-event-link {
+    --ticket-radius: 16px;
+    font-family: var(--mg-m-body);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main [data-ticket-card="week"] .week-event-title {
+    font-family: var(--mg-m-title);
+    font-size: 16px;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+  }
+  #main [data-ticket-card="week"] .week-event-meta,
+  #main [data-ticket-card="week"] .week-event-status {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  /* 02: Login, with native form controls and no changes to providers. */
+  #main .login-layout .auth-card {
+    padding: 24px 16px;
+    border: 1px solid var(--mg-m-line);
+    border-radius: 24px;
+    background: radial-gradient(ellipse at 50% 0%, #e8f3ff 0%, #fff 58%);
+    box-shadow: var(--mg-m-shadow);
+    font-family: var(--mg-m-body);
+  }
+  #main .login-layout .auth-card h1 {
+    font: 700 28px/1.18 var(--mg-m-title);
+    color: var(--mg-m-ink);
+    text-wrap: balance;
+  }
+  #main .login-layout .provider, #main .login-layout .auth-seg button {
+    min-height: 48px;
+    border-radius: 12px;
+  }
+  #main .login-layout .field input {
+    min-height: 48px;
+    font-size: 16px;
+    border-radius: 12px;
+  }
+
+  /* 03: Live plan tickets: preserve the large date, real cover, perforation,
+     price, status and existing click targets. The booking flow is not modified. */
+  #main .explore .x-grid:has(> [data-program-ticket]) {
+    padding: 8px;
+    gap: 16px;
+    border-radius: 24px;
+    background: var(--mg-m-blue);
+  }
+  #main .explore .x-grid > .card[data-program-ticket] {
+    --ticket-radius: 16px;
+    font-family: var(--mg-m-body);
+    background: var(--mg-m-surface);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .explore .x-grid > .card[data-program-ticket] .event-card-heading h3 {
+    font-family: var(--mg-m-title);
+    font-size: 16px;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+  }
+  #main .explore .x-grid > .card[data-program-ticket] .card-place,
+  #main .explore .x-grid > .card[data-program-ticket] .by {
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--mg-m-muted);
+  }
+  #main .explore .x-grid > .card[data-program-ticket] .x-card-action {
+    min-height: 44px;
+    border-radius: 12px;
+  }
+  #main .ev-head h1 {
+    font: 700 28px/1.2 var(--mg-m-title);
+    color: var(--mg-m-ink);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  #main .ev-head .mg-event-facts {
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+    color: var(--mg-m-ink);
+    gap: 8px;
+  }
+  #main .ev-layout .ev-hero, #main .ev-head + .ev-hero {
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  #main .ev-layout .ev-sec, #main .ev-layout #book {
+    border: 1px solid var(--mg-m-line);
+    border-radius: var(--mg-m-radius);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .ev-layout .ev-sec { padding-inline: 16px; }
+  #main .ev-layout #book .book-top {
+    border-radius: 16px;
+  }
+  #main .ev-layout #book .amt { font-family: var(--mg-m-title); }
+  #main .ev-layout details > summary { min-height: 44px; }
+  #main .ticket-wrap .ticket-facts {
+    border-radius: var(--mg-m-radius);
+    border: 1px solid var(--mg-m-line);
+    padding: 16px;
+    background: var(--mg-m-wash);
+  }
+
+  /* 04: Discover, using stable existing semantic hooks rather than CSS module hashes. */
+  #main [data-compact-footer]:has([aria-label="Discover"]) h1 {
+    font: 700 28px/1.2 var(--mg-m-title);
+    color: var(--mg-m-ink);
+  }
+  #main [data-compact-footer] [aria-label="Discover"] {
+    border-radius: 16px;
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+  }
+  #main [data-compact-footer] [aria-label="Discover"] button {
+    min-height: 44px;
+    font-family: var(--mg-m-body);
+  }
+  #main [aria-labelledby="most-wanted"] {
+    padding-block: 16px;
+  }
+  #main #most-wanted { font: 600 20px/1.25 var(--mg-m-title); }
+
+  /* 05/09: City collections and activities. No additional city/catalogue data. */
+  #main .page-hero:has(a[href*="/meetups/"]) > h1,
+  #main .explore h1 {
+    font: 700 28px/1.2 var(--mg-m-title);
+    color: var(--mg-m-ink);
+    text-wrap: balance;
+  }
+  #main .explore #explore-search { font-size: 16px; min-height: 48px; }
+  #main .explore [role="tablist"] { gap: 8px; }
+  #main .explore [role="tablist"] button { min-height: 44px; }
+  #main [aria-label="Weekend activity ideas"] {
+    border: 1px solid var(--mg-m-line);
+    padding: 16px;
+    border-radius: var(--mg-m-radius);
+    background: var(--mg-m-wash);
+  }
+
+  /* 06: Personal profile/settings only, never host or admin workspaces. */
+  #main .pf-premium .pf-page-title h1 { font: 700 28px/1.2 var(--mg-m-title); }
+  #main .pf-premium .pf-top {
+    border-radius: 24px;
+    border: 1px solid var(--mg-m-line);
+    background: radial-gradient(ellipse at 0 0, #dcecff, #fff 72%);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .pf-premium .pf-completion,
+  #main .pf-premium .pcard,
+  #main .pf-premium .pf-extra {
+    border-radius: var(--mg-m-radius);
+    border-color: var(--mg-m-line);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .pf-premium .profile-jump { gap: 8px; }
+  #main .pf-premium .profile-jump a { min-height: 44px; }
+  #main .pf-premium .field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea) {
+    font-size: 16px;
+    border-radius: 12px;
+  }
+
+  /* 07: Your Plans. Ticket presentation must not imply admission before approval. */
+  #main .your-plans .yp-heading h1 { font: 700 28px/1.2 var(--mg-m-title); }
+  #main .your-plans .yp-tabs {
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+    border-radius: 16px;
+    gap: 4px;
+  }
+  #main .your-plans .yp-tabs button { min-height: 46px; }
+  #main .your-plans .yp-section-head h2 { font: 600 20px/1.25 var(--mg-m-title); }
+  #main .your-plans .plan-row {
+    border: 1px solid var(--mg-m-line);
+    border-radius: var(--mg-m-radius);
+    box-shadow: var(--mg-m-shadow);
+  }
+  #main .your-plans .plan-row .plan-acts {
+    border-top: 2px dashed var(--mg-m-line);
+    padding-top: 12px;
+  }
+  #main .your-plans .empty {
+    border: 1px dashed #9ebcde;
+    border-radius: var(--mg-m-radius);
+    padding: 24px 16px;
+  }
+
+  /* 08: Past events and memory sections, original album assets unchanged. */
+  #main .wrap:has(> .past-memories) > .page-hero h1 {
+    font: 700 28px/1.2 var(--mg-m-title);
+  }
+  #main .past-memories .group-head h3 { font: 600 20px/1.25 var(--mg-m-title); }
+  #main .past-host-invite {
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+    border-radius: var(--mg-m-radius);
+    padding: 24px 16px;
+  }
+
+  /* 10: Game discovery, room lobby and game information, no game mechanics edits. */
+  #main .games-hero h1, #main .game-wrap .gm-head h1, #main .og-wrap h1 {
+    font: 700 28px/1.2 var(--mg-m-title);
+  }
+  #main .mg-game-discovery {
+    padding: 16px;
+    border-radius: var(--mg-m-radius);
+    background: var(--mg-m-wash);
+    border: 1px solid var(--mg-m-line);
+    gap: 8px;
+  }
+  #main .mg-game-discovery :is(input,select) { font-size: 16px; min-height: 48px; border-radius: 12px; }
+  #main .game-filter-tabs { gap: 8px; }
+  #main .game-filter-tabs button { min-height: 44px; }
+  #main .deck-grid { gap: 16px 8px; }
+  #main .deck-tile .deck-face { border-radius: 16px; }
+  #main .deck-tile .deck-name { font: 700 16px/1.3 var(--mg-m-title); }
+  #main .og-wrap .og-panel {
+    border-radius: var(--mg-m-radius);
+    border-color: var(--mg-m-line);
+    box-shadow: var(--mg-m-shadow);
+  }
+
+  /* 11/12: Existing guide, safety and informational surfaces. */
+  #main .page-hero:has(a[href*="/guides/"]) h1,
+  #main .sf .page-hero h1,
+  #main .wrap:has(> .faq-grid) > .page-hero h1 {
+    font: 700 28px/1.2 var(--mg-m-title);
+    text-wrap: balance;
+  }
+  #main .page-hero:has(.mg-breadcrumb a[href*="/guides/"]) p,
+  #main .sf .sf-sec p {
+    font: 500 16px/1.6 var(--mg-m-body);
+  }
+  #main .sf .sf-sec, #main .wrap:has(> .faq-grid) .faq-grid .acc {
+    border-radius: 16px;
+    border-color: var(--mg-m-line);
+  }
+
+  #main :is(.login-layout,.explore,.your-plans,.pf-premium,.game-wrap,.og-wrap,.ev-layout)
+    :is(button,a,input,select,textarea,summary):focus-visible {
+    outline: 2px solid #2d65ad;
+    outline-offset: 2px;
+  }
+
+  /* A route marker on the shared header keeps the second-pass design system
+     customer-only, including pages without an event list or an account panel.
+     Staff workspaces, games' internal state colors and private chat are not styled. */
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main {
+    --ink:#17365c; --ink-2:#355578; --muted:#48617d;
+    --olive:#234a85; --olive-2:#17365c; --violet:#234a85;
+    --line:#234a85; --bd:#d1e1f3; --soft:#edf5ff; --sky:#edf5ff;
+    --sage:#edf5ff; --sage-2:#f6faff; --cream:#f7fbff;
+    --mg-hair:#d1e1f3; --mg-lift:var(--mg-m-shadow);
+    font-family:var(--mg-m-body);color:var(--mg-m-ink);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero h1,.wrap > header h1,.explore h1,.yp-heading h1,.games-hero h1) {
+    font: 700 28px/1.18 var(--mg-m-title);
+    color:var(--mg-m-ink);letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance;
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero,.wrap > header) .serif {
+    color:var(--mg-m-blue);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main .page-hero {
+    padding-block:24px 20px;
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main .page-hero p {
+    margin-top:8px;font:500 16px/1.55 var(--mg-m-body);color:var(--mg-m-muted);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero,.mg-partner-actions,.your-plans,.login-layout,.og-wrap,.ticket-wrap,.past-host-invite,.santa) .btn-sun:not(:disabled) {
+    background:var(--mg-m-blue);color:white;border-color:var(--mg-m-blue);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.page-hero,.mg-partner-actions,.your-plans,.login-layout,.og-wrap,.ticket-wrap,.santa) .btn {
+    min-height:44px;border-radius:12px;white-space:normal;
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main :is(.empty,.x-grid .empty,.yp-section-head + .empty) {
+    background:#f6faff;border-color:var(--mg-m-line);
+  }
+  body:has(header[data-customer-ui]) #main .explore .x-quick-dates:not(.x-category-quick) {
+    background:var(--mg-m-wash);border:1px solid var(--mg-m-line);
+  }
+  body:has(header[data-customer-ui]) #main :is(.explore,[data-compact-footer]:has([aria-label="Discover"])) h1 .serif {
+    color:var(--mg-m-blue);
+  }
+  body:has(header[data-customer-ui]) #main .ticket-wrap .pass {
+    border-color:#c5d8ef;box-shadow:var(--mg-m-shadow);border-radius:20px;
+  }
+  body:has(header[data-customer-ui]) #main .ticket-wrap .pass-top {
+    background:linear-gradient(118deg,#204780,#2d65ad);color:white;padding:18px 16px;
+  }
+  body:has(header[data-customer-ui]) #main .ticket-wrap :is(.pass-title,.pass-name) {
+    font-family:var(--mg-m-title);overflow-wrap:anywhere;
+  }
+  body:has(header[data-customer-ui]) #main .ticket-wrap .pass-cut {border-color:#6298d3}
+  body:has(header[data-customer-ui]) #main .ticket-wrap .pass-qr {background:white}
+  /* Keep the dedicated Login/Ticket controls, but make their appearance match
+     the compact header. No dock is introduced on these routes. */
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) {
+    background:linear-gradient(118deg,#204780,#2d65ad);color:white;
+    border:0;border-radius:0 0 20px 20px;box-shadow:0 4px 14px #18396029;
+    --ink:#17365c;--olive:#234a85;--bd:#d1e1f3;
+  }
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) [data-minglos-wordmark] {color:white}
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) :is(.city-btn,.login-btn,.menu-btn,.avatar-btn) {
+    background:#17365c;color:white;border:1px solid #ffffff70;min-height:44px;
+  }
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) .city-btn :is(.city-label,.city-part,.caret) {color:white}
+  body header.site-header[data-customer-ui]:not(.mg-compact-header) :is(.account-menu,.more-pop,.city-pop) {color:#17365c}
+  /* Legacy site.css applies translate:-50% even with a relative skeleton.
+     Explicit zero with priority survives CSS optimization and keeps the rail in flow. */
+  #main #deck > .deck-skel {
+    position:relative; inset:auto; translate:0px 0px !important; transform:none;
+    display:grid; place-items:start center; padding-top:32px;
+    width:100%; height:calc(clamp(194px,51vw,218px) + 132px + var(--deck-narrow-reserve,0px));
+    aspect-ratio:auto; min-height:0; margin:0; border:0; border-radius:0; pointer-events:none;
+    background:transparent; animation:none;
+  }
+  #main #deck .deck-circular > .deck-skel {
+    position:relative; inset:auto; translate:0px 0px !important; transform:none;
+    display:grid; place-items:center; width:100%; height:100%;
+    aspect-ratio:auto; min-height:0; margin:0; border:0; pointer-events:none; background:transparent; animation:none;
+  }
+  #main #deck .deck-skel > .deck-loading-label {
+    display:block; position:static; inset:auto; translate:0px 0px !important; transform:none;
+    width:max-content; max-width:calc(100% - 16px); box-sizing:border-box;
+    margin:0 auto; justify-self:center; text-align:center; white-space:normal;
+    padding:9px 16px; color:#48617d; background:#edf5ff;
+    border-radius:999px; font:500 13px/1.4 var(--mg-m-body);
+  }
+  #main #deck .deck-circular:has(> .deck-skel) .tile-actions,
+  #main #deck .deck-circular:has(.circular-carousel:not([data-ready])) .tile-actions {visibility:hidden}
+  #main #deck .deck-circular .circular-carousel {--cc-phone-fan:1;overflow:hidden}
+  /* City selector keeps existing real city photos, counts, search and selection. */
+  .mg-city-overlay {background:#17365c59}
+  .mg-city-overlay .mg-city-dialog {background:#f7fbff;color:#17365c;box-shadow:0 18px 50px #17365c33}
+  .mg-city-dialog .mg-city-heading h2,
+  .mg-city-dialog .mg-city-search input,
+  .mg-city-dialog .mg-city-search,
+  .mg-city-dialog .mg-city-list .mg-city-name {color:#17365c}
+  .mg-city-dialog .mg-city-search {border-color:#778fa9;background:#fff}
+  .mg-city-dialog .mg-city-search:focus-within {outline-color:#234a85}
+  .mg-city-dialog .mg-city-list .mg-city-card {border-color:#d1e1f3;color:#17365c}
+  .mg-city-dialog .mg-city-list .mg-city-card[aria-current=true] {border-color:#234a85;outline-color:#234a85;box-shadow:0 2px 6px #234a851a}
+  .mg-city-dialog .mg-city-card[aria-current=true] .mg-city-copy {background:#edf5ff}
+  .mg-city-dialog .mg-city-label .mg-city-week,
+  .mg-city-dialog .mg-city-empty {color:#48617d}
+  .mg-city-dialog .mg-city-cover {background:#dceeff}
+  .mg-city-dialog .mg-city-selected,.mg-city-dialog .mg-city-check,.mg-city-dialog .mg-city-done {background:#234a85;color:#fff}
+  .mg-city-dialog .mg-city-close {background:#edf5ff;color:#234a85}
+  .mg-city-dialog button:focus-visible {outline-color:#234a85}
+  /* Both customer and homepage footer use the same quiet frosted surface. */
+  body:has(.plan-sheet) #main + footer.site-footer:has(.foot-grid),
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer:has(.foot-grid) {
+    background-color:#edf5fc;background-image:linear-gradient(145deg,#f8fcff 0%,#edf5fc 60%,#e1effb 100%);
+  }
+  /* Match the already-approved homepage footer, without disturbing wider or
+     staff footers or hiding any link. */
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer {
+    --olive:#234a85;--footer-text:#254867;--footer-heading:#234a85;
+    --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
+    color:#254867;padding-top:24px;
+    font-family:var(--mg-m-body);
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer .wordmark {display:none}
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer > .wrap::before {
+    display:none; /* The newly shared mobileSlogan is the single visible footer slogan. */
+  }
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer .foot-heading {color:#234a85}
+  body:has(header[data-customer-ui]):not(:has(.plan-sheet)) #main + footer.site-footer :is(.foot-grid a,.foot-bottom a) {
+    overflow-wrap:anywhere;
+  }
+
+  /* 09–23 phone-only continuation. Each selector is anchored to an approved
+     surface; shared chrome, event body, passes, and staff workflows are excluded. */
+  [data-ui-polish="login"], [data-ui-polish="welcome"],
+  [data-ui-polish="city-dialog"], [data-ui-polish="city-directory"],
+  [data-ui-polish="profile"], [data-ui-polish="past"], [data-ui-polish="memory"],
+  [data-ui-polish="games"], [data-ui-polish="room-guest"], [data-ui-polish="room-lobby"],
+  [data-ui-polish="santa-lobby"], [data-ui-polish="about"],
+  [data-ui-polish="partners"], [data-ui-polish="legal"] { --mg-ui-09-23:1; }
+
+  /* 09. Account entrance: provider action, credential tabs and form groups. */
+  #main [data-ui-polish="login"] .auth-card,
+  #main [data-ui-polish="welcome"] { padding:20px 16px; border-radius:18px; }
+  #main [data-ui-polish="login"] .auth-card h1 { font-size:clamp(26px,7vw,34px); line-height:1.15; }
+  #main [data-ui-polish="login"] .email-box { padding:14px; border:1px solid #c5d7ed; border-radius:14px; background:#f5f9ff; margin-top:14px; }
+  #main [data-ui-polish="login"] .auth-seg { padding:4px; border-radius:12px; gap:4px; }
+  #main [data-ui-polish="login"] .auth-seg button { min-height:44px; border-radius:9px; }
+  #main :is([data-ui-polish="login"],[data-ui-polish="welcome"]) .field { margin-bottom:14px; min-width:0; }
+  #main :is([data-ui-polish="login"],[data-ui-polish="welcome"]) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) { min-height:48px; font-size:16px; min-width:0; }
+  #main :is([data-ui-polish="login"],[data-ui-polish="welcome"]) .btn { min-height:48px; white-space:normal; }
+  #main [data-ui-polish="login"] .pw-wrap button { min-width:44px; min-height:44px; }
+  #main [data-ui-polish="welcome"] :is(h1,h2) { line-height:1.2; }
+
+  /* 13–14. City selection stays a scrollable dialog, not a route takeover. */
+  .mg-city-dialog[data-ui-polish="city-dialog"] { padding:14px; gap:12px; border-radius:20px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-heading h2 { font-size:24px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-close,
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-search { min-height:48px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:3px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-card { border-radius:12px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-cover { aspect-ratio:1.65; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-copy { align-items:flex-start; min-height:68px; padding:9px; }
+  .mg-city-dialog[data-ui-polish="city-dialog"] .mg-city-done { min-height:50px; border-radius:12px; }
+
+  /* 15–16. Profile overview, editable details and account settings. */
+  #main [data-ui-polish="profile"] .pf-top { display:grid; grid-template-columns:64px minmax(0,1fr); gap:12px; align-items:center; padding:16px; }
+  #main [data-ui-polish="profile"] .pf-av { width:64px; height:64px; }
+  #main [data-ui-polish="profile"] .pf-who { min-width:0; overflow-wrap:anywhere; }
+  #main [data-ui-polish="profile"] .pf-edit { grid-column:1/-1; min-height:46px; width:100%; margin:0; }
+  #main [data-ui-polish="profile"] .profile-jump { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-block:12px; }
+  #main [data-ui-polish="profile"] .profile-jump a { min-height:44px; white-space:normal; text-align:center; justify-content:center; }
+  #main [data-ui-polish="profile"] :is(.pf-completion,.pcard,.pf-extra) { border-radius:16px; padding:16px; margin-block:12px; }
+  #main [data-ui-polish="profile"] .pf-completion-head { align-items:flex-start; gap:10px; }
+  #main [data-ui-polish="profile"] .pgrid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  #main [data-ui-polish="profile"] .pgrid .field { min-width:0; margin:0; }
+  #main [data-ui-polish="profile"] .pgrid :is(input,select,textarea) { min-width:0; min-height:48px; font-size:16px; }
+  #main [data-ui-polish="profile"] .pf-settings-heading { margin-top:28px; padding-bottom:10px; border-bottom:1px solid #c5d7ed; }
+  #main [data-ui-polish="profile"] :is(.pf-extra,.pf-score,.pf-more) > summary { min-height:44px; align-items:center; }
+  #main [data-ui-polish="profile"] .notify-settings :is(button,a) { min-height:44px; }
+  #main [data-ui-polish="profile"] > div:last-of-type > button.linkish { min-height:44px; padding:8px 22px; }
+
+  /* 17–18. Archived meetup tickets and reading-focused photo diaries. */
+  #main [data-ui-polish="past"] .group-head { align-items:flex-start; gap:8px; }
+  #main [data-ui-polish="past"] .diaries { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+  #main [data-ui-polish="past"] .diary-card { display:grid; grid-template-columns:minmax(100px,38%) minmax(0,1fr); grid-template-rows:1fr; align-items:stretch; padding:0; min-height:112px; aspect-ratio:auto; background:#fff; border-radius:15px; overflow:hidden; }
+  #main [data-ui-polish="past"] .diary-card > :is(img,.memory-photo-unavailable) { grid-column:1; grid-row:1; width:100%; height:100%; min-height:112px; aspect-ratio:auto; object-fit:cover; }
+  #main [data-ui-polish="past"] .diary-card > div:last-child { grid-column:2; grid-row:1; align-self:center; position:static; inset:auto; padding:12px; min-width:0; background:none; color:#17365c; }
+  #main [data-ui-polish="past"] .diary-card .dc-n { max-width:calc(38% - 8px); font-size:10px; line-height:1.2; top:4px; left:4px; padding:4px 6px; white-space:normal; }
+  #main [data-ui-polish="past"] .diary-card b { font-size:16px; line-height:1.35; overflow-wrap:anywhere; }
+  #main [data-ui-polish="memory"] > h1 { font-size:clamp(29px,8vw,38px); line-height:1.15; }
+  #main [data-ui-polish="memory"] .diary-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; padding:0; overflow:hidden; border-radius:16px; background:#c5d7ed; }
+  #main [data-ui-polish="memory"] .diary-facts > div { min-width:0; padding:12px; background:#fff; overflow-wrap:anywhere; }
+  #main [data-ui-polish="memory"] .diary-photo-panel { margin-block:18px; padding:12px; border-radius:16px; border:1px solid #c5d7ed; background:#fff; }
+  #main [data-ui-polish="memory"] .diary-photo-panel h2 { line-height:1.3; }
+
+  /* 19–20. Game catalogue and join/create lobbies only; no game mechanics. */
+  #main [data-ui-polish="games"] .games-hero > .btn { width:100%; min-height:48px; white-space:normal; }
+  #main [data-ui-polish="games"] .mg-game-discovery { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px; margin-block:12px; border:1px solid #c5d7ed; border-radius:16px; background:#fff; }
+  #main [data-ui-polish="games"] .mg-game-discovery :is(input,select) { min-height:48px; width:100%; font-size:16px; }
+  #main [data-ui-polish="games"] .game-filter-tabs { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:8px; padding:4px 2px 8px; overscroll-behavior-x:contain; }
+  #main [data-ui-polish="games"] .game-filter-tabs button { flex:none; min-height:44px; }
+  #main [data-ui-polish="games"] .deck-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  #main [data-ui-polish="games"] .deck-tile { display:flex; flex-direction:column; min-width:0; padding:8px; border:1px solid #c5d7ed; border-radius:16px; background:#fff; box-shadow:0 3px 12px #17365c0a; text-align:left; }
+  #main [data-ui-polish="games"] .deck-face { width:100%; overflow:hidden; border-radius:10px; }
+  #main [data-ui-polish="games"] .deck-name { margin-top:8px; line-height:1.25; overflow-wrap:anywhere; }
+  #main [data-ui-polish="games"] .deck-for { white-space:normal; line-height:1.35; overflow-wrap:anywhere; }
+  #main [data-ui-polish="room-guest"] > .btn { width:100%; min-height:50px; }
+  #main [data-ui-polish="room-lobby"] .og-columns { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin-block:16px; }
+  #main [data-ui-polish="room-lobby"] .og-panel { border:1px solid #c5d7ed; border-radius:16px; padding:16px; background:#fff; }
+  #main [data-ui-polish="room-lobby"] .og-panel :is(form,label) { display:grid; gap:8px; min-width:0; }
+  #main [data-ui-polish="room-lobby"] .og-panel :is(input,select) { min-height:48px; width:100%; font-size:16px; }
+  #main [data-ui-polish="room-lobby"] .og-panel :is(button,a) { min-height:46px; white-space:normal; }
+  #main [data-ui-polish="santa-lobby"] :is(input,select) { min-height:48px; font-size:16px; min-width:0; }
+  #main [data-ui-polish="santa-lobby"] :is(.btn,.pill) { min-height:44px; white-space:normal; }
+
+  /* 22–23. Editorial and support pages: readable sections, not new content. */
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .steps { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step { display:grid; grid-template-columns:44px minmax(0,1fr); gap:5px 12px; padding:16px; background:#fff; border:1px solid #c5d7ed; border-radius:16px; }
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step .num { grid-row:1/3; margin:0; align-self:start; font-size:30px; line-height:1; }
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step :is(h3,p) { grid-column:2; margin:0; }
+  #main [data-ui-polish="about"] .faq-grid { grid-template-columns:minmax(0,1fr); gap:12px; padding-block:20px; }
+  #main [data-ui-polish="about"] .faq-grid summary { min-height:48px; line-height:1.4; }
+  #main [data-ui-polish="partners"] .split { grid-template-columns:minmax(0,1fr); gap:14px; }
+  #main [data-ui-polish="partners"] .split .panel { padding:16px; background:#fff; border-radius:16px; }
+  #main [data-ui-polish="partners"] .pk-kinds { display:grid; grid-template-columns:repeat(auto-fit,minmax(80px,1fr)); gap:8px; }
+  #main [data-ui-polish="partners"] .pk-kinds button { min-height:48px; }
+  #main [data-ui-polish="partners"] .pk-row { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+  #main [data-ui-polish="partners"] :is(input,textarea) { min-height:48px; font-size:16px; }
+  #main [data-ui-polish="partners"] .btn { min-height:48px; white-space:normal; }
+  #main [data-ui-polish="legal"] > .sec { padding:16px; border:1px solid #c5d7ed; border-radius:16px; background:#fff; }
+  #main [data-ui-polish="legal"] > .sec h2 { padding-top:16px; border-top:1px solid #dae6f3; margin-bottom:8px; font-size:21px; line-height:1.35; }
+  #main [data-ui-polish="legal"] > .sec h2:first-child { margin-top:0!important; padding-top:0; border:0; }
+  #main [data-ui-polish="legal"] :is(p,li) { line-height:1.7; overflow-wrap:anywhere; }
+  #main [data-ui-polish="legal"] nav a { display:inline-flex; align-items:center; min-height:44px; padding:8px 10px; border-radius:10px; border:1px solid #c5d7ed; background:#f4f8fe; }
+  #main [data-ui-polish="legal"] :is(summary,.btn) { min-height:44px; }
+  /* Reserve wrapped summary rows during loading on narrow phones only. */
+  @media (max-width:359px) {
+    #main #deck > .deck-skel {--deck-narrow-reserve:48px}
+  }
+}

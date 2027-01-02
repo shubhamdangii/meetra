@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { cityName } from "@/lib/events";
-import { discoverPlans } from "@/lib/discover-catalog";
+import { discoverPlans, sessionId } from "@/lib/discover-catalog";
 import { store } from "@/lib/store";
 import { useTribes } from "../CommunityDiscovery";
 import { tribeScore, isSoloEvent } from "@/lib/tribes";
@@ -28,20 +28,6 @@ type Direction = "right" | "left";
 type Plan = { category?:string; id: string; title: string; image: string | null; description: string; steps: string[]; price: string; place: string; city: string; time: string; tags: string[]; href?: string; freeBooking?: boolean; type: string };
 type Choice = { addedSave?: boolean; direction: Direction; source: "gesture" | "button" };
 type Count = { plan_ref: string; positive_votes: number };
-const memoryIds = new Map<string, string>();
-const memoryOwners = new Map<string, string>();
-function sessionId(scope: string) {
-  const key = `minglos-discover-device-${scope}`;
-  let id = store.get<string>(key, "") || memoryIds.get(key);
-  const guestKey = "minglos-discover-device-visitor";
-  const guest = store.get<string>(guestKey, "") || memoryIds.get(guestKey) || "";
-  if (!id && scope !== "visitor" && guest && !(store.get<string>(`minglos-device-owner-${guest}`, "") || memoryOwners.get(guest))) id = guest;
-  if (scope === "visitor" && id && (store.get<string>(`minglos-device-owner-${id}`, "") || memoryOwners.get(id))) id = undefined;
-  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) id = crypto.randomUUID();
-  if (scope !== "visitor") { store.set(`minglos-device-owner-${id}`, scope); memoryOwners.set(id,scope); }
-  memoryIds.set(key, id); store.set(key, id); return id;
-}
-
 function validChoices(value: unknown): Record<string, Choice> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value).filter(([id, choice]) => id !== "__proto__" && id !== "constructor" && id !== "prototype" && choice && typeof choice === "object" && ["left","right"].includes(choice.direction) && ["button","gesture"].includes(choice.source)));
@@ -213,6 +199,8 @@ function SwipeSession() {
   }, [key, scope, auth.client]);
   useEffect(() => { setHistory([]); setMessage(""); }, [city]);
 
+  const [requestedIdea,setRequestedIdea] = useState<string|null>(null);
+  useEffect(()=>setRequestedIdea(new URLSearchParams(window.location.search).get("idea")),[]);
   const plans = useMemo<Plan[]>(() => discoverPlans(city), [city]);
   const refsKey = plans.map(p => p.id).join("|");
   const refs = useMemo(() => (refsKey ? refsKey.split("|") : []), [refsKey]);
@@ -239,7 +227,7 @@ function SwipeSession() {
     document.addEventListener("visibilitychange",refresh);
     return () => { active=false; clearInterval(timer); document.removeEventListener("visibilitychange",refresh); };
   }, [refs,revision,auth.client]);
-  const remaining = useMemo(() => plans.filter(p => !choices[p.id]).sort((a,b)=>tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items)), [plans, choices, prefs.items]);
+  const remaining = useMemo(() => plans.filter(p => !choices[p.id]).sort((a,b)=>Number(b.id===requestedIdea)-Number(a.id===requestedIdea) || tribeScore(b.category??"",isSoloEvent(b),prefs.items)-tribeScore(a.category??"",isSoloEvent(a),prefs.items)), [plans, choices, prefs.items, requestedIdea]);
   const top = remaining[0];
   const topId = useRef(top?.id); topId.current=top?.id;
   function remember(id: string, choice?: Choice) {
@@ -263,7 +251,7 @@ function SwipeSession() {
       if (source === "gesture") {
         setMessage(d === "right" ? "Right swipe saved. Your vote is counted." : "Passed. No positive vote added.");
       } else {
-        setMessage(d === "right" ? "Interest saved." : "Passed.");
+        setMessage(d === "right" ? top?.href ? "Saved to Your Plans. No vote added." : "Interest noted. Swipe right to vote." : "Passed.");
       }
     } catch { if (!alive.current) return; setMessage("Couldn’t save your swipe. Your card is still here. Please try again."); toast("Couldn’t save your swipe. Please try again."); }
     finally { requests.current.delete(controller); lock.current=false; if (alive.current) setBusy(false); }
@@ -325,11 +313,11 @@ function SwipeSession() {
     };
   }, [tab, catalogError]);
   if (catalogError) return <section role="alert" className="wrap page-hero"><h1>Discover couldn’t load</h1><button className="btn btn-sun" onClick={() => location.reload()}>Retry</button></section>;
-  return <div data-compact-footer data-page-pending={!loaded || !rankReady || !customLoaded ? "true" : undefined} className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
-    <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover <em>meetups.</em></h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
+  return <div data-compact-footer data-ui-polish="discover" data-customer-ui="discover" data-page-pending={!loaded || !rankReady || !customLoaded ? "true" : undefined} className={`${styles.page} ${tab === "swipe" ? styles.swipePage : ""}`}>
+    <div className={styles.heading}><div><div className={styles.eyebrow}><span>{cityName(city).replace("/", " / ")}</span>{city && <span>{plans.length} ideas</span>}</div><h1>Discover meetups</h1></div>{tab === "swipe" && <span className={styles.counter}>{plans.length-remaining.length}/{plans.length}</span>}</div>
     <div className={styles.tabs} role="tablist" aria-label="Discover" onKeyDown={e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const next = tab === "swipe" ? "idea" : "swipe"; setTab(next); document.getElementById(`tab-${next}`)?.focus(); }}>
-      <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}><span aria-hidden="true">🔥</span> Swipe</button>
-      <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}><span aria-hidden="true">💡</span> Add Idea</button>
+      <button role="tab" id="tab-swipe" aria-selected={tab === "swipe"} tabIndex={tab === "swipe" ? 0 : -1} aria-controls="panel-swipe" className={tab === "swipe" ? styles.tabOn : undefined} onClick={() => setTab("swipe")}>Swipe</button>
+      <button role="tab" id="tab-idea" aria-selected={tab === "idea"} tabIndex={tab === "idea" ? 0 : -1} aria-controls="panel-idea" className={tab === "idea" ? styles.tabOn : undefined} onClick={() => setTab("idea")}>Add Idea</button>
     </div>
     <div id="panel-idea" role="tabpanel" aria-labelledby="tab-idea" hidden={tab !== "idea"}><AddIdea city={city} scope={scope} back={() => setTab("swipe")} /></div>
     <div className={tab === "swipe" ? styles.swipeLayout : undefined}>
@@ -353,14 +341,14 @@ function SwipeSession() {
       <button type="button" disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"left","button")} aria-label="Pass this plan" className={styles.pass}>
         <ActionIcon name="pass" />Pass
       </button>
-      <button type="button" disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label="Save interest and next" className={styles.save}>
-        <ActionIcon name="save" />Save &amp; next
+      <button type="button" disabled={busy||!top||!loaded} onClick={()=>top&&void decide(top.id,"right","button")} aria-label={top?.href ? "Save plan and next" : "Save interest and next"} className={styles.save}>
+        <ActionIcon name="save" />{top?.href ? "Save plan" : "Interested"}
       </button>
     </div>
-    <p role="status" className={styles.status}>{message || <>Voting shows interest only. <Link href="/events/">Book in Explore ↗</Link></>}</p>
+    <p role="status" className={styles.status}>{message || <>Swipe right to vote. Buttons do not affect rankings. <Link href="/events/">Book in Explore ↗</Link></>}</p>
     </div>
     <section className={styles.ranking} aria-labelledby="most-wanted">
-      <div className={styles.rankHeading}><div><span className={styles.eyebrow}>{hasRankingCity ? cityName(city) : "City rankings"}</span><h2 id="most-wanted">Most Wanted</h2></div>{hasRankingCity && <span className={styles.live}>● Live Top 5</span>}</div>
+      <div className={styles.rankHeading}><div><span className={styles.eyebrow}>{hasRankingCity ? cityName(city) : "City rankings"}</span><h2 id="most-wanted">Most Wanted</h2></div>{hasRankingCity && rankReady && !rankError && ranked.length > 0 && <span className={styles.live}>● Top {ranked.length}</span>}</div>
       <p className={styles.rankNote}>{hasRankingCity ? "Ranked by unique right swipes in the last 30 days. Updates automatically." : "Choose a city to see its most wanted meetups."}</p>
       {rankError && <p role="alert">Counts are temporarily unavailable. <button onClick={()=>setRevision(v=>v+1)}>Retry</button></p>}
       {!rankError&&!rankReady&&<p>Loading the live ranking…</p>}

@@ -3,6 +3,7 @@ import { gaEvent } from "@/lib/ga4";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import type { ExtraGame } from "@/lib/extra-games";
+import { gameThumbnail } from "@/lib/game-covers";
 import { sketchGuess, sketchTopics } from "@/lib/sketch-matcher";
 import { GameSession, useGameState } from "@/lib/game-session";
 import { useGameExitGuard } from "./useGameExitGuard";
@@ -24,7 +25,7 @@ export function ExtraGamePage({game}:{game:ExtraGame}) {
 function ExtraGameContent({ game }: { game: ExtraGame }) {
   const [playing, setPlaying] = useGameState("opened", false);
   useGameExitGuard(playing);
-  const image=(process.env.NEXT_PUBLIC_BASE_PATH ?? "")+`/images/games/thumbnails/${game.id}-540.webp`;
+  const image=gameThumbnail(game.id, 540);
   const compactSpotHeader = playing && game.id === "spot-the-switch";
   return <div className="wrap game-wrap mg-native-game">
     <Link className="btn btn-white btn-sm back-btn" href="/games/">‹ All games</Link>

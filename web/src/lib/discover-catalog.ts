@@ -1,3 +1,4 @@
+import { store } from "./store";
 // One reusable idea per type, with stable city-specific voting references.
 // Scheduled events are deliberately not an input: Explore and bookings own those.
 import { DISCOVER_TYPES, TEMPLATE_TYPE, cityName, ideaRef, eventCoverPath, imgSrc } from "./events";
@@ -28,4 +29,18 @@ export function discoverPlans(city: string) {
       time: "Date to be announced", tags: [...new Set<string>(["Event idea", "Come solo", ...tags])],
     };
   });
+}
+
+const memoryIds = new Map<string, string>();
+const memoryOwners = new Map<string, string>();
+export function sessionId(scope: string) {
+  const key = `minglos-discover-device-${scope}`;
+  let id = store.get<string>(key, "") || memoryIds.get(key);
+  const guestKey = "minglos-discover-device-visitor";
+  const guest = store.get<string>(guestKey, "") || memoryIds.get(guestKey) || "";
+  if (!id && scope !== "visitor" && guest && !(store.get<string>(`minglos-device-owner-${guest}`, "") || memoryOwners.get(guest))) id = guest;
+  if (scope === "visitor" && id && (store.get<string>(`minglos-device-owner-${id}`, "") || memoryOwners.get(id))) id = undefined;
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) id = crypto.randomUUID();
+  if (scope !== "visitor") { store.set(`minglos-device-owner-${id}`, scope); memoryOwners.set(id,scope); }
+  memoryIds.set(key, id); store.set(key, id); return id;
 }

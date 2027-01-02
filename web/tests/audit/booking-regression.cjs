@@ -115,6 +115,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    else if(op==='user_private'){if(req.method()==='PATCH')Object.assign(state.private[i],body);data=[state.private[i]];}
    else if(op==='my_waitlist_offer')data=state.offer??null;
    else if(op==='accept_waitlist_offer'){state.offer.accepted_at=new Date().toISOString();data=true;}
+   else if(op==='my_familiar_faces')data=state.familiar??{enabled:false,has_attended:false,events:[]};
    else if(op==='my_tribes')data=state.tribes[i];
    else if(op==='save_my_tribes'){state.tribes[i]=body.p_tribes;data=state.tribes[i];}
    else if(op==='my_saved_event_watches')data=state.watch;
@@ -132,6 +133,29 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  async function close(f){if(process.env.EXPLORE_WEBKIT) await f.page.waitForLoadState('networkidle');f.page.removeAllListeners('dialog');f.page.on('dialog',d=>d.accept());await f.ctx.close()}
 
  const request=p=>p.locator('#book button[type=submit]');
+ await check("Community discovery: Familiar Faces relocated to Explore without exposing guest data",async()=>{
+   const prefix=process.env.BOOKING_BASE_PATH||"";
+   const guest=await fixture({logged:false,skipInitial:true});
+   try{
+     await guest.page.goto(base+prefix+"/events/");
+     await expect(guest.page.getByRole("heading",{name:/Explore meetups/})).toBeVisible();
+     await expect(guest.page.locator(".familiar-faces")).toHaveCount(0);
+   }finally{await close(guest)}
+   const f=await fixture({skipInitial:true}),{page:p,state:s}=f;
+   try{
+     s.familiar={enabled:true,has_attended:true,events:[{plan_ref:"memory-804",title:"Boards & Chai",city_slug:"jaipur",starts_at:s.plans[3].starts_at,count:1,faces:[{first_name:"Synthetic friend",avatar_url:null}]}]};
+     await p.goto(base+prefix+"/");
+     await expect(p.locator(".home-more,.swap-hero,.familiar-faces")).toHaveCount(0);
+     await p.goto(base+prefix+"/events/");
+     const faces=p.locator(".familiar-faces");
+     await expect(faces.getByRole("heading",{name:"Familiar faces."})).toBeVisible();
+     await expect(faces.getByText("Synthetic friend")).toBeVisible();
+     await expect(faces.getByRole("link",{name:"View meetup →"})).toHaveAttribute("href",/event\/\?id=memory-804$/);
+     await expect(faces.getByRole("link",{name:"Privacy settings"})).toHaveAttribute("href",/profile\/#familiar-faces-settings$/);
+     await p.getByRole("button",{name:"Come Alone Club",exact:true}).click();
+     await expect(p.getByRole("link",{name:"Explore the club across all cities →"})).toHaveAttribute("href",/solo=1&booking=open&club=1$/);
+   }finally{await close(f)}
+ });
  await check("Community discovery: solo event excludes companions and filters actual events",async()=>{
    const f=await fixture({width:390}),{page:p,state:s}=f;
    s.plans[3].tags=["Hosted","Come Alone Club"];s.plans[3].title="Solo Board Games";
@@ -152,7 +176,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
  });
  await check("Community discovery: full event seat alerts can be toggled",async()=>{
    const f=await fixture(),{page:p,state:s}=f;s.count=12;await p.reload();
-   await p.getByRole("button",{name:"🔔 Notify when a seat opens"}).click();await expect.poll(()=>s.watch).toEqual(["memory-804"]);
+   await p.getByRole("button",{name:"🔔 Alert me when a seat opens"}).click();await expect.poll(()=>s.watch).toEqual(["memory-804"]);
    await p.reload();await p.getByRole("button",{name:"🔔 Stop seat alerts"}).click();await expect.poll(()=>s.watch).toEqual([]);
    await close(f);
  });
@@ -817,7 +841,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(guest);
    const f=await fixture({width:390,touch:true});
    await f.page.goto(base+'/profile/');
-   await expect(f.page.locator('.pf-score')).toHaveAttribute('open','');
+   await expect(f.page.locator('.pf-score')).not.toHaveAttribute('open','');
+   await expect(f.page.locator('.ps-checks')).toBeHidden();
+   await f.page.locator('.pf-score summary').click();
    await expect(f.page.locator('.ps-checks')).toBeVisible();
    await close(f);
  });
@@ -847,11 +873,14 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    s.plans.push({...free,id:902,plan_ref:'memory-902',title:'Pending coffee'});
    s.bookings=[{...booking(),status:'approved'},{...booking(),id:92,plan_ref:'memory-901',status:'approved'},{...booking(),id:93,plan_ref:'memory-902',status:'pending'}];
    await p.goto(base+'/saved/');
-   const upcoming=p.getByRole('region',{name:'Upcoming plans'});
-   const freeRow=upcoming.locator('.plan-row').filter({hasText:'Boards & Chai'}), paidRow=upcoming.locator('.plan-row').filter({hasText:'Paid pottery'}), pendingRow=upcoming.locator('.plan-row').filter({hasText:'Pending coffee'});
+   const nav=p.getByRole('navigation',{name:'Your plans sections'}),upcoming=p.getByRole('region',{name:'Upcoming plans'}),pending=p.getByRole('region',{name:'Pending plans'});
+   const freeRow=upcoming.locator('.plan-row').filter({hasText:'Boards & Chai'}), paidRow=pending.locator('.plan-row').filter({hasText:'Paid pottery'}), pendingRow=pending.locator('.plan-row').filter({hasText:'Pending coffee'});
+   await nav.getByRole('button',{name:'Upcoming 1'}).click();
+   await freeRow.getByText('Booking progress',{exact:true}).click();
    const tracker=row=>row.getByRole('region',{name:'Booking journey'});
    await expect(tracker(freeRow).locator('li')).toHaveCount(3);
    await expect(tracker(freeRow).getByText('Your pass is ready')).toBeVisible();
+   await nav.getByRole('button',{name:'Pending 2'}).click();
    await expect(tracker(paidRow).locator('li')).toHaveCount(4);
    await expect(tracker(paidRow).locator('li').last()).toHaveAttribute('data-state','locked');
    await expect(paidRow.getByRole('link',{name:/View pass/})).toHaveCount(0);
@@ -870,18 +899,19 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    s.bookings=[{...booking(),status:'approved'},{...booking(),id:92,plan_ref:'memory-901',status:'approved',party_size:2},{...booking(),id:93,plan_ref:'memory-902'},{...booking(),id:94,plan_ref:'memory-801',status:'approved',paid_at:new Date().toISOString()}];
    s.rooms=[{plan_ref:'memory-804',title:'Boards & Chai',can_send:true,unread:2},{plan_ref:'memory-801',title:'Mafia Night',can_send:false,unread:0}];
    await p.goto(base+'/events/');
-   await p.locator('.card').filter({has:p.getByRole('link',{name:'Coffee Rave',exact:true})}).getByRole('button',{name:'Save',exact:true}).click();
+   await p.locator('.card').filter({hasText:'Coffee Rave'}).getByRole('button',{name:'Save',exact:true}).click();
    await p.goto(base+'/saved/');
-   const nav=p.getByRole('navigation',{name:'Your plans sections'}), upcoming=p.getByRole('region',{name:'Upcoming plans'});
-   await expect(nav.getByRole('button',{name:'Upcoming 3'})).toHaveAttribute('aria-pressed','true');
-   await expect(upcoming.getByRole('heading',{name:'Action needed'})).toBeVisible();
-   await expect(upcoming.getByRole('button',{name:'Pay ₹998 to confirm →'})).toBeVisible();
-   const priority=upcoming.locator('.plan-row').first();await expect(priority).toContainText('Pottery & Chai');
-   await expect(priority.getByRole('link',{name:/pass|chat/i})).toHaveCount(0);
+   const nav=p.getByRole('navigation',{name:'Your plans sections'}), upcoming=p.getByRole('region',{name:'Upcoming plans'}), waiting=p.getByRole('region',{name:'Pending plans'});
+   await expect(nav.getByRole('button',{name:'Pending 2'})).toHaveAttribute('aria-pressed','true');
+   await expect(waiting.getByRole('heading',{name:'Action needed'})).toBeVisible();
+   await expect(waiting.getByRole('region',{name:'Payment and confirmation'})).toBeVisible();
+   const priority=waiting.locator('.plan-row').first();await expect(priority).toContainText('Pottery & Chai');
+   await expect(priority.getByRole('link',{name:/View pass|Community chat/i})).toHaveCount(0);
+   const pending=waiting.locator('.plan-row').filter({hasText:'Coffee Rave'});await expect(pending).toContainText('Awaiting approval');await expect(pending.getByRole('link',{name:/View pass|Community chat/i})).toHaveCount(0);
+   await nav.getByRole('button',{name:'Upcoming 1'}).click();
    const confirmed=upcoming.locator('.plan-row').filter({hasText:'Boards & Chai'});
    await expect(confirmed.getByRole('link',{name:'View pass →'})).toBeVisible();
    await expect(confirmed.getByRole('link',{name:/Community chat.*2 unread/})).toBeVisible();
-   const pending=upcoming.locator('.plan-row').filter({hasText:'Coffee Rave'});await expect(pending).toContainText('Awaiting approval');await expect(pending.getByRole('link',{name:/pass|chat/i})).toHaveCount(0);
    await expect(confirmed.getByText('Booking details',{exact:true})).toBeVisible();
    await confirmed.getByText('Booking details',{exact:true}).click();await expect(confirmed.locator('.drop')).toBeVisible();await confirmed.getByText('Booking details',{exact:true}).click();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
@@ -907,7 +937,7 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await emptyCard.getByRole('button',{name:'Undo',exact:true}).click();
    await expect(saved.getByRole('button',{name:'Remove Coffee Rave from saved'})).toBeVisible();
    await expect(nav.getByRole('button',{name:'Saved 1'})).toBeVisible();
-   await nav.getByRole('button',{name:'Upcoming 3'}).click();await expect(confirmed.getByRole('link',{name:'View pass →'})).toBeVisible();
+   await nav.getByRole('button',{name:'Upcoming 1'}).click();await expect(confirmed.getByRole('link',{name:'View pass →'})).toBeVisible();
    await close(f);
  });
  await check('Your Plans premium guest and booking error recovery',async()=>{
@@ -1060,14 +1090,19 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
      expect(s.writes.length).toBe(0);
    } finally {await close(f);}
  });
- await check('login sends members with missing contact details to focused form',async()=>{
-   const f=await fixture(),{page:p,state:s}=f;
+ for(const width of [390,1440]) await check('login sends members with missing contact details to focused form at '+width,async()=>{
+   const f=await fixture({width,touch:width<768}),{page:p,state:s}=f;
    try {
      s.private[0].phone=null;
      await p.goto(base+'/login/');
      await expect(p).toHaveURL(/profile\/\?contact=1/);
      await expect(p.getByRole('heading',{name:'Contact details'})).toBeVisible();
      await expect(p.getByRole('button',{name:'Skip for now'})).toHaveCount(0);
+     await expect(p.locator('header.site-header')).toHaveAttribute('data-customer-theme','profile');
+     await expect(p.getByRole('button',{name:'Save and continue'})).toHaveCSS('background-color','rgb(35, 74, 133)');
+     await p.getByRole('textbox',{name:/WhatsApp number/}).focus();
+     await expect(p.locator('.welcome-card .phone-row')).toHaveCSS('border-top-color','rgb(35, 74, 133)');
+     if(process.env.CONTACT_QA_SCREENSHOTS)await p.screenshot({path:path.join(process.env.CONTACT_QA_SCREENSHOTS,`profile-contact-${width}.png`),animations:'disabled',scale:'css'});
    }finally{await close(f);}
  });
  await check('verified request double-click saves once and survives reload/My Plans',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.locator('#ice').fill('I’m looking forward to meeting everyone.');await request(p).dblclick();await expect.poll(()=>s.writes.length).toBe(1);await p.reload();await expect(p.getByRole('button',{name:'Cancel my request',exact:true})).toBeVisible();await p.goto(base+'/saved/');await expect(p.locator('.plan-row')).toContainText('Awaiting approval');await close(f)});
@@ -1485,17 +1520,17 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page).toHaveURL(/events\/$/);
    await close(f);
  });
- for(const width of [320,390,768,1366]) await check(`Footer nimbu-mirchi stays to the right and swings at ${width}`,async()=>{
+ for(const width of [320,390,768,1366]) await check(`Footer has a continuous blue fade at ${width}`,async()=>{
    const f = await fixture({width,touch:width<700,logged:false});
    const {page} = f;
    await page.emulateMedia({reducedMotion:'no-preference'});
    await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
    await page.goto(base+'/');
    const footer=page.getByRole('contentinfo');
-   await expect(footer).toHaveCSS('background-color','rgb(48, 68, 4)');
+   await expect(footer.locator('.foot-wave')).toHaveCount(0);
+   await expect(footer).toHaveCSS('border-top-width','0px');
+   expect(await footer.evaluate(el=>getComputedStyle(el,'::before').backgroundImage)).toMatch(/^linear-gradient/);
    if (width >= 1024) {
-     await expect(footer.locator('.foot-wave')).toBeVisible();
-     await expect(footer.locator('.foot-wave')).toHaveCSS('animation-name','footer-wave-float');
      await expect(footer.locator('.wordmark')).toBeVisible();
    }
    if(width>=601) {

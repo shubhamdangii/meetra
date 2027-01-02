@@ -29,7 +29,7 @@ const assert=require('node:assert/strict');
   await page.getByRole('button',{name:'Back',exact:false}).waitFor();await page.waitForTimeout(450);assert.equal(writes,0);
   await page.screenshot({path:`/tmp/discover-back-${width}.png`});
   await page.getByRole('button',{name:'Back',exact:false}).click();await page.waitForTimeout(450);assert.equal(writes,0);
-  await page.getByRole('button',{name:'Save interest and next'}).click();await page.waitForTimeout(450);assert.equal(writes,0);
+  await page.getByRole('button',{name:/Save (plan|interest) and next/}).click();await page.waitForTimeout(450);assert.equal(writes,0);
   await controls.click();await page.waitForTimeout(450);assert.equal(writes,0);assert.equal(await card.getAttribute('aria-label'),title);
   async function drag(dx){await card.scrollIntoViewIfNeeded();r=await card.boundingBox();const x=r.x+r.width/2,y=r.y+100;
    if(width<600){const c=await context.newCDPSession(page);await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=12;i++){await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/12,y}]});await page.waitForTimeout(16)}await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await c.detach()}

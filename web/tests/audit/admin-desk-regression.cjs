@@ -69,6 +69,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    else if(op==='admin_dashboard')data={approvals:{waiting_for_me:0}};
    else if(op==='admin_mobile_inbox')data={unlocked:true,seats:{count:1,oldest_at:null},hosts:{count:0,oldest_at:null},...(state.role==='main'?{approvals:{count:0,oldest_at:null},members:{count:0,oldest_at:null}}:{})};
    else if(op==='admin_security_status')data={eligible:true,unlocked:true,enforced:true,expires_at:new Date(Date.now()+1800000).toISOString(),recent:true};
+   else if(op==='audience_report')data={totals:{},groups:[],events:[],signups:0};
    else if(op==='admin_dashboard_range')data={events:{live:0,upcoming:0,completed:0,hidden:0,no_host:0,seats:0,booked:0},requests:{total:0,confirmed:0,pending:0,waitlisted:0,declined:0,expired:0,cancelled:0},per_day:[],next:[],hosts:[]};
    else if(op==='admin_payments_summary')data={collected:0,successful:0,failed:0,refunded:0,refunds_done:0,pending_refunds:0,pending_amount:0,net:0};
    else if(op==='admin_booking_email_status')data=(state.bookingEmails ?? []).filter(email=>body.p_request_ids.includes(email.request_id));
@@ -178,13 +179,18 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    const f=await fixture({width,initial:'/admin/?tab=dashboard'}),p=f.page;
    try {
      await p.route('**/rpc/admin_homepage_trending',r=>r.fulfill({json:{mode:'manual',manual_game:'secret-santa',effective_game:'secret-santa',revision:0,updated_at:new Date().toISOString(),rankings:[]}}));
-     const sections=[['dashboard','Dashboard'],['events','Events'],['requests','Seat requests'],['door','Door check-in'],['approvals','Approvals'],['payments','Payments'],['hosts','Hosts'],['host-support','Host support'],['interest','Interest'],['brands','Brand enquiries'],['merch','Merchandise'],['trending-games','Trending games'],['themes','Themes'],['users','User management'],['cities','Cities'],['team','Team'],['chat','Chat reports'],['activity','Activity']];
+     const sections=[['dashboard','Dashboard'],['events','Events'],['requests','Seat requests'],['door','Door check-in'],['approvals','Approvals'],['payments','Payments'],['hosts','Hosts'],['host-support','Host support'],['interest','Interest'],['brands','Brand enquiries'],['trending-games','Trending games'],['themes','Themes'],['users','User management'],['cities','Cities'],['team','Team'],['chat','Chat reports'],['activity','Activity']];
      for(const [key,title] of sections){
        await p.goto(base+'/admin/?tab='+key);
        await expect(p.locator('.admin-v2-pagehead h1')).toHaveText(title);
        await p.locator('.admin-v2-content').waitFor({state:'visible'});
        await p.waitForTimeout(200);
        expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),key+' at '+width).toBeLessThanOrEqual(1);
+       if(key==='events') await expect(p.locator('.events-v2-create')).toHaveCSS('background-color','rgb(220, 236, 255)');
+       if(key==='requests') await expect(p.locator('.seat-v3-status button[aria-pressed=true]')).toHaveCSS('background-color','rgb(35, 74, 133)');
+       if(key==='approvals'||key==='chat') await expect(p.locator('.ops-tabs button.on')).toHaveCSS('background-color','rgb(237, 245, 255)');
+       if(key==='approvals'||key==='hosts') await expect(p.locator('.admin-ops-overview button.selected')).toHaveCSS('background-color','rgb(237, 245, 255)');
+       if(key==='themes') await expect(p.getByRole('group',{name:'Theme mode'}).locator('button[aria-pressed=true]')).toHaveCSS('background-color','rgb(35, 74, 133)');
        if(width<=1024){
          const bar=p.locator('.admin-v2-nav'),more=p.locator('.admin-v2-more');
          await expect(more).toBeVisible();
@@ -264,54 +270,13 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
   await expect(p.locator('.mt-live')).toContainText('Original Minglos');
   await close(f);
  });
- for(const width of [320,390,768,1366]) await check('merchandise queue responsive filtering and saved status at '+width,async()=>{
-   const f=await fixture({width,initial:'/'}),p=f.page;
-   const rows=Array.from({length:55},(_,i)=>({id:i+1,item:i===1?'board-games-tote':'sunrise-trek-cap',colour:'Ink',size:'One size',member_name:'Member '+(i+1),phone:i<2?'+919000000001':null,contact_ok:i!==1,fulfilment_status:i===1?'contacted':'interested',created_at:new Date().toISOString(),total_count:55}));
-   let writes=0,fail=false,readFail=false;
-   await p.route('**/rest/v1/rpc/admin_merch_queue',r=>{const args=r.request().postDataJSON();return r.fulfill({status:readFail?503:200,json:readFail?{message:'Unavailable'}:rows.slice(args.p_offset,args.p_offset+args.p_limit)});});
-   await p.route('**/rest/v1/rpc/admin_merch_set_status',async r=>{const b=r.request().postDataJSON();writes++;if(fail)return r.fulfill({status:500,json:{message:'Save unavailable'}});rows.find(x=>x.id===b.p_id).fulfilment_status=b.p_status;await new Promise(resolve=>setTimeout(resolve,150));return r.fulfill({json:null});});
-   await p.goto(base+'/admin/?tab=merch');
-   await expect(p.getByRole('heading',{name:'Merchandise fulfilment'})).toBeVisible();
-   await expect(p.getByRole('list',{name:'Merchandise interests'}).getByRole('listitem')).toHaveCount(50);
-   await expect(p.getByRole('navigation',{name:'Merchandise pages'})).toContainText('1–50 of 55');
-   expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
-   await p.getByRole('searchbox',{name:'Search this page'}).fill('Member 2');
-   await p.getByRole('combobox',{name:'Product',exact:true}).selectOption('board-games-tote');
-   await expect(p.getByRole('list',{name:'Merchandise interests'}).getByRole('listitem')).toHaveCount(1);
-   await p.getByRole('button',{name:'Manage interest 2 for Member 2',exact:true}).click();
-   let dialog=p.getByRole('dialog',{name:'Manage merchandise interest'});
-   await expect(dialog.getByText('No contact permission. Do not contact this member.')).toBeVisible();
-   await expect(dialog.getByRole('link',{name:/WhatsApp/})).toHaveCount(0);
-   await dialog.getByRole('combobox',{name:'New fulfilment status'}).selectOption('confirmed');
-   expect(writes).toBe(0);
-   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
-   await expect(dialog).toBeHidden();
-   expect(writes).toBe(0);
-   await p.getByRole('button',{name:'Clear filters',exact:true}).click();
-   await p.getByRole('button',{name:'Manage interest 1 for Member 1',exact:true}).click();
-   dialog=p.getByRole('dialog',{name:'Manage merchandise interest'});
-   await expect(dialog.getByRole('link',{name:'Open WhatsApp ↗'})).toHaveAttribute('href','https://wa.me/919000000001');
-   await dialog.getByRole('combobox',{name:'New fulfilment status'}).selectOption('payment_pending');
-   fail=true;
-   await dialog.getByRole('button',{name:'Save status'}).click();
-   await expect(dialog.getByRole('alert')).toContainText('Couldn’t confirm');
-   fail=false;
-   await dialog.getByRole('button',{name:'Save status'}).dblclick();
-   await expect(dialog).toBeHidden();
-   expect(writes).toBe(2);
-   await expect(p.getByRole('listitem').filter({has:p.getByRole('button',{name:'Manage interest 1 for Member 1',exact:true})})).toContainText('Payment pending');
-   await p.getByRole('button',{name:'Next',exact:true}).click();
-   await expect(p.getByRole('navigation',{name:'Merchandise pages'})).toContainText('51–55 of 55');
-   await expect(p.getByRole('list',{name:'Merchandise interests'}).getByRole('listitem')).toHaveCount(5);
-   await p.getByRole('searchbox',{name:'Search this page'}).fill('not a member');
-   await expect(p.getByText('No matching interests on this page')).toBeVisible();
-   await p.getByRole('button',{name:'Clear filters',exact:true}).first().click();
-   readFail=true;
-   await p.getByRole('button',{name:/Refresh/}).click();
-   await expect(p.getByRole('alert').filter({hasText:'Couldn’t load merchandise'})).toBeVisible();
-   readFail=false;
-   await p.getByRole('button',{name:'Retry',exact:true}).click();
-   await expect(p.getByRole('list',{name:'Merchandise interests'}).getByRole('listitem')).toHaveCount(5);
+ for(const width of [320,390,768,1366]) await check('retired merchandise admin absent and legacy tab falls back at '+width,async()=>{
+   const f=await fixture({width,initial:'/admin/?tab=merch'}),p=f.page;
+   await expect(p.getByRole('heading',{name:'Merchandise fulfilment'})).toHaveCount(0);
+   await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Dashboard');
+   await expect(p.getByRole('button',{name:'Dashboard',exact:true})).toHaveAttribute('aria-current','page');
+   if(width<=1024){await p.locator('.admin-v2-more').click();await expect(p.getByRole('searchbox',{name:'Find more admin tools'})).toBeVisible();}
+   await expect(p.getByRole('button',{name:'Merchandise',exact:true})).toHaveCount(0);
    await close(f);
  });
  await check('merchandise admin not available to city admins and members',async()=>{
@@ -1122,42 +1087,61 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    }finally{await close(f)}
  });
  await check('event editor refuses incomplete details then preserves private location and optional host',async()=>{const f=await fixture(),{page:p,state:s}=f;await p.goto(base+'/admin/?tab=events');await p.getByRole('tab',{name:/Drafts/}).click();s.extraFail=true;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();await expect(p.getByText('Couldn’t load full event details. Please retry editing; nothing was changed.',{exact:true})).toBeVisible();await expect(p.getByRole('dialog',{name:'Edit draft',exact:true})).toHaveCount(0);s.extraFail=false;await p.getByLabel('More for Future meetup',{exact:true}).click();await p.getByRole('menuitem',{name:'✏️ Edit draft',exact:true}).click();const d=p.getByRole('dialog',{name:'Edit draft',exact:true});await expect(d).toBeVisible();await d.getByRole('button',{name:'Save draft',exact:true}).dblclick();await expect.poll(()=>s.saves.length).toBe(1);expect(s.saves[0].p_payload.address).toBe('Saved private address');expect(s.saves[0].p_payload.host_id).toBe(null);await close(f)});
- await check('every admin template offers its own six covers when adding a date', async () => {
+ await check('every admin template offers its own two covers when adding a date', async () => {
    const f = await fixture();
    const { page, state } = f;
    await page.goto(base + '/admin/?tab=events');
    await page.getByRole('tab', { name: /Templates/ }).click();
    const cards = page.locator('.lib-card');
    const manifest = require('../../src/lib/image-manifest.json');
-   await expect(cards).toHaveCount(Object.keys(manifest.events).length);
-   const allCovers = new Set();
-   for (const card of await cards.all()) {
-     await card.getByRole('button', { name: /Add date/ }).click();
-     const dialog = page.getByRole('dialog', { name: /Add a date/ });
-     const type = await dialog.getByLabel('Event type', { exact: true }).inputValue();
-     const images = dialog.getByRole('group', { name: 'Cover picture' }).locator('img');
-     const sources = await images.evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
-     expect(new Set(sources).size).toBe(type === 'Run & Coffee' ? 8 : 6);
-     for (const src of sources) {
-       expect(allCovers.has(src)).toBe(false);
-       allCovers.add(src);
-       expect(fs.existsSync(path.join(root, 'out', decodeURIComponent(src)))).toBe(true);
+   await page.getByLabel('Events per page').selectOption('20');
+   const summary = page.getByText(/Showing \d+–\d+ of \d+ templates/);
+   await expect(summary).toBeVisible();
+   const total = Number((await summary.textContent()).match(/of (\d+) templates/)[1]);
+   let checked = 0;
+   for (let offset = 0; offset < total; offset += 20) {
+     await expect(page.getByText('Showing ' + (offset + 1) + '–' + Math.min(offset + 20,total) + ' of ' + total + ' templates', {exact:false})).toBeVisible();
+     await expect(cards).toHaveCount(Math.min(20, total - offset));
+     for (const card of await cards.all()) {
+       await card.getByRole('button', { name: /Add date/ }).click();
+       const dialog = page.getByRole('dialog', { name: /Add a date/ });
+       const type = await dialog.getByLabel('Event type', { exact: true }).inputValue();
+       const slug = type === 'Run Club' ? 'run-and-coffee' : type.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+       const images = dialog.getByRole('group', { name: 'Cover picture' }).locator('img');
+       const sources = await images.evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
+       const templateSources = sources.filter(src => src.includes('/images/template-covers/'));
+       if (manifest.templateCovers[slug] && templateSources.length) {
+         expect(new Set(templateSources), type).toEqual(new Set([1,2].map(n => prefix + '/images/template-covers/' + slug + '/' + n + '.webp')));
+         checked++;
+       }
+       for (const src of sources) {
+         expect(src).not.toMatch(/\/template-covers\/[^/]+\/[345]\.webp$/);
+         const relative = prefix && src.startsWith(prefix + '/') ? src.slice(prefix.length) : src;
+         expect(fs.existsSync(path.join(root, 'out', decodeURIComponent(relative))), type + ': ' + src).toBe(true);
+       }
+       await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+       await expect(dialog).toHaveCount(0);
      }
-     if (type === 'Candle Making') {
-       const cover = dialog.getByRole('radio', { name: 'Candle Making · Illustration 4' });
+     if (offset + 20 < total) await page.getByRole('navigation', {name:'Event pages (top)'}).getByRole('button', {name:'Next page'}).click();
+   }
+   expect(checked).toBeGreaterThan(0);
+   await page.getByLabel('Search events', {exact:true}).fill('Candle Making');
+   await page.locator('.lib-card').filter({hasText:'Candle Making'}).first().getByRole('button', {name:/Add date/}).click();
+   const dialog = page.getByRole('dialog', {name:/Add a date/});
+       const cover = dialog.getByRole('radio', { name: 'Candle Making · Illustration 1' });
        await cover.check();
        await dialog.getByLabel('Area *', { exact: true }).fill('Test workshop');
+       await dialog.getByLabel('Date *', { exact: true }).fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+       await dialog.getByLabel('Starts *', { exact: true }).fill('16:00');
+       await dialog.getByLabel('Ends *', { exact: true }).fill('18:00');
+       await dialog.getByLabel('Exact venue address', { exact: true }).fill('Mock workshop venue, Test Road');
        await dialog.getByRole('button', { name: 'Add, live now' }).click();
-       await expect.poll(() => state.saves.at(-1)?.p_payload.image_url).toBe('/images/template-covers/candle-making/4.webp');
+       await expect.poll(() => state.saves.at(-1)?.p_payload.image_url).toBe('/images/template-covers/candle-making/1.webp');
        await expect.poll(() => state.submits.at(-1)?.p_action).toBe('create');
-     } else {
-       await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
-     }
-     await expect(dialog).toHaveCount(0);
-   }
+   await expect(dialog).toHaveCount(0);
    await close(f);
  });
- await check('event cover picker offers three curated illustrations and saves a chosen cover', async()=>{
+ await check('event cover picker offers two curated illustrations and saves a chosen cover', async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    await p.goto(base+'/admin/?tab=events');
    await p.getByRole('tab',{name:/Drafts/}).click();
@@ -1165,10 +1149,10 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    await p.getByRole('menuitem',{name:/Edit draft/}).click();
    const dialog=p.getByRole('dialog',{name:'Edit draft',exact:true});
    const covers=dialog.getByRole('group',{name:'Cover picture'});
-   await expect(covers.locator(`img[src^="${prefix}/images/template-covers/boards-and-chai/"]`)).toHaveCount(3);
-   await covers.getByRole('radio',{name:'Boards & Chai · Illustration 3',exact:true}).check();
+   await expect(covers.locator(`img[src^="${prefix}/images/template-covers/boards-and-chai/"]`)).toHaveCount(2);
+   await covers.getByRole('radio',{name:'Boards & Chai · Illustration 1',exact:true}).check();
    await dialog.getByRole('button',{name:'Save draft',exact:true}).click();
-   await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/3.webp');
+   await expect.poll(()=>s.saves[0]?.p_payload.image_url).toBe('/images/template-covers/boards-and-chai/1.webp');
    await close(f);
  });
  await check('event cover picker compresses custom uploads without creating past meetup photos on mobile and desktop',async()=>{

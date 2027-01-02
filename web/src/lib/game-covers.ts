@@ -6,6 +6,6 @@ export function hasLandscapeGameCover(id: string) {
 
 export function gameThumbnail(id: string, width: 144 | 360 | 540) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const revision = hasLandscapeGameCover(id) ? "?v=2" : "?v=4";
+  const revision = "?v=5";
   return `${base}/images/games/thumbnails/${id}-${width}.webp${revision}`;
 }

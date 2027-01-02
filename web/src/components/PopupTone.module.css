@@ -1,9 +1,9 @@
 .green {
-  --popup-base: #304404;
-  --popup-light: #53691c;
-  --popup-text: #fffbe5;
-  --popup-muted: #e7edc8;
-  --popup-accent: #eff79b;
+  --popup-base: #153457;
+  --popup-light: #2d65ad;
+  --popup-text: #fff;
+  --popup-muted: #dcecff;
+  --popup-accent: #dceeff;
 }
 .red {
   --popup-base: #a2241b;

@@ -8,9 +8,9 @@
   max-height: min(22rem, 52dvh);
   overflow: auto;
   padding: 1rem 1.1rem;
-  border: 1px solid #9eac69;
+  border: 1px solid #7899bf;
   border-radius: 1rem;
-  box-shadow: 0 13px 40px #21330444;
+  box-shadow: 0 13px 40px #15345744;
   animation: slide-in .32s cubic-bezier(.2,.8,.2,1) both;
 }
 @keyframes slide-in { from { translate: 0 1rem; opacity: 0; } }

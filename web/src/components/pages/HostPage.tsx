@@ -5,6 +5,7 @@ import { responsiveImage } from "@/lib/responsive-images";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { usePhoneLayout } from "@/lib/usePhoneLayout";
 import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { useMyHost } from "../host/useMyHost";
@@ -16,7 +17,7 @@ import { useFeaturedReviews, useHostCount } from "@/lib/publicData";
 
 type App = { id: number; city_slug: string; status: string; team_note: string | null; created_at: string };
 const OPEN = ["applied", "shortlisted", "call_scheduled", "trial", "waitlisted"];
-const STEPS = ["Applied", "Call", "Approved"];
+const STEPS = ["Application received", "Verification call", "Host approved"];
 const DRAFT_KEY = "mt-host-draft";
 type Form = { name: string; city: string; phone: string; email: string; instagram: string; reason: string };
 const QUESTIONS: { key: keyof Form; title: string; hint: string; optional?: boolean }[] = [
@@ -87,11 +88,14 @@ function HostApply({ rev }: { rev: number }) {
   const auth = useAuth();
   const [f, setF] = useState<Form>({ name: "", city: "", phone: "", email: "", instagram: "", reason: "" });
   const [step, setStep] = useState(0);
+  const phone = usePhoneLayout();
+  const [submittedHere, setSubmittedHere] = useState(false);
   const question = QUESTIONS[step];
   const last = step === QUESTIONS.length - 1;
   const formRef = useRef<HTMLFormElement>(null);
   const questionRef = useRef<HTMLHeadingElement>(null);
   const focusStep = useRef(false);
+  const focusResult = useCallback((node: HTMLDivElement | null) => { node?.focus({preventScroll:true}); }, []);
   const draftFields = useRef(new Set<keyof Form>());
   const submitting = useRef(false);
   const [app, setApp] = useState<App | null | undefined>(undefined);   // undefined = loading
@@ -110,7 +114,7 @@ function HostApply({ rev }: { rev: number }) {
     if (!focusStep.current || !formRef.current) return;
     focusStep.current = false;
     questionRef.current?.focus({ preventScroll: true });
-    formRef.current.scrollIntoView({ block: "start", behavior: "instant" });
+    if (!window.matchMedia("(max-width: 767px)").matches) formRef.current.scrollIntoView({ block: "start", behavior: "instant" });
   }, []);
   const attachForm = useCallback((node: HTMLFormElement | null) => {
     formRef.current = node;
@@ -196,6 +200,7 @@ function HostApply({ rev }: { rev: number }) {
     const phone = cleanPhone(f.phone), insta = cleanInsta(f.instagram), email = f.email.trim();
     if (!auth.enabled) {
       const c = CONFIG.cities[f.city]?.name ?? f.city;
+      setSubmittedHere(true);
       setWaText(`Hi! I'd like to become a ${CONFIG.brand} host.\n\nName: ${f.name.trim()}\nCity: ${c}\nMobile: +91 ${phone}${email ? "\nEmail: " + email : ""}${insta ? "\nInstagram: @" + insta : ""}${f.reason.trim() ? "\nWhy: " + f.reason.trim() : ""}`);
       return;
     }
@@ -216,8 +221,9 @@ function HostApply({ rev }: { rev: number }) {
     }
     const { error } = await auth.client.from("host_applications").insert({ city_slug: f.city, pitch: f.reason.trim() || null });
     if (error) return fail("", /one_open|duplicate|unique/i.test(error.message) ? "You already have an open application." : /already a (meetra|minglos) host/i.test(error.message) ? "You're already a host. Reload to open your Host Dashboard." : error.message);
+    setSubmittedHere(true);
     await load();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!window.matchMedia("(max-width: 767px)").matches) window.scrollTo({ top: 0, behavior: "smooth" });
     } catch { fail("", "Couldn’t submit your application. Please retry."); } finally { submitting.current = false; setBusy(false); }
   }
 
@@ -233,20 +239,8 @@ function HostApply({ rev }: { rev: number }) {
   const atCall = app?.status === "call_scheduled" || app?.status === "trial";
   const currentStep = atCall ? 1 : 0;
   if (loadFailed) return <HostLoadError label="host application" retry={() => void load()} />;
-  const formerHost = app?.status === "approved";   // approved before, but the host profile was removed since
-  return (
-    <section className="host-apply">
-      <AnimatePresence mode="wait">
-        {waText ? <WhatsAppDone key="wa" text={waText} heading="One last tap" link={whatsappLink(waText)} />
-          : app === undefined && auth.enabled && auth.session ? <div key="load" className="skeleton" style={{ minHeight: 420 }} />
-          : formerHost ? (
-            <motion.div key="former" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-              <span className="host-status">Host access off</span>
-              <h1>Your host access is switched off</h1>
-              <p>You were approved as a host before, but your host profile is not active now. Email the team at {CONFIG.email} to switch it back on.</p>
-            </motion.div>
-          ) : open ? (
-            <motion.div key="done" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
+  const inlineResult = phone && submittedHere && (open || !!waText);
+  const applicationStatus = open ? (<motion.div key="done" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
               <span className={`host-status s-${atCall ? "call_scheduled" : "applied"}`}>{STEPS[currentStep]}</span>
               <ol className="host-track" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }} aria-label="Application progress">
                 {STEPS.map((label, i) => (
@@ -262,7 +256,21 @@ function HostApply({ rev }: { rev: number }) {
               <p className="muted">{app!.status==="waitlisted" ? "The team will contact you when a hosting opportunity is available." : atCall ? "Keep your phone available. If you haven’t received call details, contact the team with your reference." : "The team will contact you on your registered number. No action is needed until then."} No confirmed reply date yet.</p><a className="btn btn-white btn-sm" href={`mailto:${CONFIG.email}?subject=${encodeURIComponent("Host application HOST-"+app!.id)}`}>Ask about your application</a>
               {app!.team_note && <div className="team-note"><b>Note from the team:</b> {app!.team_note}</div>}
               <button className="linkish" type="button" onClick={withdraw}>Withdraw application</button>
+            </motion.div>) : null;
+  const formerHost = app?.status === "approved";   // approved before, but the host profile was removed since
+  return (
+    <section className="host-apply">
+      <AnimatePresence mode="wait">
+        {waText && !inlineResult ? <WhatsAppDone key="wa" text={waText} heading="One last tap" link={whatsappLink(waText)} />
+          : app === undefined && auth.enabled && auth.session ? <div key="load" className="skeleton" style={{ minHeight: 420 }} />
+          : formerHost ? (
+            <motion.div key="former" className="host-done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+              <span className="host-status">Host access off</span>
+              <h1>Your host access is switched off</h1>
+              <p>You were approved as a host before, but your host profile is not active now. Email the team at {CONFIG.email} to switch it back on.</p>
             </motion.div>
+          ) : open && !inlineResult ? (
+            applicationStatus
           ) : (
             <div key="form" className="creator-page">
               {app?.status==="rejected" && <div className="host-done"><h2>Application not approved</h2><p>You can apply again with an updated introduction.</p>{app.team_note&&<p className="team-note">{app.team_note}</p>}<a href="#host-application">Start a new application</a></div>}
@@ -271,7 +279,7 @@ function HostApply({ rev }: { rev: number }) {
                   <span className="eyebrow">Create with Minglos · {cityName}</span>
                   <h1 id="host-apply-title">Host your own <span className="serif">meetup.</span></h1>
                   <p>{app?.status === "rejected" ? "You’re welcome to apply again. Tell us what you’d love to bring to your city." : "Turn the thing you love into a plan people can join. We’ll help you shape it, share it and host it."}</p>
-                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application">Start host application <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/safety/#contact">Ask the team</Link> · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
+                  <div className="creator-actions"><a className="btn btn-sun" href="#host-application" onClick={(event) => { if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) requestAnimationFrame(() => questionRef.current?.focus({ preventScroll: true })); }}>{inlineResult ? "View application status" : "Start host application"} <span aria-hidden="true">↗</span></a><a className="creator-secondary" href="#creator-how">See how it works</a></div><p className="mg-host-help">About 2 minutes · <Link href="/guides/host-a-meetup/">First-time host checklist</Link></p>
                   <div className="creator-tags" aria-label="Ideas you could host"><span>Dinners</span><span>Game nights</span><span>City walks</span><span>Workshops</span></div>
                 </div>
                 <div className="creator-hero-visual" aria-label="Minglos plans in your city">
@@ -284,19 +292,55 @@ function HostApply({ rev }: { rev: number }) {
                 </div>
               </section>
 
+              {inlineResult ? <div id="host-application" className="host-inline-result" role="status" tabIndex={-1} ref={focusResult}>{waText ? <WhatsAppDone text={waText} heading="One last tap" link={whatsappLink(waText)} /> : applicationStatus}</div> : <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" tabIndex={-1} aria-labelledby="host-application-title" onSubmit={submit} noValidate>
+                <div className="host-wizard-top"><span className="eyebrow">IRL Host application</span><Link className="host-wizard-time" href="/safety/#contact">Need help?</Link></div>
+                <div className="host-wizard-progress">
+                  <div><b>Step {step + 1} of {QUESTIONS.length}</b></div>
+                  <progress aria-label="Application form progress" value={step} max={QUESTIONS.length} />
+                </div>
+                <div className="host-wizard-question" key={question.key}>
+                  <h2 id="host-application-title" ref={questionRef} tabIndex={-1}>{question.title}</h2>
+                  <p id="h-question-hint" className="muted">{question.key === "phone" && phoneLocked ? "Your verified number. Change it from your profile." : question.hint}</p>
+                  <div className="field">
+                    {question.key === "name" && <><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} placeholder="Enter your full name" value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-question-hint h-err" : "h-question-hint"} /></>}
+                    {question.key === "city" && <><label htmlFor="h-city">City <span aria-hidden="true">*</span></label><select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-question-hint h-err" : "h-question-hint"} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => { const summary = cityEventSummary(c.slug); return <option key={c.slug} value={c.slug}>{c.name}{summary ? `, ${summary}` : ""}</option>; })}</select></>}
+                    {question.key === "phone" && <><label htmlFor="h-phone">Mobile number <span aria-hidden="true">*</span></label><div className="host-phone"><span>+91</span><input id="h-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={17} placeholder="98765 43210" value={f.phone} onChange={set("phone")} required readOnly={phoneLocked} aria-invalid={bad === "phone" || undefined} aria-describedby={bad === "phone" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
+                    {question.key === "email" && <><label htmlFor="h-email">Email <small className="muted">(optional)</small></label><input id="h-email" type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set("email")} aria-invalid={bad === "email" || undefined} aria-describedby={bad === "email" ? "h-question-hint h-err" : "h-question-hint"} /></>}
+                    {question.key === "instagram" && <><label htmlFor="h-insta">Instagram username <small className="muted">(optional)</small></label><div className="host-phone"><span>@</span><input id="h-insta" autoCapitalize="none" maxLength={60} placeholder="yourname" value={f.instagram} onChange={set("instagram")} aria-invalid={bad === "instagram" || undefined} aria-describedby={bad === "instagram" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
+                    {question.key === "reason" && <><label htmlFor="h-why">Your reason <small className="muted">(optional)</small></label><textarea id="h-why" aria-describedby="h-question-hint" rows={4} maxLength={500} placeholder="I'd love to host..." value={f.reason} onChange={set("reason")} /><small className="muted host-wizard-count">{f.reason.length}/500</small></>}
+                  </div>
+                  {err && <p id="h-err" className="form-msg err" role="alert">{err}</p>}
+                </div>
+                <div className="host-wizard-actions">
+                  <button className="btn btn-white" type="button" disabled={busy || step === 0} onClick={() => go(step - 1)}>← Back</button>
+                  <button className="btn btn-sun" type="submit" disabled={busy}>{busy ? "Sending…" : last ? "Submit application →" : "Continue →"}</button>
+                </div>
+                {question.optional && !last && <button className="host-wizard-skip linkish" type="button" disabled={busy} onClick={() => { setF(x => ({ ...x, [question.key]: "" })); go(step + 1); }}>Skip for now</button>}
+                {last && <p className="fine">Your reason is optional. You can submit without adding one.</p>}
+                {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link> when you submit.</> : "You'll log in first to complete your application."}</p>}
+              </motion.form>}
+
+              <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
+                <div className="creator-section-heading"><h2 id="creator-how-title">How to become a host</h2></div>
+                <ol className="creator-timeline">
+                  <li><span>1</span><div><b>Apply</b><small>Share your name, city and mobile number. Email, Instagram and your reason are optional.</small></div></li>
+                  <li><span>2</span><div><b>Verification call</b><small>Talk with the Minglos team about hosting.</small></div></li>
+                  <li><span>3</span><div><b>Host approval</b><small>Once a Minglos admin approves you, your Host Desk opens.</small></div></li>
+                </ol>
+              </section>
+
               {(upcomingRealCount > 0 || (hostCount.loaded && hostCount.data > 0)) && <section className="creator-live-stats" aria-label="Minglos in your city">
                 {upcomingRealCount > 0 && <div><b>{upcomingRealCount}</b><span>upcoming plans in {cityName}</span></div>}
                 {hostCount.loaded && hostCount.data > 0 && <div><b>{hostCount.data}</b><span>active Minglos hosts in {cityName}</span></div>}
               </section>}
 
-              <section className="creator-intro-strip"><span className="creator-spark" aria-hidden="true">✳</span><p>Run your format. We’ll help with the plan details, seat requests and the little things that make a first hello feel easy.</p></section>
 
               <section className="creator-section creator-benefits" aria-labelledby="creator-benefits-title">
                 <div className="creator-section-heading"><span className="eyebrow">You bring the idea</span><h2 id="creator-benefits-title">We help make it happen.</h2><p>Keep your own style. Minglos gives your plan a place to live and a clear way for guests to join.</p></div>
                 <div className="creator-benefit-grid">
-                  <article><span>01</span><h3>Your format, your energy</h3><p>Make it a dinner, a walk, a game night or something that feels like you.</p></article>
-                  <article><span>02</span><h3>A page people can join</h3><p>Share the plan, timings, location and seat details in one clear place.</p></article>
-                  <article><span>03</span><h3>Help from the team</h3><p>We’ll review your idea, help you get ready and stay in touch as you host.</p></article>
+                  <article><h3>Your format, your energy</h3><p>Make it a dinner, a walk, a game night or something that feels like you.</p></article>
+                  <article><h3>A page people can join</h3><p>Share the plan, timings, location and seat details in one clear place.</p></article>
+                  <article><h3>Help from the team</h3><p>We’ll review your idea, help you get ready and stay in touch as you host.</p></article>
                 </div>
               </section>
 
@@ -307,57 +351,17 @@ function HostApply({ rev }: { rev: number }) {
                 </Link>)}</div>
               </section>}
 
-              <section className="creator-how" id="creator-how" aria-labelledby="creator-how-title">
-                <div className="creator-section-heading"><h2 id="creator-how-title">How to become a host</h2></div>
-                <ol className="creator-timeline">
-                  <li><span>1</span><div><b>Applied</b><small>Share your name, city and mobile number. Email, Instagram and your reason are optional.</small></div></li>
-                  <li><span>2</span><div><b>Call</b><small>Talk with the Minglos team about hosting.</small></div></li>
-                  <li><span>3</span><div><b>Approved</b><small>Once a Minglos admin approves you, your Host Desk opens.</small></div></li>
-                </ol>
-              </section>
-
-              {realReviews.length > 0 && <section className="creator-section creator-reviews" aria-labelledby="creator-reviews-title">
+{realReviews.length > 0 && <section className="creator-section creator-reviews" aria-labelledby="creator-reviews-title">
                 <div className="creator-section-heading"><span className="eyebrow">Guest notes</span><h2 id="creator-reviews-title">The little moments stay with people.</h2><p>Real feedback from guests at Minglos plans.</p></div>
                 <div className="creator-review-grid">{realReviews.map((review, i) => <figure key={`${review.plan_ref}-${review.created_at}-${i}`}><span aria-label={`${review.rating} out of 5 stars`}>{"★".repeat(Math.max(0, Math.min(5, review.rating)))}</span><blockquote>“{review.comment}”</blockquote><figcaption>{review.first_name}{review.event_title ? ` · ${review.event_title}` : " · Minglos guest"}</figcaption></figure>)}</div>
               </section>}
 
               <section className="creator-section creator-faq" aria-labelledby="creator-faq-title">
-                <div className="creator-section-heading"><span className="eyebrow">A few quick answers</span><h2 id="creator-faq-title">Before you apply.</h2></div>
+                <div className="creator-section-heading"><h2 id="creator-faq-title">Host FAQs</h2></div>
                 <details className="host-apply-faq"><summary>Do I need an event idea already?</summary><p>No. Share what you enjoy doing and the kind of people you’d like to bring together. We can shape the first plan with you.</p></details>
                 <details className="host-apply-faq"><summary>What happens after I apply?</summary><p>The Minglos team reviews your application and contacts you for a quick conversation and verification.</p></details>
                 <details className="host-apply-faq"><summary>Can I host in my city?</summary><p>Choose any city currently available in the application form. If your city isn’t listed, contact the team and tell us where you’d like to host.</p></details>
               </section>
-
-              
-
-            <motion.form ref={attachForm} id="host-application" className="host-form creator-application host-wizard" aria-labelledby="host-application-title" onSubmit={submit} noValidate>
-              <div className="host-wizard-top"><span className="eyebrow">IRL Creator application</span><Link className="host-wizard-time" href="/safety/#contact">Need help?</Link></div>
-              <div className="host-wizard-progress">
-                <div><b>Step {step + 1} of {QUESTIONS.length}</b><span>{Math.round(step / QUESTIONS.length * 100)}% completed</span></div>
-                <progress aria-label="Application form progress" value={step} max={QUESTIONS.length} />
-              </div>
-              <div className="host-wizard-question" key={question.key}>
-                <span className="host-wizard-number" aria-hidden="true">{String(step + 1).padStart(2, "0")}</span>
-                <h2 id="host-application-title" ref={questionRef} tabIndex={-1}>{question.title}</h2>
-                <p id="h-question-hint" className="muted">{question.key === "phone" && phoneLocked ? "Your verified number. Change it from your profile." : question.hint}</p>
-                <div className="field">
-                  {question.key === "name" && <><label htmlFor="h-name">Full name <span aria-hidden="true">*</span></label><input id="h-name" autoComplete="name" maxLength={80} placeholder="Enter your full name" value={f.name} onChange={set("name")} required aria-invalid={bad === "name" || undefined} aria-describedby={bad === "name" ? "h-question-hint h-err" : "h-question-hint"} /></>}
-                  {question.key === "city" && <><label htmlFor="h-city">City <span aria-hidden="true">*</span></label><select id="h-city" value={f.city} required aria-invalid={bad === "city" || undefined} aria-describedby={bad === "city" ? "h-question-hint h-err" : "h-question-hint"} onChange={(e) => { setCityTouched(true); set("city")(e); }}><option value="" disabled>Select your city</option>{liveCities.map((c) => { const summary = cityEventSummary(c.slug); return <option key={c.slug} value={c.slug}>{c.name}{summary ? `, ${summary}` : ""}</option>; })}</select></>}
-                  {question.key === "phone" && <><label htmlFor="h-phone">Mobile number <span aria-hidden="true">*</span></label><div className="host-phone"><span>+91</span><input id="h-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={17} placeholder="98765 43210" value={f.phone} onChange={set("phone")} required readOnly={phoneLocked} aria-invalid={bad === "phone" || undefined} aria-describedby={bad === "phone" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
-                  {question.key === "email" && <><label htmlFor="h-email">Email <small className="muted">(optional)</small></label><input id="h-email" type="email" autoComplete="email" maxLength={120} placeholder="you@example.com" value={f.email} onChange={set("email")} aria-invalid={bad === "email" || undefined} aria-describedby={bad === "email" ? "h-question-hint h-err" : "h-question-hint"} /></>}
-                  {question.key === "instagram" && <><label htmlFor="h-insta">Instagram username <small className="muted">(optional)</small></label><div className="host-phone"><span>@</span><input id="h-insta" autoCapitalize="none" maxLength={60} placeholder="yourname" value={f.instagram} onChange={set("instagram")} aria-invalid={bad === "instagram" || undefined} aria-describedby={bad === "instagram" ? "h-question-hint h-err" : "h-question-hint"} /></div></>}
-                  {question.key === "reason" && <><label htmlFor="h-why">Your reason <small className="muted">(optional)</small></label><textarea id="h-why" aria-describedby="h-question-hint" rows={4} maxLength={500} placeholder="I'd love to host..." value={f.reason} onChange={set("reason")} /><small className="muted host-wizard-count">{f.reason.length}/500</small></>}
-                </div>
-                {err && <p id="h-err" className="form-msg err" role="alert">{err}</p>}
-              </div>
-              <div className="host-wizard-actions">
-                <button className="btn btn-white" type="button" disabled={busy || step === 0} onClick={() => go(step - 1)}>← Back</button>
-                <button className="btn btn-sun" type="submit" disabled={busy}>{busy ? "Sending…" : last ? "Submit application →" : "Continue →"}</button>
-              </div>
-              {question.optional && !last && <button className="host-wizard-skip linkish" type="button" disabled={busy} onClick={() => { setF(x => ({ ...x, [question.key]: "" })); go(step + 1); }}>Skip for now</button>}
-              {last && <p className="fine">Your reason is optional. You can submit without adding one.</p>}
-              {auth.enabled && <p className="fine">{auth.session ? <>Your details are saved to <Link href="/profile/">your profile</Link> when you submit.</> : "You'll log in first to complete your application."}</p>}
-            </motion.form>
             </div>
           )}
       </AnimatePresence>

@@ -7,9 +7,10 @@ import { lockScroll } from "@/lib/scrollLock";
 import { useApp } from "../AppProvider";
 import { EventCard, EventGridSkeleton, SORT_ALL, type SortF, sortOk } from "../ui";
 import { CATEGORIES } from "@/lib/data";
-import { PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, eventSeriesKey } from "@/lib/events";
+import { PRICE_BANDS, type MeetEvent, addDays, fmtDay, hostNames, priceOk, relDay, isExploreEvent, bookingState, startsAt, eventSeriesKey } from "@/lib/events";
 import { NotHost } from "../host/useIsHost";
 import { useTribes } from "../CommunityDiscovery";
+import { FamiliarFaces } from "../FamiliarFaces";
 import { isSoloEvent, tribeScore, rankForTribes } from "@/lib/tribes";
 import { DiaryCards, useHostedMemories } from "../Diary";
 import { PlansMap } from "../Home";
@@ -17,7 +18,6 @@ import styles from "./EventsPage.module.css";
 import filterStyles from "./ExploreFilters.module.css";
 
 const WHENS = ["all", "today", "tomorrow", "weekend", "week", "next", "later"];
-
 export default function EventsPage() {
   const { ready, catalogError, customLoaded, upcoming, inCity, today, city, cities } = useApp();
   const selected = cities.find(c => c.is_live && c.slug === city);
@@ -96,6 +96,16 @@ export default function EventsPage() {
   const personalisedCards = useMemo(() => rankForTribes(displayPlans, prefs.items), [displayPlans, prefs.items]);
   const visibleCards = groupDates && prefs.items.length ? personalisedCards.slice(0, Math.max(12, shownDays * 3)) : visible.flatMap(([,evs])=>evs);
 
+  // Group the same selected results chronologically on every viewport.
+  // Recurring dates, personalised selection and pagination stay unchanged.
+  const visibleGroups = new Map<string, MeetEvent[]>();
+  for (const e of visibleCards) {
+    const key = fmtDay(e.date);
+    if (!visibleGroups.has(key)) visibleGroups.set(key, []);
+    visibleGroups.get(key)!.push(e);
+  }
+  const visibleDays = [...visibleGroups.entries()].sort((a, b) => a[1][0].day - b[1][0].day);
+
   const counts: Record<string, number> = { all: inRange.length };
   inRange.forEach((e) => { counts[e.cat] = (counts[e.cat] || 0) + 1; });
   const perDay: Record<string, number> = {};
@@ -105,11 +115,12 @@ export default function EventsPage() {
   const [open, setOpen] = useState(false);
   const filterBtn = useRef<HTMLButtonElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const filterOpener = useRef<HTMLButtonElement | null>(null);
   // the filters dialog: page behind stops scrolling, Escape closes it, focus moves in and comes back
   useEffect(() => {
     if (!open) return;
     const unlock = lockScroll();
-    const btn = filterBtn.current;
+    const btn = filterOpener.current ?? filterBtn.current;
     const t = setTimeout(() => closeBtn.current?.focus(), 30);
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false);
       if (e.key !== "Tab") return;
@@ -158,13 +169,18 @@ export default function EventsPage() {
     </fieldset>
   );
 
+  const cardFor = (e: MeetEvent, i: number) => {
+    const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
+    const next = dates?.filter(d => startsAt(d).getTime() > startsAt(e).getTime()).sort((a,b) => startsAt(a).getTime()-startsAt(b).getTime())[0];
+    return <EventCard key={e.id} e={e} index={i} compact ticket showCity={clubArchive} extra={next ? <small className={styles.repeatDates}>Next: {fmtDay(next.date)}{next.time === e.time ? "" : " · " + next.time}</small> : undefined} />;
+  };
   return (
-    <div data-compact-footer className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
-      <section className="x-hero">
+    <div data-compact-footer data-simple-explore="" data-customer-ui="explore" className={solo ? `wrap explore ${filterStyles.club}` : "wrap explore"}>
+      <section className="x-hero" data-plain-explore={!solo ? "" : undefined}>
         {solo ? <>
           <h1>Come Alone Club <span className="serif">{clubArchive ? "All cities" : selected?.name}</span></h1>
-          {clubArchive && <a className="linkish" href="#past-solo">Past solo meetups ↓</a>}
-        </> : <h1>Explore <span className="serif">meetups.</span></h1>}
+          {clubArchive ? <a className="linkish" href="#past-solo">Past solo meetups ↓</a> : <Link className="linkish" href="/events/?solo=1&booking=open&club=1">Explore the club across all cities →</Link>}
+        </> : <h1>Explore meetups</h1>}
         <p>Pick a date and request a seat for free. Any event fee is payable only after approval.</p>
       </section>
 
@@ -175,7 +191,7 @@ export default function EventsPage() {
           <input id="explore-search" type="search" value={q} placeholder="Search plans" onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
           {q && <button type="button" className="clear-query" aria-label="Clear search" onClick={() => { setQ(""); document.getElementById("explore-search")?.focus(); }}>×</button>}
         </div>
-        <button ref={filterBtn} type="button" className={`x-filter-btn ${nFilters ? "set" : ""}`} aria-expanded={open} aria-controls="x-filters" onClick={() => setOpen((o) => !o)}>
+        <button ref={filterBtn} type="button" className={`x-filter-btn ${nFilters ? "set" : ""}`} aria-expanded={open} aria-controls="x-filters" onClick={e => { filterOpener.current = e.currentTarget; setOpen(o => !o); }}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
           Filters{nFilters > 0 && <b>{nFilters}</b>}
         </button>
@@ -199,8 +215,14 @@ export default function EventsPage() {
                 <p className="fine">Choose a date in the next 28 days or a date range above.</p>
               </fieldset>
               {group("Category", cats.map(c => [c.id, c.id === "all" ? "All categories" : c.label]), cat, (v) => setParam("cat", v))}
+              <fieldset className="xf-group"><legend>Preferences</legend>
+                <div className="xf-opts">
+                  <button type="button" className={`pill ${solo ? "on" : ""}`} aria-pressed={solo} onClick={() => setParam("solo", solo ? "" : "1")}>Come Alone Club</button>
+                  <button type="button" className={`pill ${tribe ? "on" : ""}`} aria-pressed={tribe} onClick={() => setParam("tribe", tribe ? "" : "1")}>My tribe</button>
+                </div>
+              </fieldset>
               {group("Booking", [["all", "All booking statuses"], ["open", "Taking requests"]], openOnly ? "open" : "all", (v) => setParam("booking", v))}
-              {group("Price", PRICE_BANDS.map(([v, l]) => [v, v === "all" ? "Any price" : l]), price, setPrice)}
+              {group("Price", PRICE_BANDS.map(([v, l]) => [v, v === "all" ? "Any price" : v === "free" ? "Free booking" : l]), price, setPrice)}
               {group("Who can come", Object.entries(AUD_L), sort.aud, (v) => setSort({ ...sort, aud: v }))}
               {group("Time of day", Object.entries(PART_L), sort.part, (v) => setSort({ ...sort, part: v }))}
               <div className="x-panel-foot">
@@ -223,12 +245,13 @@ export default function EventsPage() {
         {([["all", "All dates"], ["today", "Today"], ["tomorrow", "Tomorrow"], ["weekend", "This weekend"]] as const).map(([value, label]) => (
           <button key={value} type="button" className={`x-quick-date${!date && when === value ? " on" : ""}`} aria-label={label} aria-pressed={!date && when === value} onClick={() => setWhen(value)}>{value === "weekend" ? "Weekend" : label}</button>
         ))}
+        <button type="button" className={`x-quick-date${date ? " on" : ""}`} aria-label="Choose a date" aria-haspopup="dialog" aria-expanded={open} aria-controls="x-filters" onClick={e => { filterOpener.current = e.currentTarget; setOpen(true); }}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+        </button>
       </div>
 
-      <div className="x-quick-dates x-category-quick" role="group" aria-label="Quick category filters">
-        <button type="button" className={`x-quick-date${solo ? " on" : ""}`} aria-pressed={solo} onClick={() => setParam("solo", solo ? "" : "1")}>Come Alone Club</button>
-        <button type="button" className={`x-quick-date${tribe ? " on" : ""}`} aria-pressed={tribe} onClick={() => setParam("tribe", tribe ? "" : "1")}>My tribe</button>
-        <button type="button" className={`x-quick-date free-quick-filter${price === "free" ? " on" : ""}`} aria-pressed={price === "free"} onClick={() => setPrice(price === "free" ? "all" : "free")}>Free booking</button>
+      <div className={`x-category-quick ${styles.categories}`} role="group" aria-label="Quick category filters">
+        {cats.map(c => <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setParam("cat", c.id)}>{c.id === "all" ? "All" : c.label}</button>)}
       </div>
       {tribe && !prefs.items.length && <p role="status">{prefs.busy ? "Loading your interests…" : prefs.error || "Choose interests to personalise these plans."} <Link href="/profile/#my-tribe">Find My Tribe →</Link></p>}
       <div className="x-results">
@@ -254,23 +277,17 @@ export default function EventsPage() {
       ) : view === "map" && list.length > 0 ? null : !ready || !customLoaded ? (
         <div data-page-pending="true"><EventGridSkeleton count={6} className="x-grid" /></div>
       ) : visible.length ? (
-        groupDates ? <div className="grid x-grid x-discovery-grid">{visibleCards.map((e, i) => {
-          const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-          return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
-        })}</div> : <AnimatePresence mode="popLayout">
-          {visible.map(([k, evs]) => (
-            <motion.section key={k} className="x-day-group" layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-              <div className="x-day-head">
-                <h2>{relDay(evs[0].date, today)}{evs[0].day <= 1 && <span className="serif"> · {k}</span>}</h2>
-                <span>{evs.length} event date{evs.length === 1 ? "" : "s"}</span>
-              </div>
-              <div className="grid x-grid">{rankForTribes(evs, prefs.items).map((e, i) => {
-                const dates = canRequest(e) ? series.get(eventSeriesKey(e)) : undefined;
-                return <EventCard key={e.id} e={e} index={i} compact showCity={clubArchive} extra={dates && dates.length > 1 ? <small>{dates.length - 1} more {dates.length === 2 ? "date" : "dates"}</small> : undefined} />;
-              })}</div>
-            </motion.section>
-          ))}
-        </AnimatePresence>
+        <div className={styles.dayList}>
+          {visibleDays.map(([k, evs]) => {
+            const day = evs[0].date;
+            const relative = relDay(day, today);
+            const label = evs[0].day <= 1 ? relative : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][day.getDay()];
+            return <section key={k} className={`x-day-group ${styles.dayGroup}`} data-explore-day={k}>
+              <h2 className={styles.dayHeading}>{label} <span>{evs[0].day <= 1 ? k : k.split(" ").slice(1).join(" ")}</span></h2>
+              <div className={`grid x-grid ${styles.ticketList}`}>{(groupDates ? evs : rankForTribes(evs, prefs.items)).map(cardFor)}</div>
+            </section>;
+          })}
+        </div>
       ) : (
         <section className={styles.empty} aria-labelledby="explore-empty-title">
           <h2 id="explore-empty-title">{base.length
@@ -289,6 +306,7 @@ export default function EventsPage() {
         <div className="more-row"><motion.button whileTap={{ scale: 0.95 }} className="btn btn-white" onClick={() => setShownDays((n) => n + 7)}>Show more plans</motion.button></div>
       )}
       {clubArchive && <PastSolo />}
+      <FamiliarFaces />
     </div>
   );
 }

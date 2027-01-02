@@ -1,0 +1,58 @@
+/* Continuation of the approved reference: customer phones, existing content.
+   Page-specific game colours and all account/booking state colours are retained. */
+@media(max-width:767px) {
+  /* Sign-in and welcome: a simple white form, fine borders, solid actions. */
+  #main .login-layout[data-ui-polish="login"] .auth-card,
+  #main [data-ui-polish="welcome"] {
+    border:1px solid #dfe5ee;border-radius:20px;background:#fff;box-shadow:none;
+  }
+  #main .login-layout[data-ui-polish="login"] .auth-card {padding:20px 16px}
+  #main .login-layout[data-ui-polish="login"] .auth-card h2 {font-size:24px;line-height:1.25;letter-spacing:-.5px}
+  #main .login-layout[data-ui-polish="login"] .auth-card :is(input,select),
+  #main [data-ui-polish="welcome"] :is(input,select,textarea) {border-color:#d5deeb;border-radius:12px;background:#fff}
+  #main .login-layout[data-ui-polish="login"] .auth-card .btn {border-radius:24px;box-shadow:none}
+
+  /* Profile: blue identity area, quiet completion summary and clear sections. */
+  #main .pf-premium[data-ui-polish="profile"] .pf-top {border:0;border-radius:20px;background:linear-gradient(125deg,#234a85,#397bc0);color:#fff;box-shadow:none;padding:18px 16px}
+  #main .pf-premium[data-ui-polish="profile"] .pf-who h2 {color:#fff;font-size:22px;line-height:1.3}
+  #main .pf-premium[data-ui-polish="profile"] .pf-who small {color:#dfebfa;font-size:12px}
+  #main .pf-premium[data-ui-polish="profile"] .pf-edit {background:#fff;color:#234a85;border:0;border-radius:24px}
+  #main .pf-premium[data-ui-polish="profile"] .profile-jump {grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px;border-radius:25px;background:#eef2f8}
+  #main .pf-premium[data-ui-polish="profile"] .profile-jump a {border:0;border-radius:22px;background:transparent;font-size:12px;color:#4b6484}
+  #main .pf-premium[data-ui-polish="profile"] .pf-completion {background:#f1f4f9;border:0;border-radius:20px;box-shadow:none}
+  #main .pf-premium[data-ui-polish="profile"] :is(.pcard,.pf-extra) {border-color:#e0e6ef;border-radius:18px;box-shadow:none;background:#fff}
+  #main .pf-premium[data-ui-polish="profile"] :is(.pf-extra,.pf-score,.pf-more)>summary {font-size:14px;font-weight:650}
+  #main .pf-premium[data-ui-polish="profile"] .pgrid :is(input,select,textarea) {border-color:#d4deec;border-radius:12px;background:#fff}
+
+  /* Past plans remain individual tickets; actual meetup images stay intact. */
+  #main [data-ui-polish="past"] .diary-card {border:1px solid #b8cde7;border-radius:17px;box-shadow:none}
+  #main [data-ui-polish="past"] .diary-card b {font-size:15px;line-height:1.4}
+  #main [data-ui-polish="memory"] .diary-facts {border:0;border-radius:18px;background:#e1e7f0}
+  #main [data-ui-polish="memory"] .diary-facts>div {background:#f1f4f9}
+  #main [data-ui-polish="memory"] .diary-photo-panel {border:0;border-radius:18px;padding:14px;background:#f1f4f9;box-shadow:none}
+
+  /* Games: artwork with captions, instead of a second card around each cover. */
+  #main [data-ui-polish="games"] .games-hero>.btn {width:fit-content;max-width:100%;border-radius:24px;box-shadow:none}
+  #main [data-ui-polish="games"] .mg-game-discovery {grid-template-columns:minmax(0,1fr) minmax(105px,38%);gap:8px;border:0;border-radius:0;background:none;padding:0;margin-block:16px}
+  #main [data-ui-polish="games"] .mg-game-discovery label {min-width:0;font-size:12px;color:#69788d}
+  #main [data-ui-polish="games"] .mg-game-discovery :is(input,select) {border:1px solid #d8e0ed;background:#fff;border-radius:13px}
+  #main [data-ui-polish="games"] .deck-grid {gap:20px 12px}
+  #main [data-ui-polish="games"] .deck-tile {padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}
+  #main [data-ui-polish="games"] .deck-face {border-radius:18px}
+  #main [data-ui-polish="games"] .deck-name {font-size:15px;line-height:1.35;margin-top:9px}
+  #main [data-ui-polish="games"] .deck-for {font-size:12px;color:#758095;line-height:1.55}
+  #main [data-ui-polish="room-lobby"] .og-panel {border:0;background:#f1f4f9;border-radius:20px;padding:18px;box-shadow:none}
+  #main [data-ui-polish="room-lobby"] .og-panel :is(input,select) {border:1px solid #d7e0ed;border-radius:12px;background:#fff}
+  #main [data-ui-polish="room-guest"]>.btn {width:fit-content;max-width:100%;border-radius:24px}
+
+  /* Guides, support and legal retain their own headings, routes and content. */
+  #main :is([data-ui-polish="guide-index"],[data-ui-polish="guide-article"],[data-ui-polish="city-directory"],[data-ui-polish="city-listing"]) {padding-top:16px}
+  #main :is([data-ui-polish="guide-index"],[data-ui-polish="guide-article"]) :is(h1,h2,h3) {font-style:normal;color:#263e60}
+  #main :is([data-ui-polish="about"],[data-ui-polish="partners"]) .step {border-color:#e0e6ef;border-radius:18px;box-shadow:none}
+  #main [data-ui-polish="about"] .faq-grid {gap:0}
+  #main [data-ui-polish="about"] .faq-grid .acc {border:0;border-bottom:1px solid #e0e6ef;border-radius:0;background:#fff;box-shadow:none}
+  #main [data-ui-polish="partners"] .split .panel {background:#f1f4f9;border:0;border-radius:20px;box-shadow:none}
+  #main [data-ui-polish="legal"]>.sec {padding:12px 0;border:0;border-radius:0;box-shadow:none;background:#fff}
+  #main [data-ui-polish="legal"]>.sec h2 {font-size:20px;border-top-color:#e0e6ef;padding-top:20px;line-height:1.4}
+  #main [data-ui-polish="legal"] :is(p,li) {font-size:14px;line-height:1.8;color:#566982}
+}

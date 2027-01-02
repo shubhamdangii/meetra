@@ -4,15 +4,13 @@ const path = require('node:path');
 const read = p => fs.readFileSync(path.join(__dirname,'../../',p),'utf8');
 const chrome = read('src/components/Chrome.tsx');
 const hostPage = read('src/components/pages/HostPage.tsx');
-const merch = read('src/components/pages/MerchPage.tsx');
 const picker = chrome.slice(chrome.indexOf('function CityPicker'),chrome.indexOf('function MemberAvatar'));
 assert.doesNotMatch(picker,/Promise\.all\(work\)|new Image\(\)|if \(!customLoaded\)/,'City selection must not await catalogue or images');
 assert.match(picker,/setOpen\(true\)/);
 assert.match(chrome,/function Logo[\s\S]*?<Link prefetch=\{false\}/);
 assert.doesNotMatch(hostPage,/import \{ HostDesk, useMyHost \}/,'Guest Host page must not import management tools eagerly');
 assert.match(hostPage,/lazy\(\(\) => import\("\.\.\/host\/HostDesk"\)/);
-assert.match(merch,/className="mx-card" initial=\{false\}/,'Product cards should be visible before hydration');
-console.log('City selector, global logo prefetch, host bundle isolation and merch first paint: PASS');
+console.log('City selector, global logo prefetch, host bundle isolation: PASS');
 
 if (process.argv.includes('--browser')) (async () => {
   const http=require('node:http'), {chromium,webkit,devices,expect}=require('@playwright/test');
@@ -63,9 +61,9 @@ if (process.argv.includes('--browser')) (async () => {
       await ctx.close();
     }
     const nojs=await browser.newContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
-    const page=await nojs.newPage();await page.goto(base+'/merch/');
-    await expect(page.locator('.mx-card').first()).toBeVisible();
-    assert.equal(await page.locator('.mx-card').first().evaluate(el=>getComputedStyle(el).opacity),'1','Merch cards visible with JavaScript disabled');
-    await nojs.close();console.log('PASS merch first paint without hydration');
+    const page=await nojs.newPage();await page.goto(base+'/');
+    await expect(page.locator('a[href*="/merch/"]')).toHaveCount(0);
+    assert.equal((await page.goto(base+'/merch/')).status(),404);
+    await nojs.close();console.log('PASS retired merchandise absent without hydration');
   } finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
