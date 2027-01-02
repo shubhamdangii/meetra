@@ -93,10 +93,23 @@
 .cityPicker {min-width:0}
 .cityLink {color:var(--footer-text,#254867)}
 
+/* Phone footer only: reduce the space between links, not their content.
+   Keep the tested dock clearance and leave tablet/desktop unchanged. */
 @media(max-width:767px) {
-  .footer:global(.site-footer) {padding-top:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-  :global(body:not(:has(.tabbar))) .footer:global(.site-footer) {padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-  .footer .footLinks:global(.foot-grid) {padding-top:0;row-gap:8px}
-  .footer .footLinks > .brandPanel,.footer .support {padding-block:8px}
-  .footer :global(.foot-bottom) {margin-top:8px;padding-top:6px}
+  .footer:global(.site-footer) {padding-top:8px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  :global(body:not(:has(.tabbar))) .footer:global(.site-footer) {padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .footer .footLinks:global(.foot-grid) {padding-top:0;row-gap:6px}
+  .footer .footLinks > .brandPanel {gap:8px;padding-block:4px 6px}
+  .desktopMark {width:42px;height:42px}
+  .footer:global(.site-footer) .footLinks > .brandPanel p {font-size:13px;line-height:1.35}
+  .footer:global(.site-footer) .footLinks :global(.foot-heading) {font-size:14px;margin-bottom:0}
+  .footer:global(.site-footer) .group > a {
+    font-size:13px;line-height:1.35;min-height:32px;padding:2px 0;
+  }
+  .footer .support {padding-block:6px 0;column-gap:12px}
+  .footer :global(.foot-bottom) {
+    margin-top:6px;padding-top:5px;flex-direction:row;align-items:center;gap:0 8px;
+  }
+  .footer .legal {gap:0 12px}
+  .footer:global(.site-footer) .legal a {min-height:32px;font-size:12px}
 }
