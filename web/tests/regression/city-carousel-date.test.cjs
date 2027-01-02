@@ -133,7 +133,10 @@ if(process.argv.includes('--browser')) (async()=>{
     await expect(page.getByRole('heading',{name:'Come Alone Club All cities'})).toBeVisible();
     const crossCity=page.locator('.x-grid .card').filter({hasText:'Solo Coffee Social'});
     await expect(crossCity).toBeVisible();
-    await expect(crossCity).toContainText('Delhi');
+    // The redesigned compact ticket shows the area, not a separate city label.
+    // Verify the actual Delhi fixture remains reachable from Bhilwara's club.
+    await expect(crossCity.locator('[data-plan-place]')).toHaveText('Connaught Place');
+    await expect(crossCity.getByRole('link',{name:'Solo Coffee Social'})).toHaveAttribute('href',/\/event\/\?id=x99901-delhi-solo$/);
     const archive=page.getByRole('region',{name:'Past Solo Meetups'});
     await expect(archive.getByText('Jibhi & Shoja Mountain Escape')).toBeVisible();
     await expect(archive.getByText('Solo meetup in Jaipur')).toBeVisible();
