@@ -64,7 +64,8 @@ function mainMenuItems(hostStatus: ReturnType<typeof useHostStatus>) {
   ] as const;
 }
 function menuCurrent(path: string | null, href: string) {
-  return !!path && (href === "/" ? path === "/" : !href.includes("?") && path.startsWith(href));
+  const target = href.split("?")[0];
+  return !!path && (target === "/" ? path === "/" : path.startsWith(target));
 }
 function MoreMenu({ active, icon = false }: { active: string; icon?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -686,16 +687,16 @@ export function Header() {
   const home = path === "/";
   const { team } = useAuth();
   // Preserve specialised workflows and Akash's admin inbox navigation.
-  const customerUi = !team && !/^\/admin(?:\/|$)/.test(path ?? "");
+  const hostRoute = /^\/host\/?$/.test(path ?? "");
+  const customerUi = (!team || hostRoute) && !/^\/admin(?:\/|$)/.test(path ?? "");
   // Workspace routes share brand colours without changing role navigation.
   const workspace = /^\/(admin|host|chat)(?:\/|$)/.test(path ?? "");
   const routeTheme = path?.split("/")[1] || "home";
   const customerTheme = !team || workspace || routeTheme === "profile" ? routeTheme : undefined;
   const hostSt = useHostStatus();
-  // The public application shares customer navigation; confirmed hosts and
-  // unresolved host access keep their specialised workspace navigation.
-  const publicHostEntry = /^\/host\/?$/.test(path ?? "") && hostSt === "none";
-  const compact = !team && (publicHostEntry || !/^\/(admin|host|login|ticket)(?:\/|$)/.test(path ?? ""));
+  // Keep the current customer chrome on /host/ before and after host identity resolves.
+  // Staff-only routes still retain their own navigation; host actions live in Account.
+  const compact = hostRoute || (!team && !/^\/(admin|host|login|ticket)(?:\/|$)/.test(path ?? ""));
   // Render the approved desktop navigation from the first paint. Phone CSS hides
   // desktop-only controls until the layout effect resolves the viewport.
   const [desktop, setDesktop] = useState(true);
@@ -706,7 +707,7 @@ export function Header() {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  const glass = home || (desktop && ((!/^\/(admin|host)(?:\/|$)/.test(path) && (!team || !/^\/chat(?:\/|$)/.test(path))) || (!team && /^\/host\/?$/.test(path) && hostSt !== "active")));
+  const glass = home || (desktop && (hostRoute || (!/^\/(admin|host)(?:\/|$)/.test(path) && (!team || !/^\/chat(?:\/|$)/.test(path)))));
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 8);
