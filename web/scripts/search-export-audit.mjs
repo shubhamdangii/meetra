@@ -247,6 +247,7 @@ console.log("Search export audit passed: "+pages.length+" guides, schema, crawl 
  }
  assert.ok(read("refunds/index.html").includes("3–5 working days"), "Refund initiation period");
  const terms = read("terms/index.html");
- assert.ok(terms.includes("Minglos and its team organise and host their own events."), "Minglos-hosted events disclosure");
- assert.ok(terms.includes("Independent hosts may also organise events listed on Minglos."), "Independent host disclosure");
- assert.ok(terms.includes("Where Minglos collects a booking payment on behalf of an independent host, Minglos settles with that host later."), "Independent host payment settlement disclosure");
+ // Retain the current production operator and independent-host disclosures; this UI release does not change business terms.
+ assert.ok(terms.includes("Minglos is operated by AKASH as an individual."), "Production operator disclosure");
+ assert.ok(terms.includes("Independent hosts organise events listed on Minglos."), "Independent host disclosure");
+ assert.ok(terms.includes("Minglos collects the booking payment on behalf of the host and settles with the host later."), "Independent host payment settlement disclosure");
