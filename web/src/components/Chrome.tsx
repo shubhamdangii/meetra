@@ -104,7 +104,7 @@ function activeKey(path: string) {
   const p = path.replace(/\/+$/, "/");
   if (p === "/" ) return "home";
   if (p.startsWith("/event") || p.startsWith("/e/") || p.startsWith("/meetups/")) return "events";
-  if (p.startsWith("/ticket")) return "saved";
+  if (p.startsWith("/ticket") || p.startsWith("/chat/")) return "saved";
   if (p.startsWith("/host/")) return "host";
   if (p.startsWith("/profile") || p.startsWith("/login") || p.startsWith("/admin")) return "me";
   if (p.startsWith("/game")) return "games";
@@ -691,7 +691,7 @@ export function Header() {
   const home = path === "/";
   const { team } = useAuth();
   // Preserve specialised workflows and Akash's admin inbox navigation.
-  const customerUi = !team && !/^\/(admin|host-profile)(?:\/|$)/.test(path ?? "");
+  const customerUi = !team && !/^\/admin(?:\/|$)/.test(path ?? "");
   // Workspace routes share brand colours without changing role navigation.
   const workspace = /^\/(admin|host|chat)(?:\/|$)/.test(path ?? "");
   const routeTheme = path?.split("/")[1] || "home";
@@ -700,7 +700,7 @@ export function Header() {
   // The public application shares customer navigation; confirmed hosts and
   // unresolved host access keep their specialised workspace navigation.
   const publicHostEntry = /^\/host\/?$/.test(path ?? "") && hostSt === "none";
-  const compact = !team && (publicHostEntry || !/^\/(admin|host|host-profile|login|ticket)(?:\/|$)/.test(path ?? ""));
+  const compact = !team && (publicHostEntry || !/^\/(admin|host|login|ticket)(?:\/|$)/.test(path ?? ""));
   // Render the approved desktop navigation from the first paint. Phone CSS hides
   // desktop-only controls until the layout effect resolves the viewport.
   const [desktop, setDesktop] = useState(true);
@@ -711,7 +711,7 @@ export function Header() {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  const glass = home || (desktop && (!/^\/(admin|host|chat)(?:\/|$)/.test(path) || (!team && /^\/host\/?$/.test(path) && hostSt !== "active")));
+  const glass = home || (desktop && ((!/^\/(admin|host)(?:\/|$)/.test(path) && (!team || !/^\/chat(?:\/|$)/.test(path))) || (!team && /^\/host\/?$/.test(path) && hostSt !== "active")));
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 8);
@@ -756,7 +756,6 @@ export function Footer({ meetupCities = [], copyrightYear }: { meetupCities?: { 
 const FooterContent = memo(function FooterContent({ city, ready, meetupCities, copyrightYear }: {
   city: string; ready: boolean; meetupCities: { slug: string; name: string }[]; copyrightYear: number;
 }) {
-  const [blogComingSoon, setBlogComingSoon] = useState(false);
   const localMeetupCity = meetupCities.find(item => item.slug === city);
   const selected = ready && city && city !== "all";
   const cityTitle = selected ? localMeetupCity?.name ?? cityName(city) : "City";
@@ -776,7 +775,7 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
               <p>Small IRL plans, made for meeting new people. Across cities, come on your own and leave with new connections.</p>
               <nav className={footerStyles.shortcuts} aria-label="Contact Minglos">
                 <a className={footerStyles.whatsappButton} data-footer-primary href={whatsapp ?? base + "/contact/"} {...(whatsapp ? {target:"_blank", rel:"noopener noreferrer"} : {})}>
-                  <span className={footerStyles.contactIcon} aria-hidden="true">📲</span> WhatsApp us
+                  <span className={footerStyles.contactIcon} aria-hidden="true">{whatsapp ? "📲" : "💬"}</span> {whatsapp ? "WhatsApp us" : "Contact us"}
                 </a>
                 <a className={footerStyles.emailButton} href={`mailto:${CONFIG.email}`}>
                   <span className={footerStyles.contactIcon} aria-hidden="true">💌</span> Email us
@@ -786,8 +785,6 @@ const FooterContent = memo(function FooterContent({ city, ready, meetupCities, c
             <div className={footerStyles.group}><h2 className="foot-heading">Explore</h2>
               <a href={base + "/"}>Plans</a>
               <a href={base + "/#request-plan"}>Ideas</a>
-              <button className={footerStyles.blogLink} type="button" aria-expanded={blogComingSoon} onClick={() => setBlogComingSoon(open => !open)}>Blog</button>
-              {blogComingSoon && <span className={footerStyles.blogNotice} role="status">Coming soon</span>}
               <Link prefetch={false} href="/games/">Games</Link>
               <Link prefetch={false} href="/play/">Room games</Link>
               <Link prefetch={false} href={gamePath("mafia")}>Mafia</Link>
