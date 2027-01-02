@@ -149,20 +149,20 @@ body:has(header[data-customer-theme]) :is(.mg-city-dialog,.mg-menu-sheet,.accoun
   body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-tile {border:0;background:transparent}
   body:has(header[data-customer-theme]) #main [data-ui-polish="games"] .deck-face {border-radius:18px}
 }
-/* Public host profile uses its existing non-dock navigation on phones. */
+/* Keep the legacy non-dock fallback only for non-customer presentations. */
 @media(max-width:767px) {
-  body header.site-header[data-customer-theme="host-profile"] {
+  body header.site-header[data-customer-theme="host-profile"]:not([data-customer-ui]):not([data-customer-ui]) {
     background:linear-gradient(118deg,#234a85,#2d65ad);color:#fff;border:0;
   }
-  body header.site-header[data-customer-theme="host-profile"] [data-minglos-wordmark] {color:#fff}
-  body header.site-header[data-customer-theme="host-profile"] .nav-right :is(.city-btn,.login-btn,.avatar-btn,.menu-btn) {background:#153457;color:#fff;border-color:#ffffff70}
-  body header.site-header[data-customer-theme="host-profile"] .city-btn :is(.city-label,.city-part,.caret) {color:#fff}
-  body:has(header[data-customer-theme="host-profile"]) #main + footer.site-footer {
+  body header.site-header[data-customer-theme="host-profile"]:not([data-customer-ui]):not([data-customer-ui]) [data-minglos-wordmark] {color:#fff}
+  body header.site-header[data-customer-theme="host-profile"]:not([data-customer-ui]):not([data-customer-ui]) .nav-right :is(.city-btn,.login-btn,.avatar-btn,.menu-btn) {background:#153457;color:#fff;border-color:#ffffff70}
+  body header.site-header[data-customer-theme="host-profile"]:not([data-customer-ui]):not([data-customer-ui]) .city-btn :is(.city-label,.city-part,.caret) {color:#fff}
+  body:has(header[data-customer-theme="host-profile"]:not([data-customer-ui])) #main + footer.site-footer {
     --olive:#edf5fc;--footer-surface:#fff;--footer-text:#254867;--footer-heading:#234a85;
     --footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
     background:#f2f5fa;color:#254867;
   }
-  body:has(header[data-customer-theme="host-profile"]) #main + footer.site-footer .foot-heading {color:#234a85}
+  body:has(header[data-customer-theme="host-profile"]:not([data-customer-ui])) #main + footer.site-footer .foot-heading {color:#234a85}
 }
 
 /* Use actual sapphire actions rather than the inherited legacy neon hover.
