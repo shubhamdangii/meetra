@@ -75,6 +75,9 @@ function ProfileForm() {
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [photoMsg, setPhotoMsg] = useState("");
   const [verifyMsg, setVerifyMsg] = useState("");
+  const [emailVerifyMsg, setEmailVerifyMsg] = useState("");
+  const [emailVerifyBusy, setEmailVerifyBusy] = useState(false);
+  const emailSent = useRef(0);
   const [link, setLink] = useState<string | null>(null);
   const [otp, setOtp] = useState("");
   const [verifyBusy, setVerifyBusy] = useState(false);
@@ -191,6 +194,19 @@ function ProfileForm() {
     } finally { uploadLock.current = false; if (alive.current) setUploading(false); }
   }
 
+  async function verifyEmail() {
+    const value = f.email.trim().toLowerCase();
+    if (!auth.client || !auth.session || me?.email_verified || emailVerifyBusy || saveLock.current || verifyLock.current) return;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(value)) { setEmailVerifyMsg("Enter a valid email address."); return; }
+    if (Date.now() - emailSent.current < 60000) { setEmailVerifyMsg("Please wait a minute before resending."); return; }
+    setEmailVerifyBusy(true); setEmailVerifyMsg(""); emailSent.current = Date.now();
+    try {
+      const { error } = await auth.client.auth.updateUser({ email: value }, { emailRedirectTo: CONFIG.siteUrl + "/profile/" });
+      if (error) throw error;
+      setEmailVerifyMsg("Check your inbox and spam folder. Open the confirmation link to verify your email.");
+    } catch { setEmailVerifyMsg("Could not send the verification email. Check the address and retry later."); }
+    finally { if (alive.current) setEmailVerifyBusy(false); }
+  }
   async function verifyWhatsApp() {
     const number = link ?? whatsappContact(f.phone);
     if (!number) return setVerifyMsg("Enter a valid 10-digit Indian WhatsApp number.");
@@ -354,9 +370,9 @@ function ProfileForm() {
           <div className="pgrid">
             <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">Required for bookings</span>}</label>
               <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified || !!link || verifyBusy} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
-              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && CONFIG.loginWithWhatsApp && !link && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp} style={{ marginTop: 8 }}>{verifyBusy ? "Sending…" : verifyWait > 0 ? `Try again in ${verifyWait}s` : "Verify on WhatsApp"}</button>}</div>
+              {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && !link && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp} style={{ marginTop: 8 }}>{verifyBusy ? "Sending…" : verifyWait > 0 ? `Try again in ${verifyWait}s` : "Verify on WhatsApp"}</button>}</div>
             <div className="field"><label htmlFor="email">Email <span className={`vtag ${me?.email_verified ? "yes" : "no"}`}>{me?.email_verified ? "✓ verified" : "not verified"}</span></label>
-              <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => set("email", e.target.value)} /></div>
+              <input id="email" type="email" maxLength={200} autoComplete="email" readOnly={!!me?.email_verified} value={f.email} onChange={(e) => { set("email", e.target.value); setEmailVerifyMsg(""); }} />{auth.enabled && !me?.email_verified && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || emailVerifyBusy} onClick={verifyEmail}>{emailVerifyBusy ? "Sending…" : "Verify email"}</button>}{emailVerifyMsg && <p role="status" className="form-msg">{emailVerifyMsg}</p>}</div>
             <AnimatePresence>
               {link && (
                 <motion.div className="full" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
@@ -395,7 +411,7 @@ function ProfileForm() {
 
         {(dirty || saving) && <div className="save-bar">
           <div><b>{dirty ? "Unsaved changes" : "All saved ✓"}</b><br /><small>Priority score {score}/100</small></div>
-          <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || verifyBusy || !!link || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
+          <motion.button whileTap={{ scale: 0.94 }} className="btn btn-sun" type="submit" disabled={!auth.enabled || saving || verifyBusy || emailVerifyBusy || !!link || (loaded && !dirty)}>{saving ? "Saving…" : dirty || !loaded ? "Save" : "Saved ✓"}</motion.button>
         </div>}
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>
