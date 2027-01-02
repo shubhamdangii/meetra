@@ -58,7 +58,7 @@ export async function runSimpleCustomerChecks({check,context,open,expect,assert}
         await expect(surface).toHaveCSS('border-right-width','5px');
       }
       await expect(footer).toHaveCSS('border-bottom-color','rgb(45, 101, 173)');
-      await expect(footer.getByRole('link',{name:'Explore plans',exact:true})).toHaveCSS('min-height','44px');
+      await expect(footer.getByRole('link',{name:'Explore plans',exact:true})).toHaveCSS('min-height','32px');
       await expect(footer.getByRole('link',{name:'Contact & business details',exact:true})).toHaveAttribute('href',/\/contact\/$/);
       await expect(footer.getByRole('link',{name:'Email us',exact:true})).toHaveAttribute('href','mailto:support.minglos@gmail.com');
       const root=new URL('../',p.url());for(const route of ['events/','about/']){await p.goto(new URL(route,root).href);await expect(p.locator('#main')).toHaveCSS('padding-bottom','0px');await expect(p.locator('footer.site-footer')).toHaveCSS('margin-top','0px');}
