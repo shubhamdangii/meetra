@@ -31,7 +31,7 @@ export function HostGuests({ events, selected, onSelect, allowCapacityRequest = 
   useEffect(()=>{
     if(!client || !ref)return;
     let alive=true;
-    setResult({ref,uid:me?.id,rows:null,error:false});
+    setResult(old => old?.ref === ref && old.uid === me?.id ? old : {ref,uid:me?.id,rows:null,error:false});
     let latest = 0;
     const load=async()=>{
       const sequence = ++latest;
@@ -79,8 +79,21 @@ export function HostGuests({ events, selected, onSelect, allowCapacityRequest = 
     try{
       if(decision==="declined" && !(await confirm({title:"Decline this booking?",body:"The member will be notified. Any eligible payment refund follows the existing policy.",danger:true,ok:"Decline"})))return;
       const {data,error}=await client.rpc("review_event_seat_request",{p_id:g.request_id,p_ref:ref,p_expected_status:g.status,p_party_size:g.party_size,p_decision:decision,p_reason:decision==="declined"?reason:null}).single<{outcome:string;available_seats:number|null}>();
-      setFeedback({ref,text:error?error.message:seatReviewMessage(data?.outcome)});
-      if (!error) {setDeclineId(null);setReason("");}
+      if (error) {
+        const explanation = /Verify host, venue and event details|Assign an active host/i.test(error.message)
+          ? "Approval needs verified event details. Edit this event: confirm the assigned active host, exact venue/meeting point and required event information, then retry."
+          : error.message;
+        setFeedback({ref,text:explanation});
+      } else {
+        const outcome = data?.outcome;
+        const confirmedOutcome = outcome === "approved" || outcome === "declined";
+        setFeedback({ref,text:outcome === "approved" && paidEvent && !g.paid && !g.is_complimentary ? "Approved ✓ Seat held; payment pending." : seatReviewMessage(outcome)});
+        if (confirmedOutcome) {
+          setStatus("all");
+          setResult(old => old?.ref === ref && old.rows ? { ...old, rows: old.rows.map(row => row.request_id === g.request_id ? { ...row, status: outcome, can_review: false } : row), availability: old.availability && typeof data?.available_seats === "number" ? { ...old.availability, available_seats: data.available_seats } : old.availability } : old);
+        }
+        setDeclineId(null);setReason("");
+      }
     }catch{setFeedback({ref,text:"Could not confirm the change. Refresh before retrying."});}
     finally{actionLock.current=false;setBusy(false);setRetry(n=>n+1);}
   }
