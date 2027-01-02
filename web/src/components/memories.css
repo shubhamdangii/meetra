@@ -1,4 +1,4 @@
-.memory-photo-unavailable{display:grid;place-items:center;min-height:180px;width:100%;background:#edf0e7;color:#475131;font-size:14px;padding:24px}
+.memory-photo-unavailable{display:grid;place-items:center;min-height:180px;width:100%;background:#edf0e7;color:#234a85;font-size:14px;padding:24px}
 .diary h1,.diary-reviews p{min-width:0;overflow-wrap:anywhere}
 .diary-facts {
   display: grid;
@@ -89,3 +89,19 @@
 .diary-booth .g-arrow{height:44px;width:44px;min-height:44px}
 .diary-timeline-row>.diary-view-all{flex:none;font-size:12px;min-width:52px}
 @media(max-width:720px){.diary-gallery-header h2{font-size:17px}.diary-single .diary-booth .gallery-track>.diary-thumb{flex-basis:102px;height:94px}.diary-remaining .gallery-track>.diary-thumb{flex-basis:84px;height:70px}}
+
+/* Public archive: a listing with no album needs a compact link, not an empty image. */
+.past-memories .past-listing-rows {display:grid;gap:8px;list-style:none;padding:0;margin:12px 0 0;min-width:0}
+.past-memories .past-listing-rows > li {min-width:0;margin:0;padding:0}
+.past-memories .past-listing-row {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;min-width:0;min-height:64px;padding:12px 14px;border:1px solid #d1e1f3;border-radius:12px;background:#fff;color:#17365c;text-decoration:none}
+.past-memories .past-listing-copy {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.past-memories .past-listing-copy b {font-size:15px;line-height:1.35}
+.past-memories .past-listing-copy small,.past-memories .past-listing-status {font-size:12px;line-height:1.4;color:#48617d}
+.past-memories .past-listing-arrow {font-size:23px;line-height:1;color:#2d65ad}
+.past-memories .past-listing-row:focus-visible {outline:2px solid #2d65ad;outline-offset:2px}
+@media (max-width:480px) {
+  .past-memories .past-listing-row {grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px}
+  .past-memories .past-listing-copy {grid-column:1;grid-row:1}
+  .past-memories .past-listing-status {grid-column:1;grid-row:2}
+  .past-memories .past-listing-arrow {grid-column:2;grid-row:1 / span 2}
+}

@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import CopyPlanLink from "../CopyPlanLink";
 import RegistrationPoster from "../RegistrationPoster";
-import { customPlanId } from "@/lib/events";
+import { customPlanId, normalizeRetiredTemplateCover } from "@/lib/events";
 import { useMemo, useState } from "react";
 import { useApp } from "../AppProvider";
 import { paymentImage } from "../ManualSeatPayment";
@@ -58,7 +58,7 @@ export const eventToForm = (e: Partial<AdminEvent> & Record<string, unknown>): E
   starts: toLocalInput(e.starts_at as string), ends: toLocalInput(e.ends_at as string), closes: toLocalInput(e.booking_closes_at as string), area: String(e.area ?? ""),
   price: String(e.price ?? 0), price_type: String(e.price_type ?? "reservation"), seats: String(e.seats ?? 12), emoji: String(e.emoji ?? "✨"),
   blurb: String(e.blurb ?? ""), steps: ((e.steps as string[]) ?? []).join("\n"), tags: ((e.tags as string[]) ?? []).join(", "),
-  event_type: String(e.event_type ?? ""), image_url: String(e.image_url ?? ""), maps_url: String(e.maps_url ?? ""),
+  event_type: String(e.event_type ?? ""), image_url: normalizeRetiredTemplateCover(String(e.image_url ?? "")), maps_url: String(e.maps_url ?? ""),
   address: String(e.address ?? ""), landmark: String(e.landmark ?? ""), meeting_point: String(e.meeting_point ?? ""), audience: String((e as { audience?: string }).audience ?? "mixed"), day_part: String((e as { day_part?: string | null }).day_part ?? ""),
 });
 export const formToPayload = (f: EventFormValue) => ({
@@ -69,7 +69,7 @@ export const formToPayload = (f: EventFormValue) => ({
   area: f.area.trim(), price: f.price_type === "free" ? 0 : Number(f.price) || 0, price_type: f.price_type, seats: Number(f.seats) || 8, emoji: f.emoji.trim() || "✨",
   blurb: f.blurb.trim(), steps: f.steps.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 6),
   tags: f.tags.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 4),
-  event_type: f.event_type.trim() || null, image_url: f.image_url.trim() || null, maps_url: f.maps_url.trim() || null,
+  event_type: f.event_type.trim() || null, image_url: normalizeRetiredTemplateCover(f.image_url.trim()) || null, maps_url: f.maps_url.trim() || null,
   address: f.address.trim() || null, landmark: f.landmark.trim() || null, meeting_point: f.meeting_point.trim() || null, audience: f.audience || "mixed", day_part: f.day_part || null,
 });
 

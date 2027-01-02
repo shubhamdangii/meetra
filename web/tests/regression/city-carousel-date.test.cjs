@@ -46,11 +46,16 @@ if(process.argv.includes('--browser')) (async()=>{
     price:199,price_type:'per person',payment_mode:'whatsapp',seats:12,emoji:'☕',blurb:'Meet other solo guests.',
     steps:[],tags:['Come Alone Club'],host_name:'Host',host_id:1,status:'approved',is_active:true,verified:true,
     starts_at:soloStart.toISOString(),ends_at:new Date(soloStart.getTime()+3600000).toISOString(),booking_closes_at:new Date(soloStart.getTime()-3600000).toISOString()};
+   const bhilwaraPlans=[
+    {...openSolo,id:99902,plan_ref:'x99902-bhilwara-games',city_slug:'bhilwara',title:'Bhilwara Board Games',category:'games',price:0,price_type:'free',tags:[]},
+    {...openSolo,id:99903,plan_ref:'x99903-bhilwara-coffee',city_slug:'bhilwara',title:'Bhilwara Coffee Social',tags:[],
+      starts_on:new Date(+soloStart+864e5).toISOString().slice(0,10),starts_at:new Date(+soloStart+864e5).toISOString(),ends_at:new Date(+soloStart+900e5).toISOString(),booking_closes_at:new Date(+soloStart+828e5).toISOString()},
+   ];
    await ctx.route('**/*',async r=>{
     const u=new URL(r.request().url());if(u.origin===origin)return r.continue();
     const op=u.pathname.split('/').pop();
     if(op==='custom_plans' && u.searchParams.has('ends_at')) return r.fulfill({json:archiveRows});
-    if(op==='custom_plans' && u.searchParams.has('starts_on')) return r.fulfill({json:[openSolo]});
+    if(op==='custom_plans' && u.searchParams.has('starts_on')) return r.fulfill({json:[openSolo,...bhilwaraPlans]});
     if(op==='photo_diaries' && u.searchParams.has('order')) return r.fulfill({json:[{
       plan_ref:'x1132-delhi-20261213',title:'Jibhi & Shoja Mountain Escape',city_slug:'delhi',
       starts_at:'2026-12-13T00:00:00Z',cover:base+'/images/recaps/gouransh-live-bhilwara/4.webp',photos:2,
@@ -77,36 +82,26 @@ if(process.argv.includes('--browser')) (async()=>{
    await expect(footer.locator('b')).toHaveCSS('white-space','nowrap');
    await expect(footer.locator('time')).toHaveText('20 Dec 2026');
    await page.locator('#deck').scrollIntoViewIfNeeded();
-   const rail=page.getByRole('region',{name:'Meetups and plan ideas'});
+   const rail=page.getByRole('region',{name:'Upcoming events'});
    await expect(rail).toBeVisible({timeout:20000});
    await expect(rail).toHaveAttribute('data-ready','',{timeout:10000});
    assert.ok(await rail.evaluate(el=>el.getBoundingClientRect().height>=220),'landing carousel has a generous, responsive height');
    await expect(rail.locator('.circular-carousel__stage')).toHaveCSS('opacity','1',{timeout:10000});
    await expect(rail.locator('.circular-carousel__tile:visible').first()).toBeVisible({timeout:10000});
    const cards=rail.locator('.circular-carousel__card');
-   await expect(cards).toHaveCount(10);
-   const titledCards=cards.and(rail.locator('[data-front-title]'));
-   await expect(titledCards).toHaveCount(5);
-   const titleStrips=titledCards.locator('.circular-carousel__front-title');
-   await expect(titleStrips.first()).toHaveCSS('background-color','rgb(243, 255, 37)');
-   await expect(titleStrips.first()).toHaveCSS('color','rgb(20, 20, 20)');
-   assert.ok(await rail.evaluate(el => [...el.querySelectorAll('.circular-carousel__front-title')].every(title => {
-     const surface=title.parentElement, frame=surface.parentElement, photo=frame.querySelector('.circular-carousel__photo');
-     return frame.classList.contains('circular-carousel__frame') && getComputedStyle(frame).overflow==='hidden'
-       && surface.style.left===photo.style.left && surface.style.top===photo.style.top
-       && surface.style.width===photo.style.width && surface.style.height===photo.style.height;
-   })), 'neon captions share the photo tiles and stay clipped within each card');
+   await expect(cards).toHaveCount(2);
+   await expect(page.locator('#deck .landing-plan-summaries .plan-title')).toHaveText(['Bhilwara Board Games','Bhilwara Coffee Social']);
    const carousel=page.locator('#deck .landing-carousel');
    const position=async label=>carousel.getByRole('link',{name:label}).evaluate(el=>{
     const rect=el.getBoundingClientRect(),container=el.closest('.landing-carousel').getBoundingClientRect();
     return {top:Math.round(rect.top-container.top),left:Math.round(rect.left-container.left),width:Math.round(rect.width)};
    });
-   const idea=await position('Discover ideas');
-   await carousel.getByRole('button',{name:/^Plan \d+: Want to host/}).click();
-   await expect(carousel.getByRole('link',{name:'Become a host'})).toBeVisible();
-   assert.deepEqual(await position('Become a host'),idea,'changing caption length keeps the action stationary');
+   const first=await position('Request a free seat');
+   await carousel.getByRole('button',{name:/^Plan 2: Bhilwara Coffee Social/}).click();
+   await expect(carousel.getByRole('link',{name:'Request · ₹0 now'})).toBeVisible();
+   assert.deepEqual(await position('Request · ₹0 now'),first,'changing event details keeps the action stationary');
    await carousel.getByRole('button',{name:'Next plan'}).click();
-   await expect(carousel.getByRole('link',{name:'Discover ideas'})).toBeVisible();
+   await expect(carousel.getByRole('link',{name:'Request a free seat'})).toBeVisible();
    const gift=page.getByRole('button',{name:'Unwrap the surprise gift'});
    await expect(gift).toHaveCount(1);
    await expect(gift).toHaveCSS('position','fixed');

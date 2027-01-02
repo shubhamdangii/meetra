@@ -72,11 +72,11 @@ export function CommunityDiscovery(){
  </section>;
 }
 
-export function SavedSeatWatch({eventId}:{eventId:string}){
+export function SavedSeatWatch({eventId,canSubscribe=true}:{eventId:string;canSubscribe?:boolean}){
  const auth=useAuth();
- return <SavedWatchSession key={(auth.me?.id??"guest")+":"+eventId} eventId={eventId}/>;
+ return <SavedWatchSession key={(auth.me?.id??"guest")+":"+eventId} eventId={eventId} canSubscribe={canSubscribe}/>;
 }
-function SavedWatchSession({eventId}:{eventId:string}){
+function SavedWatchSession({eventId,canSubscribe}:{eventId:string;canSubscribe:boolean}){
  const auth=useAuth(), [on,setOn]=useState<boolean|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [retry,setRetry]=useState(0);
  useEffect(()=>{
@@ -85,13 +85,15 @@ function SavedWatchSession({eventId}:{eventId:string}){
   return()=>{live=false};
  },[auth.me?.id,auth.client,eventId,retry]);
  async function toggle(){
+  if(!canSubscribe&&on!==true)return;
   if(!auth.session){auth.requireLogin("/saved/");return;}
   if(!auth.client||on===null||busy)return;
   setBusy(true);setError("");
   try{const {data,error}=await auth.client.rpc("set_saved_event_watch",{p_ref:eventId,p_enabled:!on});if(error)throw error;setOn(data===true);}
   catch{setError("Couldn't update seat alerts. Try again.");}finally{setBusy(false);}
  }
- return <div><button className="btn btn-white btn-sm" type="button" disabled={busy||(!!auth.session&&on===null)} aria-pressed={on===true} title="One alert when an available seat opens; not a reservation" onClick={()=>void toggle()}>{busy?"Updating…":on===true?"🔔 Stop seat alerts":"🔔 Notify when a seat opens"}</button>{error&&<small role="alert">{error} <button className="linkish" onClick={()=>setRetry(x=>x+1)}>Retry</button></small>}</div>;
+ if(!canSubscribe&&on!==true)return null;
+ return <div><button className="btn btn-white btn-sm" type="button" disabled={busy||(!!auth.session&&on===null)} aria-pressed={on===true} title="One alert when an available seat opens; not a reservation" onClick={()=>void toggle()}>{busy?"Updating…":on===true?"🔔 Stop seat alerts":"🔔 Alert me when a seat opens"}</button>{error&&<small role="alert">{error} <button className="linkish" onClick={()=>setRetry(x=>x+1)}>Retry</button></small>}</div>;
 }
 
 export function SavedAlertPreference(){

@@ -1,0 +1,370 @@
+/* The header, feed and footer share one continuous backdrop and one page width. */
+body:has(.plan-sheet) {
+  --display:var(--type-ui);
+  --body:var(--type-ui);
+  --serif:var(--type-ui);
+  --sheet: calc(100% - 12px);
+  --gutter: 14px;
+  --forest: #234a85;
+  --leaf: #2d65ad;
+  --paper-green: #f1f7fc;
+  --feed-radius:24px;
+  --home-backdrop: radial-gradient(ellipse at 78% 8%,#639add88,transparent 60%),
+    linear-gradient(125deg,#234a85,#2d65ad 58%,#3e7fc3);
+  --feed-action: linear-gradient(115deg,var(--forest),var(--leaf));
+  background-image:var(--home-backdrop);
+  background-attachment:fixed;
+  background-size:100vw 100vh;
+  background-position:center top;
+}
+/* Only the central feed needs a backing behind its sticky navigation.
+   Keep the fixed side photos visible and interactive through the outer gutters. */
+body .site-header.home-header { background:transparent; color:var(--forest); backdrop-filter:none; pointer-events:none; }
+.home-header.scrolled::before {
+  content:""; position:absolute; inset:0 0 -2px; width:calc(var(--sheet) + 4px); margin-inline:auto;
+  pointer-events:none; z-index:-1;
+}
+.home-header.scrolled::before,
+.home-header[data-feed-edge]::after {
+  background-image:var(--home-backdrop);
+  background-attachment:fixed;
+  background-size:100vw 100vh;
+  background-position:center top;
+}
+body .site-header.home-header.scrolled { box-shadow:none; }
+/* Overlap all mask joins by 2px to avoid thin white seams at fractional display scales. */
+.home-header[data-feed-edge]::after {
+  content:""; position:absolute; top:calc(100% - 2px); left:0; right:0; margin-inline:auto;
+  width:calc(var(--sheet) + 4px); height:calc(8px + var(--feed-radius)); pointer-events:none;
+  mask:
+    linear-gradient(#000 0 0) top center/100% 8px no-repeat,
+    radial-gradient(circle at bottom right,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom left/calc(var(--feed-radius) + 2px) calc(var(--feed-radius) + 2px) no-repeat,
+    radial-gradient(circle at bottom left,transparent calc(var(--feed-radius) - .5px),#000 var(--feed-radius)) bottom right/calc(var(--feed-radius) + 2px) calc(var(--feed-radius) + 2px) no-repeat;
+}
+
+.home-header .nav.wrap { width:var(--sheet); padding-inline:4px; pointer-events:auto; }
+.home-header .account-menu,.home-header .more-pop { color:#20344a; }
+.home-header .nav .menu-btn { display:grid; place-items:center; width:44px; height:44px; }
+.home-header .nav .menu-btn svg { width:21px; }
+.home-header .nav .nav-links {
+  display:flex; position:relative; grid-row:2; grid-column:1/-1; justify-self:center; max-width:100%;
+  overflow:auto; scrollbar-width:none; padding:4px; gap:2px;
+  background:linear-gradient(165deg,#ffffff38,#ffffff12 75%);
+  box-shadow:inset 0 1px 1px #ffffff62,inset 0 -1px 1px #ffffff12,0 3px 12px #234c781a;
+  backdrop-filter:blur(16px);
+  border:1px solid #ffffff60; border-radius:50px; margin:0 auto 8px;
+}
+.site-header.home-header .nav .nav-links>a { color:var(--forest); padding:0 14px; white-space:nowrap; display:flex; align-items:center; justify-content:center; flex:none; position:relative; min-height:36px; font:500 14px/1.25 var(--display); background:none; }
+.site-header.home-header .nav .nav-links>a:is(:hover,[aria-current]) {background:none}
+.site-header.home-header .nav .nav-links>a[data-glass-active] {color:var(--forest)}
+.home-nav-label {position:relative;z-index:1}
+.home-header .nav-links:not([data-glass-ready])>a[data-glass-active] {background:white}
+.home-nav-glass {position:absolute;top:0;left:0;border-radius:999px;background:linear-gradient(145deg,#fff,#f1f7fc);box-shadow:0 2px 6px #234c7820,inset 0 1px 1px #fff;pointer-events:none;transition:transform .28s cubic-bezier(.2,.75,.2,1),width .28s cubic-bezier(.2,.75,.2,1)}
+@media(prefers-reduced-motion:reduce){.home-nav-glass{transition:none}}
+.home-header .nav .nav-links>a:focus-visible {outline:2px solid #4298dc; outline-offset:-2px}
+#main .plan-stage { padding:6px 0 0; background:transparent; position:relative; z-index:2; }
+#main .plan-sheet { width:var(--sheet); max-width:none; padding:14px var(--gutter) 24px; border-radius:var(--feed-radius) var(--feed-radius) 0 0; color:#20344a; box-shadow:none; }
+.plan-sheet :is(h2,p) { margin:0; }
+body:has(.plan-sheet) :is(h3,h4,h5,h6,.foot-heading,.plan-title) {font-family:var(--display);font-weight:600}
+body:has(.plan-sheet) :is(.btn,.home-plans,.login-btn,.city-btn,#request-plan form button) {font-family:var(--display)}
+body:has(.plan-sheet) .serif {font-family:var(--body);font-style:italic}
+
+.plan-sheet :is(.feed-heading,#request-plan) h2 { font:600 clamp(18px,1.5vw,24px)/1.3 var(--font-display),sans-serif; letter-spacing:-.04em; }
+.plan-sheet :is(.feed-heading,#request-plan) p { color:#526477; font-size:13px; line-height:1.45; margin:4px 0 0; }
+.plan-sheet .gallery:has(>.at-start.at-end) .gallery-foot { display:none; }
+.feed-heading>a { text-align:right; color:var(--leaf); font-weight:700; }
+.feed-search { position:sticky; top:var(--feed-top,137px); z-index:12; padding:6px 0; margin:0 auto; max-width:694px; }
+.feed-search[data-pinned] {
+  background:#f1f7fcf2;
+  border-radius:36px;
+  box-shadow:0 2px 9px #204c7815;
+  backdrop-filter:blur(8px);
+}
+.feed-search form,#request-plan form { border-radius:40px; display:flex; align-items:center; background:#fff; padding:3px 6px; border:1px solid #d1e2f2; box-shadow:0 2px 7px #234c780c; }
+.feed-search :is(button,a),.tile-actions button { display:grid; place-items:center; width:44px; height:44px; background:none; color:#273e55; border:none; flex:none; border-radius:50%; }
+.plan-sheet :is(.feed-search,#request-plan) input { background:none; border:none; box-shadow:none; padding:0 6px; font:inherit; font-size:16px; flex:1; min-width:0; outline:none; }
+.plan-sheet :is(.feed-search,#request-plan) form:focus-within {outline:2px solid var(--leaf)}
+.plan-sheet :is(.feed-search,.tile-actions) svg { width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+.feed-dialog { width:min(400px,94vw); border:none; margin:auto; border-radius:22px; padding:26px; color:#20344a; }
+.feed-dialog::backdrop {background:#16375488;backdrop-filter:blur(4px)}
+.feed-dialog label,.feed-dialog select {display:block;width:100%;margin:12px 0}
+.feed-dialog select {padding:12px;background:#f1f7fc;border-radius:12px;border:1px solid #d3e3f2}
+.feed-dialog button:not(.btn) {border:0;background:none;color:inherit;padding:0 10px;min-height:44px;font:inherit}
+.close-filter {float:right;font-size:24px!important}
+.feed-heading {display:flex;justify-content:space-between;align-items:center;gap:8px;margin:16px 0 6px}
+.feed-heading>a {font-size:13px;flex:none;white-space:nowrap}
+#deck,#request-plan,#around-city,#weekly-schedule { scroll-margin-top:195px; }
+#main #deck .landing-carousel {position:relative; text-align:center}
+#main #deck :is(.deck-circular,.laptop-plan-ring) { position:relative; width:100%; height:225px; margin:0 auto; left:auto; transform:none; }
+#main #deck .landing-plan-summaries {margin:auto; width:calc(100% - 80px);font-size:13px}
+#main #deck .landing-plan-summaries .plan-title { font-size:16px;font-family:var(--display);font-weight:600; }
+#main #deck .landing-plan-summaries p { font-size:12px; color:#526477; line-height:1.4; margin:0; padding:1px; background:none; }
+#main #deck :is(.deck-nav,.laptop-plan-actions) {display:flex;justify-content:center; width:100%}
+#main #deck :is(.deck-nav,.laptop-plan-actions) button { position:absolute;top:224px;left:0; }
+#main #deck :is(.deck-nav,.laptop-plan-actions) button:last-child {left:auto;right:0}
+#main #deck :is(.deck-nav,.laptop-plan-actions) a { width:min(100%,360px);min-height:44px;background:var(--feed-action);color:white; }
+#main #deck :is(.deck-nav,.laptop-plan-actions) a:hover { background:var(--forest);color:white; }
+body .site-header.home-header .nav .nav-right .login-btn {background:#e6f3ff;color:var(--forest)}
+.feed-dialog .btn-sun {background:var(--feed-action);color:white}
+
+.tile-actions {display:flex;gap:4px;position:absolute;right:6px;top:6px;z-index:4}
+.tile-actions button {background:white;width:32px;height:32px;box-shadow:0 1px 5px #2222}
+.tile-actions button svg {width:16px!important;height:16px!important}
+.tile-actions button[aria-pressed=true] svg {fill:#ce3456;stroke:#ce3456}
+#deck .tile-actions {right:calc(50% - 75px);top:27px}
+#deck .circular-carousel__status {top:54px!important;left:-70px!important}
+#request-plan {margin:28px 0 38px;padding:16px;background:#f1f6fb;border-radius:22px}
+.moods-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.moods-grid button {display:grid;gap:6px;border:none;background:none;padding:0;color:#20344a;font-size:12px;font-weight:650}
+.moods-grid span {display:grid;place-items:center;border-radius:16%;aspect-ratio:1;background:#30996a;font-size:clamp(28px,7.6vw,62px);text-shadow:2px 5px 6px #322c2538}
+.moods-grid button:nth-child(2) span {background:#e7b4ff}
+.moods-grid button:nth-child(3) span {background:#f6b537}
+.moods-grid button:nth-child(4) span {background:#35354c}
+.moods-grid button:nth-child(5) span {background:#ff906d}
+.moods-grid button:nth-child(6) span {background:#cbd3ee}
+.moods-grid button:nth-child(7) span {background:#ffbdd2}
+.moods-grid button:nth-child(8) span {background:#238b83}
+.moods-grid button:is(:hover,[aria-pressed=true]) span {outline:3px solid #2869a5;outline-offset:2px}
+#request-plan form {box-shadow:none;border:0}
+#request-plan form button {min-height:44px;background:var(--forest);color:white;padding:0 18px;border:0;border-radius:28px;font-weight:700}
+#request-plan [role=status]:not(:empty) {padding:8px 4px}
+/* Chronological week list: compact original Minglos cards, no old-home embed. */
+.weekly-schedule {margin-block:24px 30px;padding:clamp(10px,2.6vw,28px);border-radius:clamp(16px,3vw,28px);background:#234a85;min-width:0}
+.plan-sheet .week-schedule-title {color:#edff45;font:700 var(--type-hero-size)/1.12 var(--type-ui);letter-spacing:-.04em;margin:0 0 16px}
+.week-day + .week-day {margin-top:24px;padding-top:20px;border-top:1px solid #ffffff38}
+.plan-sheet .week-day-heading {display:flex;align-items:baseline;flex-wrap:wrap;column-gap:10px;row-gap:4px;font:700 clamp(19px,2.2vw,26px)/1.25 var(--display);letter-spacing:-.035em;margin:0 0 14px;color:#fff}
+.week-day-heading span {font:600 14px/1.4 var(--body);color:#d9eaff;letter-spacing:0}
+.week-events {list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.week-event-link {display:grid;grid-template-columns:clamp(65px,22vw,88px) minmax(0,1fr);gap:12px;align-items:center;padding:10px 8px;border-radius:15px;color:#20344a;text-decoration:none;min-height:88px;background:#f8fbfe;border:1px solid #e3edf5}
+.week-event-link:hover {border-color:#a8cce8;background:#f1f8ff}
+.week-event-link:focus-visible {outline:2px solid #2869a5;outline-offset:3px}
+.week-event-image {display:grid;place-items:center;aspect-ratio:1;overflow:hidden;background:#e0edf9;border-radius:12px;font-size:32px}
+.week-event-image img {display:block;width:100%;height:100%;object-fit:cover}
+.week-event-copy {min-width:0}
+.plan-sheet .week-event-title {font:700 clamp(14px,3.9vw,18px)/1.28 var(--display);letter-spacing:-.025em;margin:0 0 5px;overflow-wrap:anywhere;text-wrap:pretty}
+.plan-sheet .week-event-meta {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;font:600 clamp(12px,3.4vw,15px)/1.4 var(--body);color:#526477;margin:0 0 7px;overflow-wrap:anywhere}
+.week-event-status {display:inline-block;max-width:100%;font:650 12px/1.35 var(--body);background:#e9eff4;color:#526477;border-radius:20px;padding:4px 8px;overflow-wrap:anywhere}
+.week-event-status.taking {background:#e2f0fc;color:#234c78}
+.week-explore {margin-top:20px;display:flex;justify-content:center}
+.week-explore a {display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:12px 20px;background:#e0effd;border:1px solid #b3d7f6;color:#234c78;border-radius:24px;min-height:44px;font:700 14px/1.3 var(--display);text-decoration:none}
+.week-explore a:focus-visible {outline:2px solid #2869a5;outline-offset:3px}
+@media(min-width:640px) {
+  .week-events {gap:12px}
+  .week-event-link {grid-template-columns:clamp(80px,9vw,108px) minmax(0,1fr);height:100%;gap:14px;padding:12px}
+  .week-day-heading span {font-size:15px}
+  .week-event-status {font-size:13px}
+}
+@media(max-width:359px) {
+  .week-event-link {gap:8px;padding:8px 6px}
+}
+
+#request-plan h2 {font-size:clamp(20px,2vw,26px)}
+.plan-sheet >button[data-unwrapping] {position:absolute;inset:auto 8px 24px auto;width:48px}
+body:has(.plan-sheet) #main + footer.site-footer {
+  --footer-text:#254867;--footer-heading:#234a85;--footer-line:#c8dbed;--footer-button:#234a85;--footer-button-text:#fff;
+  margin:0 auto;width:var(--sheet);position:relative;z-index:2;border:none;background:#edf5fc;color:var(--footer-text);padding:32px var(--gutter) 90px;
+}
+body:has(.plan-sheet) .site-footer .wordmark {display:none}
+body:has(.plan-sheet) .site-footer .wrap {width:100%}
+body:has(.plan-sheet) .site-footer .wrap::before {content:"from solo to squad.";display:block;text-align:left;font:700 var(--type-hero-size)/1.2 var(--type-playful);letter-spacing:-.045em;color:#234a85;margin-bottom:22px}
+@media(min-width:640px){
+  body:has(.plan-sheet){--sheet:92%;--gutter:28px}
+  .moods-grid {grid-template-columns:repeat(8,minmax(0,1fr))}
+  .moods-grid span {font-size:clamp(30px,4vw,64px)}
+  #request-plan {padding:26px}
+  #main #deck :is(.deck-circular,.laptop-plan-ring) {height:205px}
+  #main #deck :is(.deck-nav,.laptop-plan-actions) button {top:206px}
+  #deck .tile-actions {right:calc(50% - 78px);top:21px}
+}
+@media(min-width:821px){
+  .home-header .nav .nav-right {gap:8px}
+  .site-header.home-header .nav .nav-links>a {min-height:34px}
+  .home-header .nav .nav-links {margin-bottom:12px}
+}
+@media(min-width:1100px){
+  body:has(.plan-sheet){--sheet:min(68%,1228px);--gutter:clamp(26px,2vw,42px);--feed-radius:32px}
+  #main .plan-sheet {padding-top:18px}
+  .feed-search {max-width:min(694px,64%)}
+}
+@media(max-width:639px){
+  .site-header.home-header .nav .nav-links>a{padding-inline:12px;font-size:13px}
+  .plan-sheet #deck .landing-plan-summaries .landing-seat-count {gap:3px}
+  .plan-sheet .feed-search input {padding:0}
+}
+
+/* Homepage palette. Preserve the existing dimensions and geometry on larger screens. */
+body:has(.plan-sheet) {
+  --olive:#2869a5;
+  --ink:#20344a;
+  --sun:#dceeff;
+}
+body:has(.plan-sheet) #main .plan-stage {--plan-green:var(--leaf);--neon:#dceeff}
+body:has(.plan-sheet)>[role=status] {background:#d5ebfd!important;color:#234c78!important}
+body .site-header.home-header .nav .nav-links>a {color:var(--forest)}
+body .site-header.home-header .nav .nav-links>a[data-glass-active] {color:var(--forest)}
+body .site-header.home-header .nav .nav-right :is(.city-btn,.city-part,.caret,.city-pin,.menu-btn,.avatar-btn),
+body .site-header.home-header .nav .home-plans {color:var(--forest)}
+body .site-header.home-header .nav .city-btn .city-label::before {color:#426480}
+body .site-header.home-header .nav .nav-right :is(.menu-btn,.avatar-btn),
+body .site-header.home-header .nav .home-plans {background:#ffffff63;border-color:#7cb8e3}
+body .site-header.home-header .nav .nav-right .login-btn {background:#fff;color:var(--forest)}
+body .site-header.home-header .nav :is(.city-btn,.logo,.menu-btn,.login-btn,.avatar-btn,.home-plans):focus-visible {outline-color:#2869a5}
+body:has(.plan-sheet) nav.tabbar {background:#e8f4ff;box-shadow:0 6px 24px #234c7826}
+body:has(.plan-sheet) nav.tabbar :is(a,a.tab-big,a.tab-big:not(.active) span) {color:#234c78}
+body:has(.plan-sheet) nav.tabbar a.active:not(.tab-big),
+body:has(.plan-sheet) nav.tabbar a.tab-big.active {background:#b9dfff;color:#173b63}
+body:has(.plan-sheet) nav.tabbar a:focus-visible {outline-color:#2869a5}
+body:has(.plan-sheet) #deck :is(.deck-nav,.laptop-plan-actions) button {background:#eff6fc;color:#234c78}
+body:has(.plan-sheet) #deck .landing-carousel-dots button:not(.on)::after {background:#91aec7}
+body:has(.plan-sheet) #deck .skeleton {background:linear-gradient(110deg,#e4f0fa,#f7fbff,#e4f0fa);background-size:200% 100%}
+.mood-picture {display:none}
+@media(max-width:639px) {
+  body:has(.plan-sheet) {--sheet:calc(100% - 8px);--gutter:12px;--feed-radius:20px}
+  #main .plan-sheet {padding-top:8px;padding-bottom:18px}
+  .home-header .nav .nav-links {margin-bottom:6px}
+  .feed-search {padding:3px 0 6px}
+  .feed-search form {border-color:#d3e3f2}
+  .feed-search :is(button,a) {width:44px;height:44px}
+  .feed-heading {margin:10px 0 4px}
+  .plan-sheet :is(.feed-heading,#request-plan) h2 {font-size:17px;letter-spacing:-.035em}
+  .plan-sheet .feed-heading p {font-size:12px;margin:3px 0 0}
+  #main #deck .deck-circular {height:clamp(194px,51vw,218px)}
+  #main #deck .deck-nav button {top:clamp(194px,51vw,218px)}
+  #main #deck .landing-plan-summaries .plan-title {font-size:15px}
+  #main #deck .deck-nav a {background:#dceeff;color:#234c78;min-height:44px;font-size:13px}
+  #main #deck .deck-nav a:hover {background:#c4e4ff;color:#173b63}
+  #request-plan {margin:16px 0 20px;padding:12px;border-radius:16px}
+  #request-plan h2 {font-size:18px}
+  .moods-grid {gap:8px;margin:12px 0}
+  .moods-grid button {gap:4px;font-size:11px}
+  .moods-grid span {position:relative;overflow:hidden;border-radius:12px}
+  .mood-picture {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  #request-plan form button {background:#2869a5;padding-inline:14px}
+  #request-plan form input {font-size:16px}
+  body:has(.plan-sheet) #main + footer.site-footer {padding-top:22px}
+  body:has(.plan-sheet) .site-footer .wrap::before {margin-bottom:18px}
+}
+
+/* Sapphire backdrop is scoped to the existing homepage. Preserve layout,
+   sticky mask, gallery hit testing, city selector and white feed surface. */
+body .site-header.home-header {color:#fff}
+body .site-header.home-header .nav .nav-links > a {color:#fff}
+body .site-header.home-header .nav .nav-links > a[data-glass-active] {color:#234a85}
+body .site-header.home-header .nav .nav-right :is(.city-btn,.city-part,.caret,.city-pin) {color:#fff}
+body .site-header.home-header .nav .city-btn .city-label::before {color:#eaf2fd}
+body .site-header.home-header .nav .nav-right :is(.menu-btn,.avatar-btn),
+body .site-header.home-header .nav .home-plans {background:#f1f7fc;color:#234a85;border-color:#d7e4f5}
+body .site-header.home-header .nav :is(.city-btn,.logo,.menu-btn,.login-btn,.avatar-btn,.home-plans,.nav-links a):focus-visible {outline-color:#fff;outline-offset:2px}
+body:has(.plan-sheet) {--olive:#2d65ad;--sun:#eaf2fd}
+/* Program-style rows stay full width on every screen. */
+.week-events {grid-template-columns:minmax(0,1fr);gap:12px}
+
+body .site-header.home-header .nav .nav-links {background:linear-gradient(165deg,#13345a9e,#13345a78);border-color:#ffffff78}
+body .site-header.home-header .nav .nav-right .city-btn {background:#173f72;color:#fff;border-color:#ffffff78}
+body .site-header.home-header .nav .nav-right .city-btn :is(.city-part,.caret,.city-pin) {color:#fff}
+
+/* Side-rail controls remain readable on the darker approved background. */
+
+/* A compact desktop schedule, with the same single-column chronological order. */
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+  .weekly-schedule{width:100%;max-width:780px;margin-inline:auto;padding:20px;border-radius:22px}
+  .plan-sheet .week-schedule-title{font-size:30px;margin-bottom:12px}
+  .plan-sheet .week-day-heading{font-size:21px;margin-bottom:8px}
+  .week-day + .week-day{margin-top:16px;padding-top:12px}
+  .week-events{gap:10px}
+  .week-explore{margin-top:14px}
+}
+
+/* Phone-only header has its own sapphire surface rather than the desktop feed mask. */
+@media(max-width:767px){
+  body .site-header.home-header.mg-compact-header {
+    pointer-events:auto;
+    background:linear-gradient(118deg,#204780 0%,#2d65ad 68%,#24568f 100%);
+    box-shadow:0 4px 14px #18396029;
+  }
+  body .site-header.home-header.mg-compact-header::before,
+  body .site-header.home-header.mg-compact-header::after {content:none}
+  body .site-header.home-header.mg-compact-header .nav.wrap {width:100%;padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+  body .site-header.home-header.mg-compact-header .nav .nav-links {display:none}
+  body .site-header.home-header.mg-compact-header .nav .nav-right .city-btn {background:transparent;border:0;color:white}
+  body .site-header.home-header.mg-compact-header .nav .nav-right .login-btn {background:#173e72;color:white}
+  body .site-header.home-header.mg-compact-header .nav .nav-right .avatar-btn {background:#173e72;color:white}
+  body:has(.site-header.mg-compact-header) #main :is(#deck,#request-plan,#around-city,#weekly-schedule) {scroll-margin-top:135px}
+  body:has(.plan-sheet) nav.tabbar.mg-compact-tabs {background:#f8fbff;color:#234a85;box-shadow:0 5px 24px #173f7230}
+}
+
+/* Unified customer UI: only the current landing feed is rendered. */
+#main .plan-sheet[data-customer-ui="landing"] {
+  --customer-ink:#153457;
+  --customer-blue:#234a85;
+  --customer-line:#d5e2f1;
+  --customer-soft:#eaf2fc;
+  color:var(--customer-ink);
+}
+#main .plan-sheet[data-customer-ui="landing"] .feed-search {
+  max-width:100%;
+  margin:0;
+}
+#main .plan-sheet[data-customer-ui="landing"] .feed-search form {
+  border-radius:14px;
+  border-color:var(--customer-line);
+  box-shadow:none;
+}
+#main .plan-sheet[data-customer-ui="landing"] .feed-heading {
+  margin:16px 0 10px;
+}
+#main .plan-sheet[data-customer-ui="landing"] .feed-heading h2 {
+  font:750 clamp(20px,3.2vw,28px)/1.2 var(--type-ui),sans-serif;
+  color:var(--customer-ink);
+  letter-spacing:-.035em;
+  text-wrap:balance;
+}
+#main .plan-sheet[data-customer-ui="landing"] .customer-week {
+  min-width:0;scroll-margin-top:calc(var(--feed-top,137px) + 64px);
+}
+#main .plan-sheet[data-customer-ui="landing"] .weekly-schedule {
+  width:100%;max-width:none;padding:0;margin:26px 0 20px;
+  border-radius:0;background:transparent;
+}
+#main .plan-sheet[data-customer-ui="landing"] .week-schedule-title {
+  font:750 clamp(20px,3.2vw,28px)/1.2 var(--type-ui),sans-serif;
+  color:var(--customer-ink);margin:0 0 14px;letter-spacing:-.035em;
+}
+#main .plan-sheet[data-customer-ui="landing"] .week-day + .week-day {
+  margin-top:16px;padding-top:0;border:0;
+}
+#main .plan-sheet[data-customer-ui="landing"] .week-day-heading {
+  background:var(--customer-soft);border-radius:10px;
+  color:var(--customer-ink);padding:8px 10px;margin:0 0 8px;
+  font:750 clamp(17px,2.1vw,20px)/1.25 var(--type-ui),sans-serif;
+  gap:6px 10px;
+}
+#main .plan-sheet[data-customer-ui="landing"] .week-day-heading span {
+  color:#435d7a;font:650 13px/1.35 var(--type-ui),sans-serif;
+}
+#main .plan-sheet[data-customer-ui="landing"] .week-events {gap:8px}
+#main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link {
+  border:0;border-radius:14px;
+  background:white;box-shadow:none;
+}
+#main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::before,
+#main .plan-sheet[data-customer-ui="landing"] [data-ticket-card="week"].week-event-link::after,
+#main .plan-sheet[data-customer-ui="landing"] [data-ticket-body]::before {
+  content:none;border:0;
+}
+#main .plan-sheet[data-customer-ui="landing"] .week-event-link:focus-visible {outline:2px solid var(--customer-blue);outline-offset:2px}
+#main .plan-sheet[data-customer-ui="landing"] :is(.week-explore a,.customer-more-events) {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;min-height:48px;color:#fff;background:var(--customer-blue);
+  border:1px solid var(--customer-blue);border-radius:12px;text-decoration:none;
+  font:700 14px/1.3 var(--type-ui),sans-serif;
+}
+#main .plan-sheet[data-customer-ui="landing"] .week-explore {margin-top:14px}
+#main .plan-sheet[data-customer-ui="landing"] #request-plan {
+  border:1px solid var(--customer-line);border-radius:16px;background:#f7fbff;
+  margin-block:22px 0;
+}
+@media(max-width:767px) {
+  #main .plan-sheet[data-customer-ui="landing"] .feed-heading {margin-top:12px}
+  #main .plan-sheet[data-customer-ui="landing"] .weekly-schedule {margin-top:20px}
+}

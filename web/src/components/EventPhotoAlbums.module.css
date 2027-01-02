@@ -18,3 +18,12 @@
 :global(.adm-modal-body):has(.editor) { min-height: 0; min-width: 0; }
 .editor { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; }
 .editor input { min-width: 0; box-sizing: border-box; }
+
+@media(max-width:767px) {
+  .page[data-ui-polish="album"] { --mg-ui-09-23:1; display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:16px; padding-block:20px 36px; }
+  .page[data-ui-polish="album"] > a { justify-self:start; min-height:44px; }
+  .page[data-ui-polish="album"] .panel { border:1px solid #c5d7ed; background:#fff; border-radius:18px; padding:20px; box-shadow:0 4px 16px #17365c0e; }
+  .page[data-ui-polish="album"] .panel h1 { font-size:30px; line-height:1.15; margin:0 0 12px; }
+  .page[data-ui-polish="album"] .panel p { line-height:1.65; }
+  .page[data-ui-polish="album"] .panel :global(.btn) { width:100%; min-height:48px; }
+}

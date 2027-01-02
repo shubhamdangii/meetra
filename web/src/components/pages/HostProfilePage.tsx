@@ -16,6 +16,7 @@ import { useHostIdentity } from "../host/useIsHost";
 import { HOST_DASHBOARD, HOST_EDIT } from "@/lib/hostNavigation";
 import { usePublicContentPaths } from "../PublicEventLinks";
 import { useSeoHead } from "@/lib/useSeoHead";
+import { publicDirectoryBio } from "@/lib/hostDirectoryContent";
 
 type Profile = {
   id: number; name: string; city: string; bio: string; photo_url: string | null; gallery: string[]; cover_preset?: number | null; avg_rating: number | null;
@@ -52,6 +53,7 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
       <div style={{ marginTop: 24 }}><Link className="btn btn-sun" href="/">Back home →</Link></div></section>
   );
 
+  const bio = publicDirectoryBio(p.bio ?? "");
   const upcoming = all.filter((e) => inCity(e) && e.hostId === p.id && e.day >= 0 && isDiscoveryEvent(e));
   const count = p.reviews.length;
   const dist = [5, 4, 3, 2, 1].map((s) => [s, p.reviews.filter((r) => r.rating === s).length] as const);
@@ -91,7 +93,7 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
           </div>
         </section>
 
-        {p.bio && <section className="hp2-bio"><h2>About {p.name.split(" ")[0]}</h2><p>{p.bio}</p></section>}
+        {bio && <section className="hp2-bio"><h2>About {p.name.split(" ")[0]}</h2><p>{bio}</p></section>}
 
         <section className="hp2-sec" id="plans">
           <div className="hp2-h"><h2>Upcoming plans</h2>{upcoming.length > 0 && <span>{upcoming.length}</span>}</div>

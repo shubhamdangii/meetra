@@ -4,7 +4,7 @@ import { CITY_CATEGORY_LABELS } from "./city-seo";
 export const MEASUREMENT_ID = "G-D3HJGC1K87";
 export const GA_PREFERENCE = "mg-ga4-consent-v1";
 export const GA_CHANGED = "mg-ga4-consent-change";
-const publicRoutes: Record<string,string> = {"":"home",events:"explore",e:"event",event:"event",meetups:"explore",guides:"guides",swipe:"discover",discover:"discover",games:"games",game:"game",past:"past",about:"about",hosts:"hosts",merch:"merch",partners:"partners"};
+const publicRoutes: Record<string,string> = {"":"home",events:"explore",e:"event",event:"event",meetups:"explore",guides:"guides",swipe:"discover",discover:"discover",games:"games",game:"game",past:"past",about:"about",hosts:"hosts",partners:"partners"};
 export function gaRoute(pathname: string): string | null {
   const [first="",second] = pathname.split("/").filter(Boolean);
   if (first==="events" && second) return "event";

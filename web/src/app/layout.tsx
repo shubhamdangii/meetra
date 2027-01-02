@@ -2,10 +2,15 @@ import "@/components/approved-ux.css";
 import "./member-ui.css";
 import "./account-event-controls.css";
 import "./site-polish.css";
+import "./mobile-modern.css";
+import "./reference-mobile.css";
+import "./reference-pages-mobile.css";
+import "./customer-simple-mobile.css";
+import "./customer-unified.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Caveat, Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
@@ -17,16 +22,12 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { Footer, Header } from "@/components/Chrome";
 import { InstallBanner, PwaSetup } from "@/components/InstallApp";
 import { NotificationsProvider } from "@/components/Notifications";
-import { CONFIG } from "@/lib/config";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 
-// Fonts are downloaded at build time and served from our own site (no Google Fonts requests from visitors).
-// Keep the existing brand and hero, with Manrope headings and Inter for readable UI.
-// All four are SIL Open Font License fonts, served locally by Next.js.
-const brand = Plus_Jakarta_Sans({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-brand", display: "swap", preload: false });
-const display = Manrope({ subsets: ["latin"], variable: "--font-display", display: "swap" });
-const body = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-body", display: "swap", preload: false });
-const hand = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-hand", display: "swap", preload: false });
+// The variable faces are downloaded at build time and served by Minglos.
+// Only the primary UI family is preloaded; expressive and editorial accents are on demand.
+const geist = Geist({ subsets: ["latin"], weight: "variable", style: ["normal", "italic"], variable: "--font-geist", display: "swap" });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 // The generated release is shared by every exported HTML page and sw.js.
@@ -37,6 +38,7 @@ const APP_BUILD = (() => {
   } catch { return undefined; } // dev and older test exports do not require a release marker
 })();
 export const metadata: Metadata = {
+  ...(IS_STAGING ? { robots: { index: false, follow: false } } : {}),
   metadataBase: new URL(CONFIG.siteUrl),   // share and canonical links become full https://minglos.in addresses
   title: { default: HOME_TITLE, template: `%s · ${CONFIG.brand}` },
   description: HOME_DESCRIPTION,
@@ -45,12 +47,12 @@ export const metadata: Metadata = {
   openGraph: { ...OPEN_GRAPH, title: HOME_TITLE, description: HOME_DESCRIPTION },
   twitter: { ...TWITTER, title: HOME_TITLE, description: HOME_DESCRIPTION },
   // a real image file: Google shows it next to minglos in search results (it can't use an inline SVG)
-  icons: { icon: [{ url: `${BASE}/favicon.ico?v=2`, sizes: "any" }, { url: `${BASE}/favicon.svg?v=2`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png?v=2`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/favicon-192x192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png?v=3` },
+  icons: { icon: [{ url: `${BASE}/favicon.ico?v=4`, sizes: "any" }, { url: `${BASE}/favicon.svg?v=4`, type: "image/svg+xml" }, { url: `${BASE}/favicon-32x32.png?v=4`, sizes: "32x32", type: "image/png" }, { url: `${BASE}/favicon-192x192.png`, sizes: "192x192", type: "image/png" }], apple: `${BASE}/icons/apple-touch-icon.png?v=4` },
   referrer: "strict-origin-when-cross-origin",
-  manifest: `${BASE}/manifest.webmanifest`,
+  manifest: `${BASE}/manifest.webmanifest?v=4`,
   appleWebApp: { capable: true, title: CONFIG.brand, statusBarStyle: "default" },
 };
-export const viewport: Viewport = { themeColor: "#304404", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-visual" };
+export const viewport: Viewport = { themeColor: "#234a85", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-visual" };
 
 // Content Security Policy: the browser refuses anything not listed here (blocks injected
 // scripts, unknown trackers, framing tricks). GitHub Pages can't send security headers,
@@ -78,7 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const hostPaths = Object.fromEntries(hosts.map(host => [host.id, host.path]));
   const memoryPaths = { [GOURANSH_LIVE_PLAN_REF]: "/past/goransh-live/", ...Object.fromEntries(memories.map(memory => [memory.id, memory.path])) };
   return (
-    <html lang="en" className={`${brand.variable} ${display.variable} ${body.variable} ${hand.variable}`}>
+    <html lang="en" className={geist.variable}>
       <head>
         {APP_BUILD && <meta name="minglos-build" content={APP_BUILD} />}
         {supabase && <link rel="preconnect" href={supabase} crossOrigin="anonymous" />}
@@ -86,18 +88,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
       </head>
       <body>
+        {IS_STAGING && <div role="status" style={{background:"#234a85",color:"#fff",textAlign:"center",padding:"6px 10px",fontSize:12}}>STAGING · Test environment · Test bookings only · Do not transfer money</div>}
         <a className="skip-to-content" href="#main">Skip to content</a>
         <AuthProvider>
           <PublicEventLinks events={eventPaths} hosts={hostPaths} memories={memoryPaths}>
           <AppProvider>
           <NotificationsProvider>
             <SiteAnalytics />
-            <GoogleAnalytics />
+            {!IS_STAGING && <GoogleAnalytics />}
             <Header />
             <main id="main" tabIndex={-1}>{children}</main>
-            <Footer meetupCities={cities.map(({ slug, name }) => ({ slug, name }))} />
-            <PwaSetup />
-            <InstallBanner />
+            <Footer copyrightYear={new Date().getFullYear()} meetupCities={cities.map(({ slug, name }) => ({ slug, name }))} />
+            {!IS_STAGING && <PwaSetup />}
+            {!IS_STAGING && <InstallBanner />}
           </NotificationsProvider>
           </AppProvider>
           </PublicEventLinks>
@@ -106,4 +109,5 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     </html>
   );
 }
+
 

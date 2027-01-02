@@ -1,23 +1,24 @@
 "use client";
 import { responsiveImage } from "@/lib/responsive-images";
-// Site header (nav, city picker, account menu), mobile tab bar, profile nudge and footer.
-import { AnimatePresence, motion } from "framer-motion";
+// Site header (nav, city picker, account menu), mobile tab bar and footer.
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { lockScroll } from "@/lib/scrollLock";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import footerStyles from "./FooterNazar.module.css";
+import { SplitWordmark } from "./ApprovedMinglosUi";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
 import { NotificationOptIn } from "./NotificationOptIn";
-import { NotHost, useHostIdentity, useHostStatus } from "./host/useIsHost";
+import { useHostIdentity, useHostStatus } from "./host/useIsHost";
 import { InviteClaimer } from "./Quests";
 import { useApp } from "./AppProvider";
-import { setupLeft, useAuth } from "./AuthProvider";
+import { useAuth } from "./AuthProvider";
 import { CONFIG } from "@/lib/config";
+import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { cityName } from "@/lib/events";
 import { store } from "@/lib/store";
 import { buzz } from "./fx";
@@ -36,26 +37,37 @@ const LINKS = [
 ];
 
 /** Approved Minglos brand assets, preserving the compact header proportions. */
-export function Logo({ className = "logo", animated = false, onDark = false }: { animated?: boolean; className?: string; onDark?: boolean }) {
+export function Logo({ className = "logo", animated = false }: { animated?: boolean; className?: string }) {
   const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/brand`;
-  const src = `${base}/${onDark ? "primary-olive" : "compact"}.webp`;
-  return <Link prefetch={false} className={`${className} brand-wordmark${onDark ? " brand-footer" : ""}${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
+  const src = `${base}/compact.webp`;
+  return <Link prefetch={false} className={`${className} brand-wordmark${animated ? " brand-animated" : ""}`} href="/" aria-label={`${CONFIG.brand} home`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={src} {...responsiveImage(src, onDark ? "160px" : "108px")} decoding="async" loading={onDark ? "lazy" : "eager"} alt="Minglos" width={onDark ? 160 : 108} height={onDark ? 126 : 44} />
+    {animated ? <SplitWordmark /> : <img src={src} {...responsiveImage(src, "108px")} decoding="async" loading="eager" alt="Minglos" width={108} height={44} />}
   </Link>;
 }
 
 const PIN = "M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
 
-/** Desktop nav: secondary pages grouped under "More" so the bar stays clean. */
+/** One approved customer menu for every breakpoint. Host management stays
+ * role-aware; the account menu retains profile and event-creation shortcuts. */
 const MORE_KEYS = ["past", "games"];
-const MORE = [
-  ["/past/", "📸", "Past nights", "Photo diaries"], ["/games/", "🎲", "Party games", "Decks, Mafia, Undercover…"],
-  ["/hosts/", "🎙️", "Meet the hosts", "Find a host in your city"],
-  ["/guides/", "📖", "Meetup guides", "Tips for your first meetup"], ["/safety/", "💬", "Help & safety", "Support and FAQs"],
-  ["/partners/", "🤝", "For brands & venues", "Host a series, sponsor, partner"], ["/about/", "💬", "How it works", "Safety, payments, rules"],
-] as const;
-function MoreMenu({ active }: { active: string }) {
+function mainMenuItems(hostStatus: ReturnType<typeof useHostStatus>) {
+  return [
+    ["⌂", "Home", "/"],
+    ["◇", "Explore meetups", "/events/"],
+    ["🔥", "Discover", "/swipe/"],
+    ["🎲", "Games", "/games/"],
+    ["📸", "Past experiences", "/past/"],
+    ["✨", hostStatus === "active" ? "Host Dashboard" : "Become an IRL Host", hostStatus === "active" ? HOST_DASHBOARD : "/host/"],
+    ["🛡️", "Help & safety", "/safety/"],
+    ["💬", "Contact support", "/contact/"],
+  ] as const;
+}
+function menuCurrent(path: string | null, href: string) {
+  const target = href.split("?")[0];
+  return !!path && (target === "/" ? path === "/" : path.startsWith(target));
+}
+function MoreMenu({ active, icon = false }: { active: string; icon?: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -63,10 +75,11 @@ function MoreMenu({ active }: { active: string }) {
   const path = usePathname();
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(); }, [open]);
   useEffect(() => { setOpen(false); }, [path]);
-  const on = MORE_KEYS.includes(active) || /^\/(partners|about|hosts|guides|safety)/.test(path ?? "");
+  const items = mainMenuItems(useHostStatus());
+  const on = MORE_KEYS.includes(active) || /^\/(partners|about|hosts|guides|safety|contact)/.test(path ?? "");
   return (
     <div className="more-nav" ref={ref}>
-      <button ref={trigger} type="button" className={on ? "active" : ""} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? "desktop-more" : undefined} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>More <span aria-hidden="true">▾</span></button>
+      <button ref={trigger} type="button" aria-label={icon ? "More" : undefined} className={icon ? "menu-btn" : on ? "active" : ""} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? "desktop-more" : undefined} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>{icon ? <Icon d={I.menu} /> : <>More <span aria-hidden="true">▾</span></>}</button>
       <AnimatePresence>{open && (
         <motion.div ref={menu} id="desktop-more" className="more-pop" role="menu" aria-label="More navigation" onKeyDown={e => {
           const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
@@ -78,7 +91,7 @@ function MoreMenu({ active }: { active: string }) {
           }
           if (e.key === "Tab") { trigger.current?.focus(); setOpen(false); }
         }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
-          {MORE.map(([href, ic, t, s]) => <Link prefetch={false} key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
+          {items.map(([ic, t, href]) => <Link prefetch={false} key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={menuCurrent(path, href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b></div></Link>)}
         </motion.div>
       )}</AnimatePresence>
     </div>
@@ -101,7 +114,7 @@ function activeKey(path: string) {
   const p = path.replace(/\/+$/, "/");
   if (p === "/" ) return "home";
   if (p.startsWith("/event") || p.startsWith("/e/") || p.startsWith("/meetups/")) return "events";
-  if (p.startsWith("/ticket")) return "saved";
+  if (p.startsWith("/ticket") || p.startsWith("/chat/")) return "saved";
   if (p.startsWith("/host/")) return "host";
   if (p.startsWith("/profile") || p.startsWith("/login") || p.startsWith("/admin")) return "me";
   if (p.startsWith("/game")) return "games";
@@ -196,7 +209,7 @@ function CityPicker({ footer = false }: { footer?: boolean }) {
       )}
       {open && createPortal(
         <div className="mg-city-overlay" onClick={e => { if (e.target === e.currentTarget) close(); }}>
-          <div ref={panel} tabIndex={-1} className="mg-city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
+          <div ref={panel} tabIndex={-1} className="mg-city-dialog" data-ui-polish="city-dialog" role="dialog" aria-modal="true" aria-label="Choose your city" onKeyDown={e => {
             if (e.key === "Escape") { keyboardFocus.current = true; e.preventDefault(); close(); }
             if (e.key !== "Tab") return;
             keyboardFocus.current = true;
@@ -242,10 +255,12 @@ function MemberAvatar({ name, photo }: { name?: string | null; photo?: string | 
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const initial = memberInitial(name);
   if (photo && failedPhoto !== photo) return <img src={photo} alt="" decoding="async" onError={() => setFailedPhoto(photo)} />;
-  return initial || <span aria-hidden="true"><MenuIcon name="user" /></span>;
+  return initial ? <span>{initial}</span> : <span aria-hidden="true"><MenuIcon name="user" /></span>;
 }
 
-function AccountSlot() {
+export function AccountSlot({ workspace = false }: { workspace?: boolean } = {}) {
+  const instanceId = useId();
+  const priorityId = workspace ? instanceId : "mg-mobile-priority";
   const { enabled, ready, session, me, logout, loggingOut, team } = useAuth();
   const { toast } = useApp();
   const [open, setOpen] = useState(false);
@@ -267,10 +282,11 @@ function AccountSlot() {
   if (!session) return <Link prefetch={false} className="btn btn-ink btn-sm login-btn" href="/login/" aria-label="Log in or sign up">Log in</Link>;
   const name = me?.display_name || "Your account";
   return (
-    <div ref={ref} style={{ position: "relative" }}>
-      <motion.button ref={trigger} whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 && !notes.unread ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={notes.unread ? `Your account, ${notes.unread} unread notification${notes.unread === 1 ? "" : "s"}` : "Your account"} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>
+    <div ref={ref} className={workspace ? "workspace-account-slot" : undefined} style={{ position: "relative" }}>
+      <motion.button type="button" ref={trigger} whileTap={{ scale: 0.92 }} className={`avatar-btn ${!me || me.avatar_url ? "account-pending" : ""} ${me && me.profile_score < 70 && !notes.unread ? "todo" : ""}`} aria-haspopup="menu" aria-expanded={open} aria-label={notes.unread ? `Your account, ${notes.unread} unread notification${notes.unread === 1 ? "" : "s"}` : "Your account"} aria-describedby={typeof me?.profile_score === "number" && Number.isFinite(me.profile_score) ? priorityId : undefined} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <MemberAvatar name={me?.display_name} photo={me?.avatar_url} />
+        {typeof me?.profile_score === "number" && Number.isFinite(me.profile_score) && <span id={priorityId} className="mg-mobile-priority" title="Booking priority"><small>Priority</small><b>{me.profile_score}%</b></span>}
         {notes.unread > 0 && <span className="avatar-badge" aria-label={`${notes.unread} new notifications`}>{notes.unread > 9 ? "9+" : notes.unread}</span>}
       </motion.button>
       <AnimatePresence>
@@ -305,11 +321,11 @@ function AccountSlot() {
               <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
               <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
               <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
-              {team && <Link href="/admin/" role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
+              {team && <Link href="/admin/" className={path.startsWith("/admin") ? "current" : ""} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
             </div>
             <div className="acct-menu-footer">
               <div className="acct-divider" />
-              <button role="menuitem" className="acct-logout" disabled={loggingOut} onClick={async () => {
+              <button type="button" role="menuitem" className="acct-logout" disabled={loggingOut} onClick={async () => {
                 try {
                   await logout();
                   setOpen(false);
@@ -327,26 +343,7 @@ function AccountSlot() {
   );
 }
 
-function ProfileNudge() {
-  const { session, me } = useAuth();
-  const path = usePathname();
-  const [hidden, setHidden] = useState(true);
-  useEffect(() => { setHidden(store.get("mt-nudge-off", 0) > Date.now()); }, []);
-  const left = setupLeft(me);
-  if (hidden || !session || !me || (!left && me.profile_score >= 70) || /\/(profile|admin|login|swipe|ticket|chat|saved|event)\/?$/.test(path)) return null;
-  const close = () => { store.set("mt-nudge-off", Date.now() + 3 * 864e5); setHidden(true); }; // back in 3 days
-  return (
-    <motion.div className="nudge" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}>
-      <div className="wrap">
-        {left ? <><span>👋 Finish your profile: {4 - left} of 4 done</span><Link className="btn btn-sun btn-sm" href="/profile/?welcome=1">Complete profile →</Link></>
-          : <><span>Profile score {me.profile_score}/100</span><Link className="btn btn-sun btn-sm" href="/profile/">Complete profile →</Link></>}
-        <button type="button" className="nudge-x" onClick={close} aria-label="Hide this reminder">×</button>
-      </div>
-    </motion.div>
-  );
-}
-
-function TabBar({ active }: { active: string }) {
+function TabBar({ active, compact = false }: { active: string; compact?: boolean }) {
   const { session, enabled, ready, team } = useAuth();
   const path = usePathname();
   // keyboard open (a text field focused) → hide the bar instead of letting it float up over the page
@@ -400,7 +397,7 @@ function TabBar({ active }: { active: string }) {
     return () => window.removeEventListener("scroll", scroll);
   }, [path]);
   return (
-    <nav onFocus={() => setReading(false)} className={`tabbar${reading ? " reading" : ""}${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
+    <nav onFocus={() => setReading(false)} className={`tabbar${compact ? " mg-compact-tabs" : ""}${reading ? " reading" : ""}${typing ? " typing" : ""}${tabs.length === 4 ? " tabbar-4" : ""}`} aria-label="Main (mobile)">
       {tabs.map((t) => {
         const on = active === t.key;
         if (t.key === "me" && session && team) return <MobileAdminInbox key={session.user.id} main={team.is_super} icon={<Icon d={t.d} />} />;
@@ -412,59 +409,68 @@ function TabBar({ active }: { active: string }) {
           </Link>
         );
       })}
+      {compact && <MobileMenu compact />}
     </nav>
   );
 }
 
 /** Phone menu (☰): everything that isn't in the tab bar. */
-function MobileMenu() {
+function MobileMenu({ compact = false, hideOnPhone = false, headerTrigger = false }: { compact?: boolean; hideOnPhone?: boolean; headerTrigger?: boolean }) {
   const [open, setOpen] = useState(false);
-  const host = useHostIdentity(); const hostSt = host?.status; const isHost = hostSt === "active";
-  const hostProfileHref = host ? ownHostProfileHref(host) : null;
+  const reduce = useReducedMotion();
+  const hostStatus = useHostStatus();
   const [mounted, setMounted] = useState(false);
   const path = usePathname();
   useEffect(() => { setMounted(true); }, []);
   useEffect(() => { setOpen(false); }, [path]);
+  // A portal must close if its trigger disappears across a phone/tablet resize.
+  useEffect(() => {
+    if (!compact && !hideOnPhone) return;
+    const phone = matchMedia("(max-width: 767px)");
+    const sync = () => { if (compact !== phone.matches) setOpen(false); };
+    sync();
+    phone.addEventListener("change", sync);
+    return () => phone.removeEventListener("change", sync);
+  }, [compact, hideOnPhone]);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
     const unlock = lockScroll();
     panel.current?.querySelector<HTMLElement>("button")?.focus();
-    return () => { unlock(); trigger.current?.focus({ preventScroll: true }); };
-  }, [open]);
-  const items = [
-    ...(isHost ? [["🎙️", "Host Dashboard", "Manage your events", HOST_DASHBOARD], ...(hostProfileHref ? [["👤", "My Host Profile", "View your public host profile", hostProfileHref]] : []), ["＋", "Create an Event", "Propose your next event", HOST_CREATE]] : []),
-    ["🔥", "Discover", "Swipe through plans", "/swipe/"], ["🎲", "Party games", "Decks, Mafia, Undercover…", "/games/"],
-    ["📸", "Past nights", "Photos and stories", "/past/"],
-    ["🎙️", "Meet the hosts", "Find a host in your city", "/hosts/"],
-    ["📖", "Meetup guides", "Tips for your first meetup", "/guides/"],
-    ["💬", "Help & safety", "Support and FAQs", "/safety/"],
-    ...(!isHost && hostSt !== undefined ? [hostSt === "none" ? ["✨", "Host a meetup", "Join the host waiting list", "/host/"] : ["🎙️", "Host Dashboard", "Your host status", "/host/"]] : []),
-    ["💬", "How it works", "Safety, payments, rules", "/about/"], ["🤝", "Brands & venues", "Partner with us", "/partners/"],
-  ];
+    return () => {
+      unlock();
+      const button = trigger.current;
+      if (button?.getClientRects().length) button.focus({ preventScroll: true });
+      else if (compact) requestAnimationFrame(() => {
+        // The phone trigger may disappear after resizing or a role/route change.
+        const fallback = [...document.querySelectorAll<HTMLElement>(".site-header .menu-btn,.site-header .logo")].find(el => el.getClientRects().length);
+        if (document.activeElement === document.body || !document.activeElement?.isConnected) fallback?.focus({ preventScroll: true });
+      });
+    };
+  }, [open, compact]);
+  const items = mainMenuItems(hostStatus);
   return (
     <>
-      <button ref={trigger} className="menu-btn" aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen((o) => !o); buzz(); }}><Icon d={I.menu} /></button>
+      <button ref={trigger} type="button" className={compact && !headerTrigger ? "mg-floating-menu" : "menu-btn"} aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen((o) => !o); buzz(); }}><Icon d={I.menu} />{compact && !headerTrigger && <b>Menu</b>}</button>
       {mounted && createPortal(<AnimatePresence>
         {open && (
-          <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
-            <motion.nav ref={panel} className="sheet mg-menu-sheet" role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()} onKeyDown={e => {
+          <motion.div className={`sheet-bg${compact ? " mg-floating-menu-overlay" : ""}`} initial={compact && reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={compact && reduce ? { duration: 0 } : undefined} onClick={() => setOpen(false)}>
+            <motion.nav ref={panel} className={`sheet mg-menu-sheet${compact ? " mg-floating-menu-panel" : ""}`} role="dialog" aria-modal="true" aria-label="More" onClick={(e) => e.stopPropagation()} onKeyDown={e => {
               if (e.key === "Escape") { e.preventDefault(); setOpen(false); return; }
               if (e.key !== "Tab") return;
               const items = Array.from(panel.current?.querySelectorAll<HTMLElement>('a[href],button:not([disabled])') ?? []);
               if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1)?.focus(); }
               else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0]?.focus(); }
             }}
-              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 36 }}
+              initial={compact && reduce ? false : { y: compact ? 12 : "100%", ...(compact ? { opacity: 0, scale: .98 } : {}) }} animate={{ y: 0, ...(compact ? { opacity: 1, scale: 1 } : {}) }} exit={{ y: compact ? 12 : "100%", ...(compact ? { opacity: 0, scale: .98 } : {}) }} transition={compact ? { duration: reduce ? 0 : .18 } : { type: "spring", stiffness: 380, damping: 36 }}
               >
-              <span className="sheet-grab" aria-hidden="true" /><button type="button" className="btn btn-white btn-sm mg-menu-close" onClick={() => setOpen(false)}>Close menu</button>
-              {items.map(([em, t, sub, href], i) => (
-                <motion.div key={href} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.018 * Math.min(i, 5) }}>
-                  <Link prefetch={false} href={href} className="sheet-item" aria-current={path?.startsWith(href) ? "page" : undefined} onClick={() => setOpen(false)}><span aria-hidden="true">{em}</span><b>{t}<small>{sub}</small></b><i aria-hidden="true">→</i></Link>
+              {compact ? <div className="mg-floating-menu-heading"><strong>Minglos</strong><button type="button" className="mg-menu-close" onClick={() => setOpen(false)} aria-label="Close menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div> : <><span className="sheet-grab" aria-hidden="true" /><button type="button" className="btn btn-white btn-sm mg-menu-close" onClick={() => setOpen(false)}>Close menu</button></>}
+              {items.map(([em, t, href], i) => (
+                <motion.div key={href} initial={compact ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={compact ? { duration: 0 } : { delay: 0.018 * Math.min(i, 5) }}>
+                  <Link prefetch={false} href={href} className="sheet-item" aria-current={menuCurrent(path, href) ? "page" : undefined} onClick={() => setOpen(false)}>{!compact && <span aria-hidden="true">{em}</span>}<b>{t}</b><i aria-hidden="true">{compact ? "›" : "→"}</i></Link>
                 </motion.div>
               ))}
-              <InstallMenuItem />
             </motion.nav>
           </motion.div>
         )}
@@ -593,11 +599,92 @@ function usePageStart(path: string) {
   }, [path]);
 }
 
+/** Homepage-only glass navigation. Keep actual location separate from hover/focus
+ * so the sliding highlight does not change aria-current or the link destinations. */
+function HomeGlassNav({ hostSt }: { hostSt: ReturnType<typeof useHostStatus> }) {
+  const path = usePathname();
+  const home = path === "/";
+  const [section, setLocation] = useState("#deck");
+  const [hover, setHover] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  const [box, setBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  useEffect(() => {
+    const sync = () => setLocation(window.location.hash === "#around-city" ? "#around-city" : "#deck");
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, [home]);
+  const items = [
+    ["#deck", "Plans"], ["/swipe/", "Discover"], ["#around-city", "Things to do"],
+    ["/games/", "Games"], ["/guides/", "Guides"], ["/partners/", "Partner"],
+    [hostSt === "active" ? HOST_DASHBOARD : "/host/", hostSt === "active" ? "Host Dashboard" : "Host"],
+    ["/about/", "About"],
+  ];
+  const location = home ? section : items.find(([href]) =>
+    !href.startsWith("#") && path.split("/")[1] === href.split("/")[1]
+  )?.[0];
+  const preview = hover ?? focus;
+  const highlighted = items.some(([href]) => href === preview) ? preview : location;
+  useLayoutEffect(() => {
+    const bar = nav.current;
+    const link = bar?.querySelector<HTMLElement>("[data-glass-active]");
+    if (!bar || !link) { setBox(null); return; }
+    const measure = () => {
+      const next = { x: link.offsetLeft, y: link.offsetTop, width: link.offsetWidth, height: link.offsetHeight };
+      setBox(prev => prev && Object.keys(next).every(key => prev[key as keyof typeof next] === next[key as keyof typeof next]) ? prev : next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    bar.querySelectorAll("a").forEach(item => observer.observe(item));
+    return () => observer.disconnect();
+  }, [highlighted, hostSt]);
+  return <nav ref={nav} className="nav-links" aria-label="Main" data-glass-ready={box ? "" : undefined}
+    onPointerLeave={() => setHover(null)}
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocus(null); }}>
+    {box && <span aria-hidden="true" className="home-nav-glass"
+      style={{ width: box.width, height: box.height, transform: `translate3d(${box.x}px,${box.y}px,0)` }} />}
+    {items.map(([href, label]) => <Link key={href} href={!home && href.startsWith("#") ? "/" + href : href}
+      aria-current={href === location ? href === "#around-city" ? "location" : "page" : undefined}
+      data-glass-active={href === highlighted ? "" : undefined}
+      onPointerEnter={e => { if (e.pointerType === "mouse") { setFocus(null); setHover(href); } }}
+      onFocus={e => {
+        const keyboard = e.currentTarget.matches(":focus-visible");
+        if (keyboard) setHover(null);
+        setFocus(keyboard ? href : null);
+      }}
+      onClick={() => { if (home && href.startsWith("#")) setLocation(href); }}>
+      <span className="home-nav-label">{label}</span>
+    </Link>)}
+  </nav>;
+}
+
 export function Header() {
   const path = usePathname();
   usePageStart(path);
   const active = activeKey(path);
+  const home = path === "/";
+  // One chrome for every role; authorization remains in the workspace and Account.
+  const customerUi = true;
+  const customerTheme = path?.split("/")[1] || "home";
   const hostSt = useHostStatus();
+  const compact = !/^\/(login|ticket)(?:\/|$)/.test(path ?? "");
+  // Render the approved desktop navigation from the first paint. Phone CSS hides
+  // desktop-only controls until the layout effect resolves the viewport.
+  const [desktop, setDesktop] = useState(true);
+  useLayoutEffect(() => {
+    const query = matchMedia("(min-width: 821px)");
+    const update = () => setDesktop(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const glass = home || desktop;
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 8);
@@ -606,10 +693,10 @@ export function Header() {
   }, []);
   return (
     <>
-      <header className={`site-header ${scrolled ? "scrolled" : path === "/" ? "on-hero" : ""}`}>
+      <header data-customer-theme={customerTheme} data-customer-ui={customerUi ? "" : undefined} className={`site-header ${glass && !home ? "mg-desktop-glass" : ""} ${compact ? "mg-compact-header" : ""} ${home ? "home-header" : ""} ${scrolled ? "scrolled" : home ? "on-hero" : ""}`}>
         <div className="wrap nav">
           <Logo animated />
-          <nav className="nav-links" aria-label="Main">
+          {glass ? <HomeGlassNav hostSt={hostSt} /> : <nav className="nav-links" aria-label="Main">
             {LINKS.filter((l) => !MORE_KEYS.includes(l.key)).map((l) => (
               <Link prefetch={false} scroll={false} key={l.key} href={l.key === "host" && hostSt === "active" ? HOST_DASHBOARD : l.href} className={active === l.key ? "active" : ""} aria-current={active === l.key ? "page" : undefined} style={{ position: "relative" }}>
                 {active === l.key && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
@@ -617,113 +704,65 @@ export function Header() {
               </Link>
             ))}
             <MoreMenu active={active} />
-          </nav>
-          <div className="nav-right">{!(path ?? "").startsWith("/admin") && <CityPicker />}<div className="mg-account-slot"><AccountSlot /></div><MobileMenu /></div>
+          </nav>}
+          <div className="nav-right">
+            {!(path ?? "").startsWith("/admin") && <CityPicker />}
+            {glass && <Link prefetch={false} href="/saved/" aria-current={active === "saved" ? "page" : undefined} className="home-plans"><Icon d={I.plans} />My plans</Link>}
+            <div className="mg-account-slot"><AccountSlot /></div>
+            {glass && desktop ? <MoreMenu active={active} icon /> : <MobileMenu hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />}
+          </div>
         </div>
       </header>
-      <ProfileNudge />
       <NotificationOptIn />
-      {!/^\/(login|ticket)\/?$/.test(path ?? "") && <TabBar active={active} />}
+      {!/^\/(login|ticket)\/?$/.test(path ?? "") && <TabBar active={active} compact={compact} />}
       <InviteClaimer />
     </>
   );
 }
 
-const NAZAR_SURPRISES = [
-  { title: "Touch me and you’ll stay single. 🌶️", detail: "Just kidding. Go say hello at a meetup!" },
-  { title: "Drop me and you owe me ₹30. 🍋", detail: "Have you seen lemon prices lately? Keep the receipt." },
-  { title: "Bad luck’s gone. Time to make plans!", detail: "Stay home again and even the lemon will judge you. 🍋" },
-  { title: "I’ll handle the bad luck. You make the first move. 👀", detail: "Just say hello. Let the tea do the rest." },
-  { title: "Easy! I’m a lemon, not a maraca. 🪇", detail: "Save some energy for the weekend." },
-];
-
-function FooterNazar() {
-  const { showPlanReaction } = useApp();
-  const pendulum = useRef<HTMLDivElement>(null);
-  const swing = useRef<Animation | null>(null);
-  const previousIndex = useRef<number | null>(null);
-
-  function nudge() {
-    const previous = previousIndex.current;
-    const option = Math.floor(Math.random() * (previous === null ? NAZAR_SURPRISES.length : NAZAR_SURPRISES.length - 1));
-    const index = previous !== null && option >= previous ? option + 1 : option;
-    previousIndex.current = index;
-    showPlanReaction({ kind: "nazar", ...NAZAR_SURPRISES[index] });
-    const charm = pendulum.current;
-    if (!charm?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    swing.current?.cancel();
-    swing.current = charm.animate(
-      [
-        { transform: "rotate(0deg)" },
-        { transform: "rotate(var(--tap-angle))", offset: .24 },
-        { transform: "rotate(calc(var(--tap-angle) * -.7))", offset: .56 },
-        { transform: "rotate(calc(var(--tap-angle) * .36))", offset: .8 },
-        { transform: "rotate(0deg)" },
-      ],
-      { duration: 1400, easing: "ease-in-out", composite: "add" },
-    );
-  }
-
-  return <div className={footerStyles.nazar}>
-    <div className={footerStyles.pendulum} ref={pendulum} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={footerStyles.art} src={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp"} {...responsiveImage((process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/images/nimbu-mirchi.webp", "96px")} width={312} height={510} alt="" loading="lazy" />
-    </div>
-    <button className={footerStyles.charm} type="button" onClick={nudge} aria-label="Swing the lemon and chili charm" aria-haspopup="dialog" />
-  </div>;
-}
-
-export function Footer({ meetupCities = [] }: { meetupCities?: { slug: string; name: string }[] }) {
-  const { city, ready } = useApp();
-  return <FooterContent city={city} ready={ready} meetupCities={meetupCities} />;
-}
-
-const FooterContent = memo(function FooterContent({ city, ready, meetupCities }: {
-  city: string; ready: boolean; meetupCities: { slug: string; name: string }[];
-}) {
-  const localMeetupCity = meetupCities.find(item => item.slug === city);
-  const explore = <><Link prefetch={false} href="/events/?when=weekend">This weekend</Link>{ready && city && <Link prefetch={false} href={localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/"}>Meetups in {localMeetupCity?.name ?? cityName(city)}</Link>}<CityPicker footer /><Link prefetch={false} href="/swipe/">Discover by swiping</Link><Link prefetch={false} href="/past/">Past experiences</Link><Link prefetch={false} href="/hosts/">Meet the hosts</Link></>;
-  const games = <><Link prefetch={false} href="/games/" className="foot-more">Browse all games →</Link><Link prefetch={false} href="/play/">Online rooms</Link><Link prefetch={false} href="/santa/">Secret Santa</Link></>;
-  const help = <><Link prefetch={false} href="/safety/#report">Report someone</Link><Link prefetch={false} href="/safety/#faq">Common questions</Link><Link prefetch={false} href="/about/">How it works</Link><Link prefetch={false} href="/guides/">Meetup guides</Link></>;
-  const communityInvite = CONFIG.whatsappCommunity && CONFIG.whatsappCommunity.replace(/\/+$/, "") !== "https://chat.whatsapp.com";
-  const brand = <><NotHost><Link prefetch={false} href="/host/">Become an IRL creator ↗</Link></NotHost><Link prefetch={false} href="/merch/">Merch · Drop 01</Link><Link prefetch={false} href="/partners/">For brands &amp; venues</Link><a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>{communityInvite ? <a href={CONFIG.whatsappCommunity} target="_blank" rel="noopener noreferrer">WhatsApp community</a> : <span className="foot-soon">WhatsApp community <small>Coming soon</small></span>}<a className={footerStyles.email} href={`mailto:${CONFIG.email}`}>{CONFIG.email}</a></>;
+export function Footer({ copyrightYear }: { meetupCities?: { slug: string; name: string }[]; copyrightYear: number }) {
+  const whatsapp = /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? whatsappDraftLink("Hi Minglos team, I need help with:", CONFIG.whatsapp) : null;
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   return (
-    <footer className={`site-footer ${footerStyles.footer}`}>
-      {/* Two green wave layers over the page surface, with no white separator. */}
-      <svg className="foot-wave" viewBox="0 0 1440 170" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 65C34 87 86 107 166 111C326 119 430 39 596 23C752 9 856 57 1008 87C1176 119 1318 103 1440 47V170H0Z" fill="#9DAA78" />
-        <path d="M0 78C34 100 86 120 166 124C326 132 430 52 596 36C752 22 856 70 1008 100C1176 132 1318 116 1440 60V170H0Z" fill="var(--olive)" />
-      </svg>
+    <footer className={`site-footer ${footerStyles.footer}`} data-footer-version="compact">
       <div className="wrap">
-        <div className={footerStyles.linkArea}>
+        <p className={footerStyles.tagline} aria-hidden="true">See you at the table.</p>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
-          <div><Logo onDark /><p>{CONFIG.tagline}</p>
-            <nav className={footerStyles.shortcuts} aria-label="Meetup shortcuts">
-              <Link prefetch={false} href="/events/">Find a meetup</Link>
-              <Link prefetch={false} href="/saved/">Your plans &amp; passes</Link>
-            </nav>
+          <div className={footerStyles.brandPanel}>
+            <Link href="/" prefetch={false} className={footerStyles.brandLink} aria-label="Minglos home">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={footerStyles.brandMark} src={base + "/images/brand/compact.webp"} width={108} height={44} loading="lazy" decoding="async" alt="" />
+            </Link>
+            <p>Small, in-person meetups to meet new people. Come on your own and find your people.</p>
           </div>
-          <div><h2 className="foot-heading">Explore</h2>{explore}</div>
-          <div><h2 className="foot-heading">Help</h2><Link prefetch={false} href="/contact/">Contact support</Link><Link prefetch={false} href="/delivery/">Event pass delivery</Link><Link prefetch={false} href="/safety/">Help &amp; safety</Link>{help}</div>
-          <div><h2 className="foot-heading">Games</h2>{games}</div>
-          <div><h2 className="foot-heading">{CONFIG.brand}</h2>{brand}</div>
+          <div className={footerStyles.group}><h2 className="foot-heading">Explore</h2>
+            <Link prefetch={false} href="/events/">Explore plans</Link>
+            <Link prefetch={false} href="/past/">Past experiences</Link>
+            <Link prefetch={false} href="/games/">Games</Link>
+            <Link prefetch={false} href="/meetups/">City guides</Link>
+          </div>
+          <div className={footerStyles.group}><h2 className="foot-heading">Minglos</h2>
+            <Link prefetch={false} href="/about/">About us</Link>
+            <Link prefetch={false} href="/host/">Become an IRL host</Link>
+            <Link prefetch={false} href="/partners/">Partner with us</Link>
+          </div>
+          <div className={`${footerStyles.group} ${footerStyles.support}`}><h2 className="foot-heading">Support</h2>
+            <Link prefetch={false} href="/contact/">Contact &amp; business details</Link>
+            <a href={`mailto:${CONFIG.email}`}>Email us</a>
+            {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp us</a>}
+            <Link prefetch={false} href="/safety/">Safety</Link>
+            <a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>
+          </div>
         </div>
-        <motion.div className="wordmark" aria-hidden="true" initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }}>
-          come solo<i>.</i>
-        </motion.div>
+        <div className="foot-bottom">
+          <span>© {copyrightYear} Minglos.</span>
+          <nav className={footerStyles.legal} aria-label="Legal">
+            <Link prefetch={false} href="/privacy/">Privacy</Link>
+            <Link prefetch={false} href="/terms/">Terms</Link>
+            <Link prefetch={false} href="/refunds/">Refunds</Link>
+          </nav>
         </div>
-        <div className="foot-bottom"><span>© {new Date().getFullYear()} {CONFIG.brand}. Minglos is operated by AKASH.</span><span className={footerStyles.legal}>
-          <Link prefetch={false} href="/terms/">Terms</Link>
-          <Link prefetch={false} href="/privacy/">Privacy</Link>
-          <Link prefetch={false} href="/refunds/">Cancellation &amp; refunds</Link>
-          <Link prefetch={false} href="/safety/#contact">Contact</Link>
-          <button type="button" onClick={() => {
-            document.getElementById("main")?.focus({ preventScroll: true });
-            window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-          }}>Back to top ↑</button>
-        </span></div>
       </div>
-      <FooterNazar />
     </footer>
   );
-});
+}

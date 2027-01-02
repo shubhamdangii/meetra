@@ -3,8 +3,8 @@
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start;
 }
 .your-plans .yp-history .plan-row.is-past {
-  padding:18px; border:1px solid #dce4cf; border-radius:21px;
-  background:white; box-shadow:0 4px 14px #3044040a; min-width:0;
+  padding:18px; border:1px solid #dce4ef; border-radius:21px;
+  background:white; box-shadow:0 4px 14px #234a850a; min-width:0;
 }
 .yp-history .history-link { display:block; color:var(--ink); text-decoration:none; border-radius:10px; }
 .yp-history .history-meta,.yp-history .history-body {
@@ -12,12 +12,12 @@
 }
 .yp-history .history-meta {
   flex-wrap:wrap; gap:6px 10px; padding-bottom:11px; margin-bottom:14px;
-  border-bottom:1px solid #e8edde; font-size:13px; font-weight:700; color:#526041;
+  border-bottom:1px solid #edf5ff; font-size:13px; font-weight:700; color:#234a85;
   font-variant-numeric:tabular-nums;
 }
 .yp-history .history-badge {
   padding:5px 10px; font-size:12px; line-height:1.35; border-radius:16px;
-  background:#f2f3ef; color:#545a4e; overflow-wrap:anywhere;
+  background:#f2f3ef; color:#234a85; overflow-wrap:anywhere;
 }
 .yp-history .history-badge.checked { color:#175833; background:#e1f5e6; }
 .yp-history .history-badge.checked::before { content:"✓ "; }
@@ -26,10 +26,10 @@
 }
 .yp-history .history-copy {
   flex:1; min-width:0; display:grid; gap:3px; overflow-wrap:anywhere;
-  font-size:13px; line-height:1.4; color:#54643d;
+  font-size:13px; line-height:1.4; color:#234a85;
 }
 .yp-history .history-copy b { font-size:20px; line-height:1.22; letter-spacing:-.025em; color:var(--ink); margin-bottom:2px; }
-.yp-history .history-chevron { font-size:24px; color:#506433; }
+.yp-history .history-chevron { font-size:24px; color:#234a85; }
 .yp-history .history-link:focus-visible { outline:3px solid var(--olive); outline-offset:4px; }
 .yp-history .history-photos,.yp-history .attended-photo-skeleton {
   display:flex; gap:7px; margin-top:12px;
@@ -39,7 +39,7 @@
   border:0; padding:0; border-radius:11px; background-color:var(--sage);
 }
 .yp-history .history-photos img { width:100%; height:100%; display:block; object-fit:cover; }
-.yp-history .history-photos span { position:absolute; inset:0; display:grid; place-items:center; background:#172109a8; color:white; font-weight:750; }
+.yp-history .history-photos span { position:absolute; inset:0; display:grid; place-items:center; background:#153457a8; color:white; font-weight:750; }
 .your-plans .yp-history .yp-actions:empty { display:none; }
 .your-plans .yp-history .attended-no-photos { margin:10px 0 0; font-size:12px; }
 .your-plans .yp-history :is(.rate-box,.rate-done) { padding:12px; border:0; border-radius:14px; background:#f5f8ef; overflow-wrap:anywhere; }
@@ -64,4 +64,226 @@
 @media(max-width:370px) {
   .yp-history .history-chevron { display:none; }
   .yp-history .history-copy { font-size:12px; }
+}
+
+/* Your Plans only: same calm navy/white system as Explore and Event Details.
+   Preserve the shared navigation, forms, ticket route and all backend controls. */
+#main .simple-plans {
+  --yp-ink:#153457; --yp-blue:#204780; --yp-line:#d5e2f1;
+  --yp-soft:#edf4fd; --yp-secondary:#395a7d;
+  width:100%; max-width:1000px; margin-inline:auto; padding:16px 16px 36px;
+  color:var(--yp-ink);
+}
+#main .simple-plans > section[hidden] {display:none!important}
+#main .simple-plans .yp-heading {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:12px; margin:0 0 18px; padding:0;
+}
+#main .simple-plans .yp-heading h1 {
+  margin:0; color:var(--yp-ink); font-size:clamp(26px,4vw,40px); line-height:1.15;
+  letter-spacing:-.035em; text-wrap:balance;
+}
+#main .simple-plans .yp-utilities {display:flex; flex-wrap:wrap; gap:8px; min-width:0}
+#main .simple-plans .yp-utilities:empty {display:none}
+#main .simple-plans .yp-tabs {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px;
+  border:0; background:none; padding:0 0 16px; margin:0 0 18px;
+  border-bottom:1px solid var(--yp-line);
+}
+#main .simple-plans .yp-primary-tabs {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; flex:1; min-width:0;
+}
+#main .simple-plans .yp-tabs button {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:5px;
+  min-width:0; min-height:46px; padding:8px 6px; border:1px solid var(--yp-line);
+  border-radius:11px; font-size:clamp(12px,2.9vw,15px); line-height:1.2;
+  font-weight:700; color:var(--yp-blue); background:#fff; white-space:normal;
+  box-shadow:none; text-align:center; letter-spacing:0;
+}
+#main .simple-plans .yp-tabs button span {
+  display:inline-grid; place-items:center; flex-shrink:0; min-width:18px;
+  padding:2px 4px; border-radius:10px; background:var(--yp-soft);
+  font-size:10px; line-height:1.2; color:var(--yp-blue); font-variant-numeric:tabular-nums;
+}
+#main .simple-plans .yp-tabs button[aria-pressed="true"] {
+  background:var(--yp-blue); border-color:var(--yp-blue); color:white;
+}
+#main .simple-plans .yp-tabs button[aria-pressed="true"] span {background:#fff;color:var(--yp-blue)}
+#main .simple-plans .yp-tabs .yp-saved-shortcut {margin-left:auto; padding-inline:14px; border-radius:12px}
+#main .simple-plans .yp-load-error {padding:12px; border:1px solid #e3aeb1; border-radius:12px;color:#8b2730}
+#main .simple-plans .yp-section {margin:0 0 24px}
+#main .simple-plans .yp-section-head {
+  display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
+  gap:5px 12px; margin:0 0 12px; padding:0; border:0;
+}
+#main .simple-plans .yp-section-head h2 {font-size:clamp(17px,2.3vw,22px);margin:0;color:var(--yp-ink)}
+#main .simple-plans .yp-section-head span {font-size:13px; color:var(--yp-secondary)}
+#main .simple-plans .plan-list, #main .simple-plans .yp-history .plan-list.past {
+  display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:12px;
+}
+#main .simple-plans .plan-row, #main .simple-plans .yp-history .plan-row.is-past {
+  min-width:0; padding:14px; margin:0; border:1px solid var(--yp-line);
+  border-radius:16px; background:#fff; box-shadow:0 3px 12px #15345708;
+  overflow:hidden;
+}
+#main .simple-plans .plan-row:has(.yp-amber), #main .simple-plans .plan-row:has(.yp-green) {
+  border-inline-start:1px solid var(--yp-line);
+}
+#main .simple-plans .yp-simple-header {
+  display:grid; grid-template-columns:76px minmax(0,1fr) auto; align-items:start;
+  gap:12px; padding:0; margin:0; color:var(--yp-ink); text-decoration:none;
+}
+#main .simple-plans .yp-simple-header .plan-thumb.poster {
+  width:100%; height:auto; aspect-ratio:1; border-radius:12px; margin:0;
+  object-fit:cover; flex:none; filter:none; opacity:1;
+}
+#main .simple-plans .plan-txt {
+  min-width:0; display:flex; flex-direction:column; gap:4px; overflow-wrap:anywhere;
+}
+#main .simple-plans .plan-txt b {
+  font-size:clamp(17px,2.1vw,21px); color:var(--yp-ink); font-weight:750; line-height:1.2; letter-spacing:-.025em;
+}
+#main .simple-plans .plan-txt small {font-size:13px; line-height:1.35; color:var(--yp-secondary)}
+#main .simple-plans .plan-txt [data-plan-availability] {font-weight:650}
+#main .simple-plans .yp-date {font-variant-numeric:tabular-nums}
+#main .simple-plans .yp-chevron {color:var(--yp-blue);font-size:24px;line-height:1}
+#main .simple-plans .plan-status {
+  min-width:0; max-width:100%; margin:4px 0 0; padding:5px 9px;
+  align-self:flex-start; border-radius:999px; font-size:12px; line-height:1.3; overflow-wrap:anywhere;
+}
+#main .simple-plans .plan-status.yp-green {background:#e7f5ed;border-color:#bedfca;color:#185d3a}
+#main .simple-plans .plan-status.yp-amber {background:#fff2d9;border-color:#eed5a4;color:#805015}
+#main .simple-plans .plan-status.yp-neutral {background:var(--yp-soft);border-color:var(--yp-line);color:var(--yp-blue)}
+#main .simple-plans .plan-acts {
+  display:flex; flex-direction:column; gap:10px; padding:12px 0 0; margin:12px 0 0;
+  border-top:1px solid var(--yp-line);
+}
+#main .simple-plans .yp-actions, #main .simple-plans .plan-btns, #main .simple-plans .plan-guest-actions {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:0; margin:10px 0 0;
+}
+#main .simple-plans .plan-acts .yp-actions, #main .simple-plans .plan-acts .plan-btns {margin:0}
+#main .simple-plans .yp-actions:empty {display:none}
+#main .simple-plans .plan-list .btn, #main .simple-plans .yp-utilities .btn, #main .simple-plans .empty .btn {
+  min-width:0; min-height:44px; max-width:100%; height:auto;
+  padding:9px 13px; white-space:normal; overflow-wrap:anywhere;
+  border-radius:11px; box-shadow:none; font-size:13px; line-height:1.3;
+}
+#main .simple-plans :is(.yp-actions,.yp-utilities,.plan-btns,.empty) .btn-white {
+  color:var(--yp-blue); border-color:var(--yp-line); background:white;
+}
+#main .simple-plans :is(.yp-actions,.empty) :is(.btn-ink,.btn-sun) {
+  background:var(--yp-blue); border-color:var(--yp-blue); color:white;
+}
+#main .simple-plans .plan-note {
+  padding:0; margin:10px 0; color:var(--yp-secondary); line-height:1.5; font-size:14px; overflow-wrap:anywhere;
+}
+#main .simple-plans .paid-tag {margin:12px 0 0; white-space:normal; overflow-wrap:anywhere}
+#main .simple-plans .plan-cancel {
+  min-height:44px; margin:8px 0 0; padding:6px 0; text-align:left; line-height:1.3;
+  color:#8d2931; text-decoration:underline; text-underline-offset:3px;
+}
+#main .simple-plans .yp-details {
+  min-width:0; padding:0; margin:8px 0 0; border:0; border-top:1px solid var(--yp-line); background:white;
+}
+#main .simple-plans .yp-details summary {
+  min-height:44px; display:list-item; cursor:pointer; padding:12px 0;
+  color:var(--yp-blue); font-weight:700; font-size:14px;
+}
+#main .simple-plans .yp-details:not([open]) > :not(summary) {display:none}
+#main .simple-plans .yp-details .drop {max-width:100%;border-radius:10px;white-space:normal;overflow-wrap:anywhere}
+#main .simple-plans .yp-invite {margin-top:16px}
+#main .simple-plans .booking-journey {
+  border:0; border-top:1px solid var(--yp-line); padding:12px 0 0; margin:12px 0 0;
+}
+#main .simple-plans .yp-progress .booking-journey {border:0;margin:0;padding:5px 0 12px}
+#main .simple-plans .booking-journey h3 {color:var(--yp-ink);font-size:13px}
+#main .simple-plans .booking-journey li {color:var(--yp-secondary);font-size:11px;overflow-wrap:anywhere}
+#main .simple-plans .booking-journey li[data-state="done"] .journey-dot {background:var(--yp-blue);border-color:var(--yp-blue);color:white}
+#main .simple-plans .booking-journey li[data-state="done"]::after {background:var(--yp-blue)}
+#main .simple-plans .booking-journey li[data-state="current"] .journey-dot {background:var(--yp-soft);color:var(--yp-blue);border-color:var(--yp-blue)}
+#main .simple-plans .booking-journey li[data-state="current"] {color:var(--yp-blue)}
+#main .simple-plans .booking-journey small {color:var(--yp-secondary)}
+#main .simple-plans .yp-history .history-meta {color:var(--yp-secondary);border-color:var(--yp-line);margin-bottom:10px}
+#main .simple-plans .yp-history .history-copy {color:var(--yp-secondary)}
+#main .simple-plans .yp-history .history-copy b {color:var(--yp-ink)}
+#main .simple-plans .yp-history .history-badge {background:var(--yp-soft);color:var(--yp-blue)}
+#main .simple-plans .yp-history .history-badge.checked {background:#e7f5ed;color:#185d3a}
+#main .simple-plans .yp-history :is(.rate-box,.rate-done) {background:var(--yp-soft);color:var(--yp-ink);margin-top:12px}
+#main .simple-plans .yp-history > section[aria-label="Your private event photos"] {margin-bottom:20px}
+#main .simple-plans .yp-history .history-chevron {color:var(--yp-blue)}
+#main .simple-plans .empty {
+  padding:26px 16px; border:1px solid var(--yp-line); background:white; box-shadow:none;
+  border-radius:16px; color:var(--yp-secondary); text-align:center;
+}
+#main .simple-plans .empty::before {content:none; display:none}
+#main .simple-plans .empty b {color:var(--yp-ink)}
+#main .simple-plans .plan-guest-actions {justify-content:center}
+#main .simple-plans .plan-guest-actions .btn {margin-top:0!important}
+#main .simple-plans :is(a,button,summary):focus-visible {outline:3px solid #5186ce;outline-offset:3px}
+@media(max-width:600px) {
+  #main .simple-plans .yp-primary-tabs {flex:0 0 100%;width:100%}
+  #main .simple-plans .yp-tabs .yp-saved-shortcut {min-height:44px}
+}
+@media(max-width:370px) {
+  #main .simple-plans {padding-inline:12px}
+  #main .simple-plans .plan-row, #main .simple-plans .yp-history .plan-row.is-past {padding:12px}
+  #main .simple-plans .yp-simple-header {grid-template-columns:62px minmax(0,1fr);gap:10px}
+  #main .simple-plans .yp-chevron {display:none}
+}
+@media(min-width:768px) {
+  #main .simple-plans {padding:24px 24px 48px}
+  #main .simple-plans .plan-row, #main .simple-plans .yp-history .plan-row.is-past {padding:18px}
+  #main .simple-plans .yp-simple-header {grid-template-columns:96px minmax(0,1fr) auto;gap:16px}
+  #main .simple-plans .yp-tabs {gap:16px}
+  #main .simple-plans .yp-primary-tabs {max-width:600px}
+  #main .simple-plans .yp-tabs button {font-size:15px}
+  #main .simple-plans .plan-list {gap:16px}
+}
+
+/* Unified four-tab customer plans navigation; existing buttons and states intact. */
+#main .simple-plans[data-customer-ui="plans"] {
+  --yp-blue:#234a85;--yp-ink:#153457;--yp-line:#d5e2f1;--yp-soft:#eaf2fc;
+  --display:var(--type-ui),system-ui,sans-serif;
+  --body:var(--type-ui),system-ui,sans-serif;
+  font-family:var(--body);
+}
+#main .simple-plans[data-simple-plans][data-customer-ui="plans"] .yp-heading h1 {
+  color:#153457;font:750 clamp(24px,4vw,36px)/1.15 var(--display);letter-spacing:-.035em;
+}
+#main .simple-plans[data-customer-ui="plans"] .yp-tabs {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:4px;background:var(--yp-soft);padding:4px;
+  border:1px solid var(--yp-line);border-radius:14px;margin-bottom:18px;
+}
+#main .simple-plans[data-customer-ui="plans"] .yp-primary-tabs {display:contents}
+#main .simple-plans[data-customer-ui="plans"] .yp-tabs button,
+#main .simple-plans[data-customer-ui="plans"] .yp-tabs .yp-saved-shortcut {
+  margin:0;min-width:0;min-height:48px;padding:5px 2px;
+  border:0;border-radius:10px;background:transparent;
+  font:700 clamp(11px,2.8vw,14px)/1.25 var(--body);
+  gap:3px;
+}
+#main .simple-plans[data-customer-ui="plans"] .yp-tabs button[aria-pressed="true"] {
+  color:white;background:var(--yp-blue);
+}
+#main .simple-plans[data-customer-ui="plans"] .yp-tabs button:not([aria-pressed="true"]) span {background:#fff}
+#main .simple-plans[data-customer-ui="plans"] :is(.plan-row,.yp-history .plan-row.is-past) {
+  border-radius:14px;box-shadow:0 2px 8px #15345706;
+}
+#main .simple-plans[data-customer-ui="plans"] .yp-section-head h2 {
+  font:750 clamp(17px,2.1vw,20px)/1.25 var(--display);letter-spacing:-.02em;
+}
+
+/* Reference-style phone navigation and quieter booking surfaces. */
+@media(max-width:767px) {
+  #main .simple-plans .empty {border-style:dashed;border-color:#d5dde9;border-radius:20px;padding:25px 18px;background:#fff;box-shadow:none;font-size:13px;line-height:1.65}
+  #main .simple-plans .empty :is(b,h2,h3) {font-style:normal;font-size:17px;color:#263e60}
+  #main .simple-plans .plan-row,#main .simple-plans .yp-history .plan-row.is-past {border-color:#b9cde7;border-radius:18px;box-shadow:none;padding:12px}
+  #main .simple-plans .yp-simple-header {position:relative;grid-template-columns:64px minmax(0,1fr) auto;gap:14px}
+  #main .simple-plans .yp-simple-header::after {content:"";position:absolute;left:70px;top:6px;bottom:6px;border-left:2px dotted #a9bfdc;pointer-events:none}
+  #main .simple-plans .plan-txt b {font-size:16px;line-height:1.35}
+  #main .simple-plans .plan-txt small {font-size:12px;line-height:1.5}
+  #main .simple-plans .plan-txt {gap:3px}
+  #main .simple-plans .yp-details summary {font-size:13px;font-weight:600}
+  #main .simple-plans .plan-acts {gap:8px;padding-top:10px;margin-top:10px}
 }

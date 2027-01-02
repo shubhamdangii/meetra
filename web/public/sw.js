@@ -32,7 +32,7 @@ self.addEventListener("push", e => {
     if (key && receipts && await receipts.match(key)) return;
     await self.registration.showNotification(typeof d.title === "string" ? d.title : "Minglos", {
       body: typeof d.body === "string" ? d.body : "", tag, renotify: false,
-      icon: B + "/icons/icon-192.png", badge: B + "/icons/icon-192.png", data: { url: notificationUrl(d.url || d.link) },
+      icon: B + "/icons/icon-192.png?v=4", badge: B + "/icons/notification-badge-96.png?v=4", data: { url: notificationUrl(d.url || d.link) },
     });
     if (key && receipts) { await receipts.put(key, new Response("shown")); const keys = await receipts.keys(); for (const old of keys.slice(0, Math.max(0,keys.length-200))) await receipts.delete(old); }
   }));

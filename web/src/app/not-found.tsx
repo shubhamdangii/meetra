@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const ROUTES = ["event", "events", "ticket", "saved", "profile", "host", "host-profile", "login", "admin", "swipe", "games", "game", "about", "past", "partners", "hosts", "merch", "meetups"];
+const ROUTES = ["event", "events", "ticket", "saved", "profile", "host", "host-profile", "login", "admin", "swipe", "games", "game", "about", "past", "partners", "hosts", "meetups"];
 
 export default function NotFound() {
   const [path, setPath] = useState("");

@@ -18,7 +18,7 @@ export default function ChatPage() {
   const { client, session, me, ready, requireLogin } = useAuth();
   const ref = useSearchParams().get("id");
   if (!ready) return <div className="wrap" role="status">Loading chat…</div>;
-  if (!session) return <div className="wrap"><h1>Community chat</h1><p>Sign in to see your event groups.</p><button className="btn btn-ink" onClick={() => requireLogin(ref ? chatHref(ref) : "/chat/")}>Sign in</button></div>;
+  if (!session) return <div className="wrap"><section className={styles.shell}><h1>Community chat</h1><p>Sign in to see your event groups.</p><button className="btn btn-ink" onClick={() => requireLogin(ref ? chatHref(ref) : "/chat/")}>Sign in</button></section></div>;
   if (!client || !me) return <div className="wrap">Chat is unavailable. Please refresh.</div>;
   return <div className="wrap"><Link prefetch={false} href={ref ? "/chat/" : "/saved/"}>← {ref ? "All chats" : "Your plans"}</Link>
     {ref ? <RoomView key={session.user.id + ":" + ref} client={client} planRef={ref} uid={me.id} /> : <Inbox key={session.user.id} client={client} />}</div>;

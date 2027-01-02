@@ -1,7 +1,7 @@
 .adm-trending{display:grid;gap:16px}
 .adm-trending-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .adm-trending-head p{margin:6px 0 0}
-.adm-trending-live{background:#e8f1d8;color:#304404;padding:8px 12px;border-radius:99px;font-size:13px;font-weight:800}
+.adm-trending-live{background:#edf5ff;color:#234a85;padding:8px 12px;border-radius:99px;font-size:13px;font-weight:800}
 .adm-trending-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .adm-trending-panel{background:white;border:1px solid var(--bd);border-radius:20px;padding:clamp(14px,2vw,24px);min-width:0}
 .adm-trending-panel fieldset{border:0;padding:0;margin:0 0 20px;min-width:0}

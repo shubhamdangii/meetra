@@ -79,6 +79,10 @@ const DEFAULT_ITEMS = [
 ];
 
 const PRESETS = {
+  fan: {
+    fan: true, axis: 'y', tilt: 0, perspective: 950, curve: 0, spread: 1,
+    inward: false, billboard: false, backfaces: false, window: 0
+  },
   cylinder: {
     axis: 'y',
     tilt: -5,
@@ -137,6 +141,7 @@ const SWAP_SPREAD = 420;
 const TO_RAD = Math.PI / 180;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const degreesPerPixel = (s, fit) => s.layout.fan ? s.step / (s.cardW * fit * .68) : 180 / (Math.PI * s.radius * fit);
 const wrap = degrees => ((((degrees + 180) % 360) + 360) % 360) - 180;
 const easeOut = t => 1 - Math.pow(1 - t, 4);
 const easeOutQuint = t => 1 - Math.pow(1 - t, 5);
@@ -435,7 +440,7 @@ const CircularCarousel = ({
       let maxX = -Infinity;
       let minY = Infinity;
       let maxY = -Infinity;
-      if (s.layout.inward) {
+      if (s.layout.inward || s.layout.fan) {
         minX = -width / 2;
         maxX = width / 2;
         minY = -s.cardH / 2;
@@ -476,6 +481,14 @@ const CircularCarousel = ({
       const minimumFit = Math.min(1, s.minCardWidth / s.cardW, width / s.cardW, height / s.cardH);
       const fit = Math.max(wholeRingFit, minimumFit);
       state.fit = fit;
+      // Fit nine separate cards on large screens and crop the outer pairs on phones.
+      if (s.layout.fan) {
+        // The landing phone fan opts in through CSS; all other fans retain their geometry.
+        state.phoneFan = getComputedStyle(root).getPropertyValue('--cc-phone-fan').trim() === '1';
+        state.fanSpacing = state.phoneFan
+          ? clamp(rect.width / (4.2 * s.cardW * fit), 0.38, 0.72)
+          : clamp(rect.width / (6.8 * s.cardW * fit), 0.96, 1.04);
+      }
       state.shift = -((minY + maxY) / 2) * fit - room / 2;
       state.drop = s.axis === 'x' ? (rect.width / fit) * 0.55 + s.cardW : (rect.height / fit) * 0.55 + s.cardH;
       stage.style.perspective = `${P}px`;
@@ -522,6 +535,10 @@ const CircularCarousel = ({
 
       if (state.drag || state.intro) {
         state.velocity = state.drag ? state.velocity : 0;
+      } else if (s.layout.fan && s.reduced && state.target !== null) {
+        state.angle = state.target;
+        state.velocity = 0;
+        state.target = null;
       } else if (state.target !== null) {
         let remaining = dt;
         const damping = 2 * Math.sqrt(SPRING);
@@ -593,7 +610,11 @@ const CircularCarousel = ({
       const angle = state.angle + spinOffset;
       const R = s.radius * swell;
 
-      if (s.axis === 'x') {
+      if (s.layout.fan) {
+        // The existing controller supplies continuous angles for drag, keys and snapping.
+        // Stack neighbours behind the selected cover, hiding the wrap at the back.
+        camera.style.transform = ring.style.transform = 'none';
+      } else if (s.axis === 'x') {
         camera.style.transform = `translate3d(0, 0, ${-R}px) rotateY(${s.tilt + state.yaw}deg) rotateX(${state.pitch}deg)`;
         ring.style.transform = `rotateX(${-angle}deg)`;
       } else if (s.layout.inward) {
@@ -608,6 +629,18 @@ const CircularCarousel = ({
         const card = cardRefs.current[index];
         if (!card) continue;
         const base = index * s.step;
+        if (s.layout.fan) {
+          const offset = wrap(base + angle) / s.step;
+          const distance = Math.abs(offset);
+          const side = clamp(offset, -1, 1);
+          const x = s.cardW * ((offset * (1 + 0.073 * distance) + side * 0.04) * state.fanSpacing);
+          const edge = state.phoneFan ? 2.5 : Math.min(5, s.count / 2);
+          card.style.transform = `translate3d(${x}px,0,${-distance * 116}px) rotateY(${side * -28}deg)`;
+          card.style.opacity = String(clamp((edge - distance) * 2, 0, 1));
+          card.style.visibility = distance >= edge ? 'hidden' : '';
+          card.style.setProperty('--cc-depth', Math.min(0.68, distance * 0.17).toFixed(3));
+          continue;
+        }
         const mod = introCard(elapsed, base);
         const r = R * mod.radius;
         let transform;
@@ -690,7 +723,7 @@ const CircularCarousel = ({
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : 0;
       if (!delta) return;
       event.preventDefault();
-      const perPixel = 180 / (Math.PI * s.radius * state.fit);
+      const perPixel = degreesPerPixel(s, state.fit);
       state.target = null;
       state.angle -= delta * perPixel * (s.layout.inward ? -1 : 1);
       state.velocity = -delta * perPixel * (s.layout.inward ? -1 : 1) * 30;
@@ -801,7 +834,7 @@ const CircularCarousel = ({
         rootRef.current.setPointerCapture(event.pointerId);
       } catch {}
     }
-    const perPixel = 180 / (Math.PI * s.radius * state.fit);
+    const perPixel = degreesPerPixel(s, state.fit);
     state.angle = press.angle + (delta - press.origin) * perPixel * (s.layout.inward ? -1 : 1);
     const now = performance.now();
     press.samples.push({ time: now, angle: state.angle });
@@ -828,7 +861,9 @@ const CircularCarousel = ({
     const coasting = s.autoplay === 'drift' && !(s.pauseOnHover && state.hover && event.pointerType === 'mouse');
     if (s.snap && !coasting) {
       const tau = 0.18 + s.momentum * 1.5;
-      state.target = Math.round((state.angle + velocity * tau * 0.55) / s.step) * s.step;
+      const projected = (state.angle + velocity * tau * 0.55) / s.step;
+      const start = Math.round(press.angle / s.step);
+      state.target = Math.round(s.layout.fan ? clamp(projected, start - 1, start + 1) : projected) * s.step;
     }
     wakeRef.current();
   };
@@ -999,7 +1034,7 @@ const CircularCarousel = ({
                 >
                   {tiles.map(tile => renderTile(item, tile, false, index, showTitle))}
                   {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
-                  {item.badge && <span aria-hidden="true" className="circular-carousel__status"
+                  {item.badge && (!layout.fan || index === active) && <span aria-hidden="true" className="circular-carousel__status"
                     style={{ top: -cardH / 2 + 12, left: -cardW / 2 + 12 }}>{item.badge}</span>}
                 </div>
                 );

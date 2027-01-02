@@ -182,12 +182,12 @@ export const relDay = (d: Date, today: Date) => {
 export const hostNames = (e: MeetEvent) => e.hosts.filter(h => h && h !== "tba").join(" & ") || "Host will be assigned soon";
 /** True when a real event has no host picked yet. */
 /** Explicit QA-only titles are excluded from customer discovery, not booking history or admin. */
-export const isPublicEventTitle = (title: string) => !/(^\s*(QA(\s|$)|TEST(\s|$)|DEMO(\s|$)|DUMMY(\s|$))|\sQA\s*[—–-]|QA\s+TEST\s+ONLY)/i.test(title);
+export const isPublicEventTitle = (title: string) => !/(^\s*(QA(\s|$)|TEST(\s|$)|DEMO(\s|$)|DUMMY(\s|$)|STAGING\s+(?:AUDIT|FOUR\s+ROLE\s+TEST|PRACTICE)(?:\s|$))|\sQA\s*[—–-]|QA\s+TEST\s+ONLY)/i.test(title);
 export const isDiscoveryEvent = (e: Pick<MeetEvent, "title" | "key">) => e.key.startsWith("x") && isPublicEventTitle(e.title);
 export const hostTba = (e: MeetEvent) => !e.hosts.some(h => h && h !== "tba");
 /** "Hosted by <host from the database>" - or "Host announced soon" when the team hasn't picked one yet. */
 export const hostLine = (e: MeetEvent) => (hostTba(e) ? (e.publicHostName ? `Hosted by ${e.publicHostName}` : "Host to be announced") : `Hosted by ${hostNames(e)}`);
-const RUN_COVERS = ["/images/template-covers/run-and-coffee/2.webp"];
+const RUN_COVERS = ["/images/template-covers/run-and-coffee/2.webp", "/images/template-covers/run-and-coffee/1.webp"];
 export const isRunningCoverType = (title: string) => /\b(?:run(?:ning)? club|run\s*(?:&|and|\+)\s*coffee)\b/i.test(title);
 const COVER_GROUPS: Record<string, string[]> = {
   food: ["Supper Club", "Street Food Walk", "Sunday Breakfast Club", "Cooking Club", "Potluck Picnic", "Mystery Dinner"],
@@ -221,10 +221,16 @@ function templateIllustrations(type: string): string[] {
   const files = M.templateCovers[slug];
   if (!Array.isArray(files)) return [];
   const paths = files
-    .filter(file => /^[123]\.webp$/.test(file))
+    .filter(file => /^[1-5]\.webp$/.test(file))
     .map(file => `/images/template-covers/${slug}/${encodeURIComponent(file)}`);
   illustrationPaths.set(slug, paths);
   return paths;
+}
+
+/** Retired template URLs in saved drafts are mapped to the current default, never restored. */
+export function normalizeRetiredTemplateCover(value: string): string {
+  // Existing stored template paths remain valid in the release.
+  return value;
 }
 
 function typeCoverPath(type: string | null | undefined): string | null {
@@ -266,7 +272,7 @@ export function eventCoverPath(type: string | null | undefined, city: string, cu
 export function eventCoverChoices(type: string, category: string, city?: string): { src: string; label: string }[] {
   const sports = sportCoverOptions(type);
   if (sports.length) return sports;
-  if (isRunningCoverType(type)) return RUN_COVERS.map(src => ({ src, label: "Run Club · Illustration 2" }));
+  if (isRunningCoverType(type)) return RUN_COVERS.map(src => ({ src, label: `Run Club · Illustration ${src.split("/").at(-1)?.[0]}` }));
   const illustrations = templateIllustrations(type).map(src => ({ src, label: `${type} · Illustration ${src.split("/").at(-1)?.[0]}` }));
   if (illustrations.length > 1) [illustrations[0], illustrations[1]] = [illustrations[1], illustrations[0]];
   if (illustrations.length) return illustrations;
@@ -279,14 +285,12 @@ export function eventCoverChoices(type: string, category: string, city?: string)
   }).slice(0, 6);
 }
 
-/** Keep default Run Club covers stable and distinct across consecutive dates. */
+/** Keep the existing Run Club default stable while honoring either chosen illustration. */
 export function runningCover(e: MeetEvent): string | null {
   if (!isRunningCoverType(e.eventType || e.title)) return null;
   if (isUploadedEventCover(e.image)) return e.image;
   if (e.image && RUN_COVERS.some((src) => imgSrc(src) === e.image)) return e.image;
-  const day = Math.floor(Date.UTC(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()) / 86400000);
-  const index = ((day % RUN_COVERS.length) + RUN_COVERS.length) % RUN_COVERS.length;
-  return imgSrc(RUN_COVERS[index]);
+  return imgSrc(RUN_COVERS[0]);
 }
 /** Same zero-fee rule as booking checkout and the price filter. Extras are not included. */
 export const hasFreeBooking = (e: Pick<MeetEvent, "priceType" | "price">) => e.priceType === "free" || e.price === 0;

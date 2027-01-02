@@ -22,7 +22,7 @@ const homeCss=read('out/site.css')+exportedCss('');
 for(const [route,selector] of [
  ['admin/','.adm-tabs'],['host/','.creator-live-stats'],['host/shared/','.ci-frame'],
  ['host-profile/','.hp2-verified'],['games/trivia/','.gm-stage'],
- ['santa/','.santa-room-metrics'],['merch/','.mx-grid'],
+ ['santa/','.santa-room-metrics'],
 ]){
  assert.ok(!homeCss.includes(selector+'{'),`${selector} stays off the homepage`);
  assert.ok(exportedCss(route).includes(selector+'{'),`${route} exports ${selector}`);

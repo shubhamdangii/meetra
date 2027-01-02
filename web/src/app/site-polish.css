@@ -1,4 +1,4 @@
-/* Shared page rhythm and navigation. Keep the olive / neon palette and the existing content widths. */
+/* Shared page rhythm and navigation. */
 html { scroll-padding-top:84px }
 body :where(a, button, summary, input, textarea, select):focus-visible {
   outline:3px solid #ad185c; outline-offset:3px;
@@ -7,23 +7,23 @@ body :where(a, button, summary, input, textarea, select):focus-visible {
   min-height:44px; box-shadow:none;
 }
 .site-header .nav-right .city-btn {
-  max-width:290px; gap:6px; border:1px solid #d7dfc7; background:#f7f9f0;
-  color:#304404; font-weight:700; letter-spacing:0; padding-inline:12px;
+  max-width:290px; gap:6px; border:1px solid #dce4ef; background:#f2f7fc;
+  color:#234a85; font-weight:700; letter-spacing:0; padding-inline:12px;
 }
 .site-header .nav .city-select { max-width:290px }
 .site-header .nav-links :is(a,button) { min-height:44px }
 .site-header .nav-links>.more-nav .more-pop {
   overflow:auto; overscroll-behavior:contain; max-height:calc(100dvh - 130px);
-  border:1px solid #d8dfcd; border-radius:20px; box-shadow:0 16px 44px #24370c21;
+  border:1px solid #dce4ef; border-radius:20px; box-shadow:0 16px 44px #15345721;
 }
-.site-header .more-pop a[aria-current=page], .mg-menu-sheet .sheet-item[aria-current=page] { background:#eef5da }
+.site-header .more-pop a[aria-current=page], .mg-menu-sheet .sheet-item[aria-current=page] { background:#f6faff }
 .mg-menu-sheet .sheet-item { min-height:60px; padding-block:10px }
-.mg-menu-sheet .sheet-item small { line-height:1.45;color:#526344 }
+.mg-menu-sheet .sheet-item small { line-height:1.45;color:#234a85 }
 .mg-city-dialog .mg-city-list .mg-city-copy { min-height:59px; height:auto; padding-block:8px }
-.mg-city-label .mg-city-week { color:#556343; line-height:1.25 }
-.mg-city-dialog .mg-city-list .mg-city-card { align-self:stretch; background:#fff; border-color:#d8dfcd; border-radius:15px }
-.mg-city-dialog .mg-city-card[aria-current=true] .mg-city-copy { background:#f2f8d8 }
-.mg-city-dialog .mg-city-close { background:#edf1e3 }
+.mg-city-label .mg-city-week { color:#234a85; line-height:1.25 }
+.mg-city-dialog .mg-city-list .mg-city-card { align-self:stretch; background:#fff; border-color:#dce4ef; border-radius:15px }
+.mg-city-dialog .mg-city-card[aria-current=true] .mg-city-copy { background:#f6faff }
+.mg-city-dialog .mg-city-close { background:#edf5ff }
 .mg-city-dialog .mg-city-done { min-height:48px }
 @media(max-width:1090px) {
   .site-header .nav-right .city-btn {padding-inline:8px;gap:4px}
@@ -39,14 +39,14 @@ body :where(a, button, summary, input, textarea, select):focus-visible {
   body nav.tabbar {
     grid-template-columns:1fr 1fr 1.24fr 1fr 1fr; gap:1px; padding:5px;
     left:10px; right:10px; bottom:calc(8px + env(safe-area-inset-bottom));
-    border-radius:24px; background:#293e08; box-shadow:0 6px 24px #1f300b38;
+    border-radius:24px; background:#234a85; box-shadow:0 6px 24px #15345738;
   }
   body nav.tabbar a, body nav.tabbar a.tab-big {
-    min-width:0; color:#f4f7e9; border-radius:19px; padding:5px 0;
+    min-width:0; color:#f6faff; border-radius:19px; padding:5px 0;
     font-size:clamp(10px,2.85vw,12px); line-height:1.35; gap:3px; justify-content:center; min-height:52px;
   }
   body nav.tabbar a b { white-space:nowrap; font-weight:650; letter-spacing:0 }
-  body nav.tabbar a.active:not(.tab-big), body nav.tabbar a.tab-big.active { background:#ecf7c9; color:#223905 }
+  body nav.tabbar a.active:not(.tab-big), body nav.tabbar a.tab-big.active { background:#f6faff; color:#153457 }
   body nav.tabbar a.active b {font-weight:800}
   body nav.tabbar a .tab-bg {display:none}
   body nav.tabbar a span, body nav.tabbar a.tab-big span {
@@ -73,19 +73,19 @@ main .page-hero h1 { font-size:clamp(32px,4.3vw,56px); line-height:1.1; letter-s
 main .page-hero>p { max-width:60ch; line-height:1.55; text-wrap:pretty }
 main .page-hero>.eyebrow {display:block; margin-bottom:8px;letter-spacing:.12em;font-size:11px}
 main .page-hero :is(.btn,a.btn) {min-height:46px}
-main .login-layout .auth-card {border-radius:24px; border-color:var(--mg-hair); box-shadow:0 10px 36px #3044040e}
+main .login-layout .auth-card {border-radius:24px; border-color:var(--mg-hair); box-shadow:0 10px 36px #234a850e}
 main .login-layout .auth-card .brand-auth-mark {width:104px; height:auto; margin-bottom:12px}
 main .login-layout .auth-card h1 {font-size:clamp(28px,4vw,36px); line-height:1.15}
 main .login-layout .auth-card h1+p {line-height:1.5; margin-bottom:18px}
 main .login-layout .auth-card :is(.provider,.field input,.email-box .btn) {min-height:48px}
 main .profile-jump, .plan-guest-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
 main .profile-jump {margin:20px 0 12px}
-main .profile-jump a {display:grid;place-items:center;min-height:44px; padding-inline:14px; border-radius:22px; font-size:14px; font-weight:700; background:#f2f6e7; color:var(--olive)}
+main .profile-jump a {display:grid;place-items:center;min-height:44px; padding-inline:14px; border-radius:22px; font-size:14px; font-weight:700; background:#f6faff; color:var(--olive)}
 main .pf-premium :is(.pcard, .pf-extra) {border-color:var(--mg-hair); border-radius:18px}
 main .pf-premium summary {min-height:44px}
 main .plan-guest-actions {justify-content:center;margin-top:18px}
 main .plan-guest-actions .btn {margin-top:0!important;min-height:44px}
-main .plan-guest-actions a[href$="/events/"] {background:white;border:1px solid #d2dbbe;box-shadow:none}
+main .plan-guest-actions a[href$="/events/"] {background:white;border:1px solid #c5d8ef;box-shadow:none}
 main .your-plans .yp-tabs button {min-height:46px}
 main .your-plans .empty {padding:clamp(24px,4vw,44px) 16px; text-wrap:pretty}
 main .your-plans .empty>b {text-wrap:balance;line-height:1.25}
@@ -106,7 +106,7 @@ main .landing-below .laptop-filters button:not([aria-pressed=true]) {background:
   main .profile-jump a {flex:1;padding-inline:6px;font-size:13px}
 }
 @media (hover:hover){
-  main .profile-jump a:hover,.site-header .nav-right .city-btn:hover,.mg-city-dialog .mg-city-card:hover {background:#eff5dc; border-color:#9eaf7d}
+  main .profile-jump a:hover,.site-header .nav-right .city-btn:hover,.mg-city-dialog .mg-city-card:hover {background:#eaf2fc; border-color:#97b1d0}
 }
 main .explore .x-quick-dates.x-category-quick {margin:8px 0 0;scroll-snap-type:x proximity;scroll-padding-inline:4px}
 main .explore .x-category-quick .x-quick-date {scroll-snap-align:start}
@@ -117,7 +117,7 @@ main .explore .x-results [role=status] {font-weight:650;line-height:1.4}
 @media(min-width:981px) {
   main .landing-below .laptop-search-panel .laptop-filters {display:flex;flex-wrap:wrap;gap:8px}
   main .landing-below .laptop-search-panel .laptop-filters>* {min-height:44px;display:inline-flex;align-items:center;padding-inline:18px}
-  main .landing-below .laptop-search-panel .laptop-filters .free-quick-filter {background:white;border:1px solid #cbd6ba;color:#304404}
+  main .landing-below .laptop-search-panel .laptop-filters .free-quick-filter {background:white;border:1px solid #c5d8ef;color:#234a85}
 }
 @media(min-width:1091px){
   .site-header .nav .city-select .city-btn .city-label {font-size:13px}
@@ -131,7 +131,7 @@ main .explore .x-results [role=status] {font-weight:650;line-height:1.4}
   main .explore .x-hero p {max-width:none;line-height:1.45}
   main .explore .x-hero {padding-bottom:0}
 }
-main .mg-game-discovery :is(input,select) {min-height:48px;border-radius:14px;border-color:#cbd6ba}
+main .mg-game-discovery :is(input,select) {min-height:48px;border-radius:14px;border-color:#c5d8ef}
 main .mg-game-results,main .sf-jump,main .game-filter-tabs {gap:8px}
 main .sf-jump a,main .game-filter-tabs button,main .mg-game-results button {min-height:44px;display:inline-flex;align-items:center}
 main .game-filter-tabs {scroll-snap-type:x proximity;scroll-padding-inline:4px}
@@ -169,4 +169,112 @@ main .hp2 .hp2-stat small { overflow-wrap:anywhere; }
 @media(max-width:640px) {
   main .hp2 .hp2-head { grid-template-columns:auto minmax(0,1fr); gap:8px 12px; }
   main .hp2 .hp2-cta { grid-column:1/-1; justify-content:flex-start; flex-wrap:wrap; gap:8px; }
+}
+
+/* Mobile navigation only. The original tablet/desktop and staff layouts stay intact. */
+.mg-floating-menu, .mg-mobile-priority { display:none }
+@media (max-width:767px) {
+  body .site-header.mg-compact-header {
+    background:linear-gradient(118deg,#204780 0%,#2d65ad 68%,#24568f 100%);
+    color:#fff; border:0; border-radius:0 0 21px 21px;
+    box-shadow:0 4px 14px #18396029; backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  body .site-header.mg-compact-header .nav.wrap {
+    width:100%; max-width:none; min-height:64px; height:auto;
+    box-sizing:border-box; padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+    display:grid; grid-template: auto / minmax(0,1fr) auto minmax(0,1fr); gap:8px; align-items:center;
+  }
+  body .site-header.mg-compact-header .nav .logo { grid-area:1/2; justify-self:center; align-self:center; min-height:44px; margin:0 }
+  body .site-header.mg-compact-header [data-minglos-wordmark] {color:white; text-shadow:0 2px 10px #152f6b30; font-size:clamp(19px,5.4vw,23px); width:108px}
+  body .site-header.mg-compact-header .nav .nav-right {display:contents}
+  body .site-header.mg-compact-header .nav :is(.nav-links,.home-plans,.menu-btn) {display:none}
+  body .site-header.mg-compact-header .nav .city-select {grid-area:1/1; justify-self:start; width:100%; min-width:0; max-width:100%;position:static;inset:auto}
+  body .site-header.mg-compact-header .nav .nav-right .city-btn {
+    color:#fff; background:transparent; border:0; box-shadow:none; border-radius:12px;
+    justify-content:flex-start; min-width:44px; min-height:44px; max-width:100%; gap:4px; padding:2px 4px;
+  }
+  body .site-header.mg-compact-header .nav .city-btn .city-pin {display:none}
+  body .site-header.mg-compact-header .nav .city-btn .city-label {display:flex; flex-direction:column; align-items:flex-start; gap:1px; font:700 12px/1.15 var(--type-ui); color:#fff; min-width:0; max-width:none; overflow:visible; text-align:left; white-space:normal}
+  body .site-header.mg-compact-header .nav .city-btn .city-label::before {content:"Your city"; display:block; font:600 10px/1.25 var(--type-ui); color:#eaf4ff; letter-spacing:.01em}
+  body .site-header.mg-compact-header .nav .city-btn .city-part {color:inherit; font-size:inherit; max-width:100%; white-space:normal; overflow:visible; overflow-wrap:anywhere; text-overflow:clip}
+  body .site-header.mg-compact-header .nav .city-btn .caret {display:inline; color:#fff; flex:none; font-size:11px}
+  body .site-header.mg-compact-header .nav .mg-account-slot {grid-area:1/3; justify-self:end; justify-content:flex-end; flex:auto; min-width:0; max-width:100%; position:relative}
+  body .site-header.mg-compact-header .nav .mg-account-slot .login-btn {
+    background:#173e72; color:#fff; border:1px solid #ffffff63; box-shadow:none; min-height:44px;
+    display:flex; align-items:center; justify-content:center; padding:0 11px; border-radius:14px; font:700 12px/1.2 var(--type-ui);
+  }
+  body .site-header.mg-compact-header .account-menu {color:#20344a}
+  body .site-header.mg-compact-header .nav .mg-account-slot .avatar-btn {width:44px; height:44px; background:#173e72; border:1px solid #ffffff72; color:white; box-shadow:none}
+  body .site-header.mg-compact-header .nav .mg-account-slot .avatar-btn:has(.mg-mobile-priority) {width:62px; min-width:44px; border-radius:14px; overflow:visible}
+  body .site-header.mg-compact-header .avatar-btn:has(.mg-mobile-priority)>:not(.mg-mobile-priority,.avatar-badge) {display:none}
+  body .site-header.mg-compact-header .mg-mobile-priority {display:grid; gap:1px; font:700 14px/1.1 var(--type-ui); color:#fff; text-align:center; font-variant-numeric:tabular-nums}
+  body .site-header.mg-compact-header .mg-mobile-priority small {font:600 10px/1.2 var(--type-ui); color:#eaf4ff}
+  body .site-header.mg-compact-header .nav :is(.city-btn,.logo,.login-btn,.avatar-btn):focus-visible {outline:2px solid #fff; outline-offset:2px}
+  body nav.tabbar.mg-compact-tabs {
+    left:auto; right:max(12px,env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom));
+    width:auto; display:flex; align-items:center; gap:4px; padding:4px; border-radius:19px;
+    background:#f8fbff; color:#234a85; border:1px solid #d1e0f1; box-shadow:0 5px 24px #173f7230;
+    -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  }
+  body nav.tabbar.mg-compact-tabs>a:not(.tab-big) {display:none}
+  body nav.tabbar.mg-compact-tabs :is(a.tab-big,button.mg-floating-menu) {
+    position:relative; display:flex; flex-direction:row; align-items:center; justify-content:center; gap:6px;
+    border:0; border-radius:14px; min-height:44px; min-width:44px; padding:0 11px; color:#234a85; background:transparent;
+    font:650 12px/1.25 var(--type-ui); white-space:nowrap; box-shadow:none;
+  }
+  body nav.tabbar.mg-compact-tabs a.tab-big :is(span,.tab-bg) {width:auto;height:auto;box-shadow:none;margin:0;background:transparent;color:inherit;transform:none}
+  body nav.tabbar.mg-compact-tabs a.tab-big .tab-bg {display:none}
+  body nav.tabbar.mg-compact-tabs a.tab-big:not(.active) span {color:#234a85}
+  body nav.tabbar.mg-compact-tabs :is(a.tab-big span svg,button.mg-floating-menu svg) {width:20px;height:20px;flex:none}
+  body nav.tabbar.mg-compact-tabs :is(a.tab-big.active,button.mg-floating-menu[aria-expanded="true"]) {background:#dcecff;color:#173f72}
+  body nav.tabbar.mg-compact-tabs :is(a.tab-big,button.mg-floating-menu):focus-visible {outline:2px solid #2869a5;outline-offset:1px}
+  body nav.tabbar.mg-compact-tabs.typing {transform:translateY(160%);opacity:0;pointer-events:none}
+  body .mg-floating-menu-overlay {
+    justify-content:flex-end; align-items:flex-end; padding:12px max(12px,env(safe-area-inset-right)) calc(74px + env(safe-area-inset-bottom)) 12px;
+    background:#12284436; -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+  }
+  body .mg-floating-menu-panel {
+    width:min(100%,330px); max-height:min(calc(100dvh - 102px - env(safe-area-inset-bottom)),650px); display:grid;
+    gap:0; overflow:auto; overscroll-behavior:contain; padding:8px; border:1px solid #d7e6f6;
+    border-radius:22px; background:#f7faff; box-shadow:0 16px 42px #123b6b38; touch-action:pan-y;
+    color:#234a85; font-family:var(--type-ui);
+  }
+  body .mg-floating-menu-heading {display:flex; position:sticky; top:-8px; z-index:1; align-items:center; justify-content:space-between; min-height:48px; padding-left:10px; background:#f7faff; border-bottom:1px solid #e1ebf7}
+  body .mg-floating-menu-heading strong {font-size:17px;font-weight:800}
+  body .mg-floating-menu-heading .mg-menu-close {display:grid;place-items:center;min-width:44px;min-height:44px;border:0;background:transparent;color:#234a85;border-radius:12px}
+  body .mg-floating-menu-panel .sheet-item {
+    min-height:44px; padding:8px 10px; gap:10px; background:transparent; color:#234a85; border:0;
+    border-radius:10px; box-shadow:none; text-decoration:none;
+  }
+  body .mg-floating-menu-panel .sheet-item b {font:650 14px/1.3 var(--type-ui);letter-spacing:0}
+  body .mg-floating-menu-panel .sheet-item i {font-size:18px;color:#54749d;font-weight:500}
+  body .mg-floating-menu-panel .sheet-item[aria-current="page"] {background:#dcecff;color:#173f72;border-inline-start:3px solid #2d65ad}
+  body .mg-floating-menu-panel :is(button,a):focus-visible {outline:2px solid #2869a5;outline-offset:-2px}
+  @media(prefers-reduced-motion:reduce) {
+    body nav.tabbar.mg-compact-tabs, body .mg-floating-menu-panel .sheet-item {transition:none;animation:none}
+  }
+}
+
+@media(max-width:360px){
+  body .site-header.mg-compact-header .nav .nav-right .city-btn {width:100%;position:relative;padding:2px 1px}
+  body .site-header.mg-compact-header .nav .city-btn .city-label {flex:1;min-width:0;font-size:11px;letter-spacing:-.035em;overflow:hidden}
+  body .site-header.mg-compact-header .nav .city-btn .city-label::before {font-size:9px}
+  body .site-header.mg-compact-header .nav .city-btn .city-part {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+  body .site-header.mg-compact-header .nav .city-btn .caret {position:absolute;top:6px;right:2px;font-size:10px}
+}
+
+/* A host who also has staff access keeps the admin inbox shortcut in the
+   same compact host dock. The staff-only dashboard remains unchanged. */
+@media(max-width:767px){
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"]{
+    display:flex;position:relative;flex-direction:row;align-items:center;justify-content:center;
+    gap:5px;border:0;border-radius:14px;min-height:44px;min-width:44px;padding:0 8px;
+    background:transparent;color:#234a85;font:650 12px/1.25 var(--type-ui);white-space:nowrap;box-shadow:none;
+  }
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"] span{
+    width:auto;height:auto;margin:0;background:transparent;color:inherit;box-shadow:none;transform:none;
+  }
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"] span svg{width:20px;height:20px;flex:none}
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"][aria-expanded="true"]{background:#dcecff;color:#173f72}
+  body:has(header[data-customer-theme="host"]) nav.tabbar.mg-compact-tabs>a[aria-haspopup="dialog"]:focus-visible{outline:2px solid #2869a5;outline-offset:1px}
 }

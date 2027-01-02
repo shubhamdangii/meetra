@@ -9,9 +9,9 @@
 .archive{padding:12px;border:1px solid var(--bd);border-radius:14px;}
 .archive .room{margin-top:10px;}
 .roomShell{gap:8px;}
-.log{display:flex;flex-direction:column;gap:8px;height:clamp(150px,40dvh,500px);overflow-y:auto;overflow-anchor:none;padding:12px;background:#f2f5eb;border:1px solid var(--bd);border-radius:16px;}
+.log{display:flex;flex-direction:column;gap:8px;height:clamp(150px,40dvh,500px);overflow-y:auto;overflow-anchor:none;padding:12px;background:#f1f5fb;border:1px solid var(--bd);border-radius:16px;}
 .message{max-width:86%;align-self:flex-start;min-width:0;padding:10px 12px;background:#fff;border:1px solid var(--bd);border-radius:14px 14px 14px 4px;}
-.message[data-own="true"]{align-self:flex-end;background:#e5edce;border-radius:14px 14px 4px 14px;}
+.message[data-own="true"]{align-self:flex-end;background:#e3eefc;border-radius:14px 14px 4px 14px;}
 .message p{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;}
 .sender{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:.75rem;}
 .sender img,.members img{border-radius:50%;object-fit:cover;}
@@ -29,11 +29,11 @@
 @media(max-width:480px){.shell{margin:10px auto 24px}.roomShell .log{height:clamp(120px,34dvh,320px)}.message{max-width:94%}.composer{padding:6px}.composer textarea{font-size:16px}.composer button{padding:0 12px}}
 
 .room {border-color:var(--mg-hair);box-shadow:var(--mg-lift);gap:6px;overflow-wrap:anywhere}
-.room:focus-visible,.room:hover {border-color:#879c65}
+.room:focus-visible,.room:hover {border-color:#2d65ad}
 .archive summary,.messageActions summary {min-height:36px;line-height:1.4;cursor:pointer}
 .message p {line-height:1.5}
 .messageActions summary {display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:6px}
-.composer:focus-within {border-color:#82995b;box-shadow:0 0 0 2px #e3eccc}
+.composer:focus-within {border-color:#2d65ad;box-shadow:0 0 0 2px #dceaff}
 .composer textarea {font-size:16px;line-height:1.4}
 
 /* Keep genuine message heights, and prevent a long name or attachment-sized

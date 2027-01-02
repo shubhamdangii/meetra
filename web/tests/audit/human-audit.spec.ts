@@ -110,7 +110,7 @@ test.beforeAll(async ({}, info) => { DEV = info.project.name; });
 
 test("1 logged-out visitor", async ({ browser }, info) => {
   const [ctx, page, errs] = await newCtx(browser, info); const R = "visitor";
-  for (const [p, name] of [["", "landing"], ["events/", "explore"], ["past/", "past nights"], ["games/", "games"], ["swipe/", "discover swipe"], ["host/", "host page"], ["about/", "about-help"], ["safety/", "safety"], ["partners/", "partners"], ["merch/", "merch"], ["login/", "login page"]] as const) {
+  for (const [p, name] of [["", "landing"], ["events/", "explore"], ["past/", "past nights"], ["games/", "games"], ["swipe/", "discover swipe"], ["host/", "host page"], ["about/", "about-help"], ["safety/", "safety"], ["partners/", "partners"], ["login/", "login page"]] as const) {
     await step(page, errs, R, name, async () => {
       const r = await page.goto(p); await settle(page, 3000);
       const t = await page.locator("main").innerText();

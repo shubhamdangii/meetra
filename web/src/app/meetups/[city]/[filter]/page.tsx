@@ -48,7 +48,7 @@ export default async function Page({ params }: Props) {
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetups", path: "/events/" }, { name: listing.name, path: `/meetups/${listing.slug}/` }, { name: group.label, path }])) }} />
     {group.events.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList(path, group.events)) }} />}
     {topic && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(webPage({ name: title, description: topic.description, path })) }} />}
-    <CityScope targetCity={listing.slug}><section className={`wrap page-hero ${styles.listing}`}>
+    <CityScope targetCity={listing.slug}><section className={`wrap page-hero ${styles.listing}`} data-ui-polish="city-listing">
     <h1>{title}</h1><p>{group.slug === "weekend" && !group.events.length ? "No meetup dates are published for this weekend yet. Browse future dates or suggest an idea for your city." : topic?.intro ?? "Choose a local Minglos experience. Check event details for availability, booking requirements and any additional costs."}</p>
     <h2>{topic ? "Upcoming matching meetups" : "Available dates"}</h2><CityEventList events={group.events} generatedAt={Date.now()} />
     {group.slug === "weekend" && <p><Link href="/guides/find-local-events/">How to find weekend plans</Link> · <Link href="/swipe/">Vote for future meetup ideas</Link></p>}

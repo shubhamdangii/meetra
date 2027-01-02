@@ -5,7 +5,7 @@ const root="http://localhost:3100"+prefix;
 const browser=await chromium.launch(process.env.HOST_CHROMIUM_PATH ? {executablePath:process.env.HOST_CHROMIUM_PATH} : {});
 try {
  console.log("AUDIT suites",fs.readdirSync("tests/audit").join(","));
- const allowed = ["events","saved","games","profile","login","host","guides","swipe","game","event","chat","ticket","host-profile","merch","partners","past","about","safety","play","santa","event-photos","hosts","notifications","privacy","terms"];
+ const allowed = ["events","saved","games","profile","login","host","guides","swipe","game","event","chat","ticket","host-profile","partners","past","about","safety","play","santa","event-photos","hosts","notifications","privacy","terms"];
  const routes=allowed.filter(x=>fs.existsSync("out/"+x+"/index.html"));
  console.log("AUDIT routes",routes.join(","));
  const issues=new Map();

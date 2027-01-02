@@ -5,7 +5,7 @@ const chrome = fs.readFileSync("src/components/Chrome.tsx", "utf8");
 const css = fs.readFileSync("src/components/pages/SwipePage.module.css", "utf8");
 const footer = fs.readFileSync("src/components/FooterNazar.module.css", "utf8");
 const swipe = fs.readFileSync("src/components/pages/SwipePage.tsx", "utf8");
-const source = chrome.slice(chrome.indexOf("function usePageStart("), chrome.indexOf("export function Header()"));
+const source = chrome.slice(chrome.indexOf("function usePageStart("), chrome.indexOf("function HomeGlassNav("));
 assert.ok(source.startsWith("function usePageStart("));
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 const refs = [], effects = [], listeners = {}, timers = new Map(), frames = new Map();
@@ -57,15 +57,10 @@ assert.match(swipe, /if \(!originalImage && "srcSet" in pictureSources\) setOrig
 assert.match(chrome, /meetupCities\.find\(item => item\.slug === city\)/);
 assert.doesNotMatch(chrome, /meetupCities\.map\(city => <Link/);
 assert.match(chrome, /<CityPicker footer/);
-assert.match(footer, /min-height: 28px; font-size: 14px/);
+assert.match(footer, /\.footer \.cityLink \{[^}]*min-height:\s*32px/);
 const landing = fs.readFileSync("src/app/landing-desktop.css", "utf8");
-const wave = chrome.match(/<svg className="foot-wave"[\s\S]*?<\/svg>/)[0];
-assert.equal((wave.match(/<path\b/g)||[]).length, 2, "two green wave layers");
-assert.match(wave, /fill="#9DAA78"/);
-assert.match(wave, /fill="var\(--olive\)"/);
-assert.doesNotMatch(wave, /var\(--cream\)|fillOpacity/);
-assert.match(footer, /background: linear-gradient\(to bottom, var\(--footer-surface, transparent\) var\(--footer-wave-overlap\), var\(--olive\) var\(--footer-wave-overlap\)\)/);
-assert.match(footer, /--footer-wave-overlap: clamp\(32px, 4vw, 64px\)/);
+assert.doesNotMatch(chrome, /<svg className="foot-wave"/);
+assert.match(footer, /background:\s*linear-gradient\(to bottom,\s*var\(--footer-surface,\s*#fff\)\s*2px,\s*transparent\)/);
 console.log("Page history restoration, responsive photo display, fallback and compact city footer: PASS");
 
 if (process.argv.includes("--browser")) {
@@ -79,7 +74,7 @@ if (process.argv.includes("--browser")) {
         await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
           <style>*{box-sizing:border-box}body{margin:0;font:16px Arial;--ink:#304404;--olive:#304404;--sage:#e8eed9;--bd:#d4d8c6;--neon:#f3ff25;--paper:white}button{font:inherit}h1,h2,p{margin:0}a{color:inherit}.wrap{margin:0 15px}.foot-grid{display:grid;gap:18px}.site-footer{position:relative;padding-top:100px}.foot-wave{position:absolute;left:0;width:100%;display:block;pointer-events:none}${style}</style>
           <main class="page swipePage"><div class="swipeLayout"><div><div class="stage hasCards"><div class="cardSlot"><article class="card"><div class="flipper"><div class="face"><div class="photo"><img alt="Test portrait"></div><div class="body"><div class="meta">Date to be announced</div><h2>Vision Board Party</h2><p class="summary">Bring people together for an experience.</p><p class="where"><span>Venue to be confirmed</span><span>Fee to be confirmed</span></p><div class="cardButtons"><button>The Plan</button><a>Create this</a></div></div></div></div></article></div></div></div><section class="ranking">Most wanted</section></div></main>
-          <footer class="footer site-footer">${wave.replace("className=", "class=")}<div class="wrap"><div class="linkArea"><div class="foot-grid footLinks"><div>Minglos</div><div><h2 class="foot-heading">Explore</h2><a>This weekend</a><a>Meetups in Bhilwara</a><div class="cityPicker"><a class="cityLink">Other city meetups</a></div><a>Discover by swiping</a></div><div><h2 class="foot-heading">Help</h2><a>Contact support</a><a>Safety</a></div><div><h2 class="foot-heading">Games</h2><a>Browse all games</a></div><div><h2 class="foot-heading">Minglos</h2><a>Instagram</a></div></div></div></div></footer>`);
+          <footer class="footer site-footer"><div class="wrap"><div class="linkArea"><div class="foot-grid footLinks"><div>Minglos</div><div><h2 class="foot-heading">Explore</h2><a>This weekend</a><a>Meetups in Bhilwara</a><div class="cityPicker"><a class="cityLink">Other city meetups</a></div><a>Discover by swiping</a></div><div><h2 class="foot-heading">Help</h2><a>Contact support</a><a>Safety</a></div><div><h2 class="foot-heading">Games</h2><a>Browse all games</a></div><div><h2 class="foot-heading">Minglos</h2><a>Instagram</a></div></div></div></div></footer>`);
         const result = await page.evaluate(() => ({
           photo: document.querySelector(".photo").getBoundingClientRect().height,
           stage: document.querySelector(".stage").getBoundingClientRect().height,
@@ -87,33 +82,33 @@ if (process.argv.includes("--browser")) {
           scrollWidth: document.documentElement.scrollWidth,
           width: innerWidth,
           footerLink: document.querySelector(".cityLink").getBoundingClientRect().height,
-          waveColors: [...document.querySelectorAll(".foot-wave path")].map(path => getComputedStyle(path).fill),
-          footerGradient: getComputedStyle(document.querySelector(".site-footer")).backgroundImage
+          footerGradient: getComputedStyle(document.querySelector(".site-footer"), "::before").backgroundImage,
+          footerColor: getComputedStyle(document.querySelector(".site-footer")).backgroundColor
         }));
         assert.ok(result.stage >= 190 && result.stage <= viewport.height - 200, JSON.stringify(result));
         assert.ok(result.photo >= 80, JSON.stringify(result));
         assert.equal(result.fit, "cover");
         assert.ok(result.scrollWidth <= result.width + 1, JSON.stringify(result));
         assert.ok(result.footerLink <= 48, JSON.stringify(result));
-        assert.deepEqual(result.waveColors, ["rgb(157, 170, 120)", "rgb(48, 68, 4)"], JSON.stringify(result));
-        assert.match(result.footerGradient, /rgba\(0, 0, 0, 0\).*rgb\(48, 68, 4\)/);
+        assert.equal(result.footerColor, "rgb(237, 245, 252)");
+        assert.match(result.footerGradient, /rgb\(255, 255, 255\).*rgba\(0, 0, 0, 0\)/);
         console.log("Responsive layout", viewport, result);
         await page.close();
       }
       // Reproduce the reported desktop landing seam with the actual landing CSS.
       const page = await browser.newPage({ viewport: {width:1440,height:900} });
       await page.setContent(`<!doctype html><style>*{box-sizing:border-box}body{margin:0;background:white;--olive:#304404}.site-footer{position:relative;margin-top:28px;padding:100px 0 24px}.foot-wave{position:absolute;inset-inline:0;width:100%}${footer.replace(/:global\(([^)]+)\)/g,"$1")}${landing}</style>
-      <main id="main"><div class="landing-below">Landing content</div></main><footer class="footer site-footer">${wave.replace("className=", "class=")}<div>Footer content</div></footer>`);
+      <main id="main"><div class="landing-below">Landing content</div></main><footer class="footer site-footer"><div>Footer content</div></footer>`);
       const seam = await page.evaluate(() => {
         const landing = document.querySelector(".landing-below"), el = document.querySelector(".site-footer"), style = getComputedStyle(el);
-        return { landing: getComputedStyle(landing).backgroundColor, border: style.borderTopColor, margin: style.marginTop, gradient: style.backgroundImage, gap: el.getBoundingClientRect().top - landing.getBoundingClientRect().bottom };
+        return { landing: getComputedStyle(landing).backgroundColor, border: style.borderTopWidth, margin: style.marginTop, gradient: getComputedStyle(el, "::before").backgroundImage, gap: el.getBoundingClientRect().top - landing.getBoundingClientRect().bottom };
       });
       assert.equal(seam.landing, "rgb(251, 247, 238)");
-      assert.equal(seam.border, seam.landing);
+      assert.equal(seam.border, "0px");
       assert.equal(seam.margin, "0px");
       assert.equal(seam.gap, 0);
-      assert.match(seam.gradient, /rgb\(251, 247, 238\).*rgb\(48, 68, 4\)/);
-      console.log("Desktop landing footer seamless cream-to-two-green transition:", seam);
+      assert.match(seam.gradient, /rgb\(251, 247, 238\).*rgba\(0, 0, 0, 0\)/);
+      console.log("Desktop landing footer fade:", seam);
       await page.close();
     } finally { await browser.close(); }
   })().catch(error => { console.error(error); process.exitCode = 1; });

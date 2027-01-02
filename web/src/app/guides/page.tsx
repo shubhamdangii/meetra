@@ -7,7 +7,7 @@ import styles from "./guides.module.css";
 export const metadata = sectionMetadata("guides");
 
 export default function Page() {
-  return <section className={`wrap page-hero ${styles.guide}`}>
+  return <section className={`wrap page-hero ${styles.guide}`} data-ui-polish="guide-index">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([{ name: "Meetup guides", path: "/guides/" }])) }} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(itemList("/guides/", SEARCH_GUIDES.map(g => ({ name: g.title, path: guidePath(g.slug) })))) }} />
     <h1>Make the most of your next meetup</h1>

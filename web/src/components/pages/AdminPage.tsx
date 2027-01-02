@@ -1,4 +1,5 @@
 "use client";
+import { AccountSlot } from "../Chrome";
 import { AdminSecurityGate } from "../admin/AdminSecurityGate";
 import AdminChatReports from "../chat/AdminChatReports";
 // Team-only page. The database refuses these calls for anyone who isn't an admin,
@@ -26,7 +27,6 @@ import { SeatRequests, type DashboardRequestScope } from "../admin/SeatRequests"
 import { AdminInterest } from "../admin/Interest";
 import { AdminBrands } from "../admin/Brands";
 import { AdminPayments } from "../admin/Payments";
-import { AdminMerch } from "../admin/Merch";
 import { AdminTrendingGames } from "../admin/TrendingGames";
 import { AdminUsers } from "../admin/Users";
 import { AdminCities } from "../admin/Cities";
@@ -40,6 +40,8 @@ import { CONFIG } from "@/lib/config";
 import { type MeetEvent, cityName } from "@/lib/events";
 
 
+
+import { AdminMerch } from "../admin/Merch";
 
 type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support" | "users" | "merch" | "trending-games" | "themes";
 const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat", "host-support", "users", "merch", "trending-games", "themes"];
@@ -65,8 +67,8 @@ const paths: Record<Tab | "more", string> = {
   chat: "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
   "host-support": "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
   users: "M8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M17 7h5 M17 12h5 M17 17h5",
-  merch: "M4 7h16v14H4z M8 7V5a4 4 0 0 1 8 0v2",
   themes: "M12 3a9 9 0 1 0 0 18c3 0 3-3 2-4s0-3 2-3h2c6 0 3-11-6-11ZM7 11h1m2-4h1m4 1h1",
+  merch: "M4 7h16v14H4z M8 7V5a4 4 0 0 1 8 0v2",
   "trending-games": "M3 17l6-6 4 4 8-9 M15 6h6v6",
   more: "M4 6h16 M4 12h16 M4 18h16",
 };
@@ -243,7 +245,7 @@ function AdminWorkspace() {
           <span className="admin-v2-role">{isMain ? "Main admin" : "City admin"}</span>
           <button className="admin-security-header" onClick={()=>window.dispatchEvent(new Event("admin-security-verify"))} aria-label="Admin security">Security</button>
           {isMain && <AdminBell onOpenLink={openLink} onCount={setUnread} />}
-          <Link href="/profile/" className="admin-v2-profile" aria-label="My profile">{(auth.me?.display_name || "A").slice(0, 1).toUpperCase()}</Link>
+          <AccountSlot workspace />
         </div>
       </header>
       <nav className="admin-v2-nav" aria-label="Admin sections" ref={navRef}>

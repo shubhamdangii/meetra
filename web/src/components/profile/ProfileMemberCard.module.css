@@ -6,7 +6,7 @@
   margin: 0 0 12px;
   border: 1px solid var(--bd);
   border-radius: 20px;
-  background: radial-gradient(ellipse at 73% 18%, #f3f9cd, transparent 68%), var(--paper);
+  background: radial-gradient(ellipse at 73% 18%, #edf5ff, transparent 68%), var(--paper);
 }
 
 .info { padding: clamp(1rem, 4vw, 1.8rem); }
@@ -42,30 +42,30 @@
   left: calc(50% - 6px);
   width: 12px;
   height: 44px;
-  background: repeating-linear-gradient(115deg, #304404 0 2px, #405714 2px 4px);
+  background: repeating-linear-gradient(115deg, #234a85 0 2px, #2d65ad 2px 4px);
   border-radius: 0 0 3px 3px;
 }
 .card {
   position: relative;
   min-height: 274px;
   padding: 14px 16px;
-  border: 1px solid #b9bc90;
+  border: 1px solid #dce4ef;
   border-radius: 14px;
-  color: #304404;
-  background: #fff9e9;
-  box-shadow: 0 12px 25px #30440427;
+  color: #234a85;
+  background: #ffffff;
+  box-shadow: 0 12px 25px #15345727;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.card[data-back="true"] { color: #fff9e9; background: #304404; }
+.card[data-back="true"] { color: #ffffff; background: #234a85; }
 .wordmark { font-size: 1.4rem; line-height: 1.14; letter-spacing: -.07em; font-weight: 900; }
 .wordmark small { display: block; font-size: .6rem; text-transform: uppercase; letter-spacing: .07em; font-weight: 800; }
-.card[data-back="true"] .wordmark, .words { color: #f3ff25; }
+.card[data-back="true"] .wordmark, .words { color: #ffd23b; }
 .card h3 { font-size: 1.15rem; color: inherit; margin: .55rem 0 .15rem; line-height: 1.1; }
 .card p { font-size: .78rem; margin: .2rem 0; line-height: 1.35; }
 .card :is(h3,p) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .card .bio { -webkit-line-clamp: 8; margin: .58rem 0; }
-.portrait { width: 92px; height: 92px; margin: 12px auto; display: grid; place-items: center; border-radius: 12px; overflow: hidden; background: #e5eacb; color: #304404; font-size: 2.4rem; font-weight: 800; }
+.portrait { width: 92px; height: 92px; margin: 12px auto; display: grid; place-items: center; border-radius: 12px; overflow: hidden; background: #dceeff; color: #234a85; font-size: 2.4rem; font-weight: 800; }
 .portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @keyframes drift { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
 @media (max-width: 560px) {
@@ -86,10 +86,17 @@
   .fallback::before { height: 62px; }
   .card {
     min-height: 269px;
-    background: linear-gradient(#f3ff25 0 61px, #fff9e9 61px);
+    background: linear-gradient(#ffd23b 0 61px, #ffffff 61px);
   }
-  .card[data-back="true"] { background: #304404; }
+  .card[data-back="true"] { background: #234a85; }
   .portrait { width: 100px; height: 100px; }
 
 }
 @media (prefers-reduced-motion: reduce) { .fallback { animation: none; } }
+
+/* Preserve the member mark and card shape; use UI typography for member content. */
+.section {font-family:var(--type-ui)}
+.info h2 {font-family:var(--type-ui);font-size:var(--type-section-size);font-weight:600;line-height:1.25;letter-spacing:-.025em}
+.card .wordmark {font-family:system-ui,sans-serif}
+.card h3 {font-family:var(--type-ui);font-weight:600}
+.card p {font-family:var(--type-ui)}
