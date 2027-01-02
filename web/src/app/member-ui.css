@@ -166,3 +166,10 @@ main .field :is(input,textarea,select):is([aria-invalid=true],:user-invalid) {
   body :is(.btn,.tabbar,.sheet-item,.account-menu a,.card,.card .poster img.photo) { transition:none; }
   body .btn:is(:hover,:active) { transform:none; }
 }
+
+/* Notification inbox is a portal shared by customer, host and admin. */
+[role="dialog"][aria-label="Notifications"] .mg-inbox {background:#e8f0fb;color:#234a85}
+[role="dialog"][aria-label="Notifications"] .mg-inbox button[aria-pressed="true"] {background:#234a85;color:#fff}
+[role="dialog"][aria-label="Notifications"] .nt .mg-notes li.new a {background:#edf5ff;border-color:#a9c5e5}
+[role="dialog"][aria-label="Notifications"] .nt .mg-notes small {color:#365878}
+[role="dialog"][aria-label="Notifications"] .mg-inbox button:focus-visible {outline:2px solid #2d65ad;outline-offset:2px}
