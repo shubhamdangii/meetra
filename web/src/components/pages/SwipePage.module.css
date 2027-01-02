@@ -320,3 +320,13 @@
 .body h2,.details h2,.rankHeading h2,.idea h2 {font-family:var(--type-ui);font-weight:600;line-height:1.25;letter-spacing:-.025em}
 .body h2 {font-size:var(--type-card-size)}
 .summary,.ideaIntro {font-size:14px}
+
+/* Keep the approved ticket deck fully usable on short laptop screens.
+   The image and 44px actions retain their available size; compact only
+   the page heading and surrounding vertical whitespace at this viewport. */
+@media(min-width:821px) and (max-height:650px) {
+  :global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"].swipePage {padding-top:2px}
+  :global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"].swipePage .heading h1 {font-size:28px}
+  :global(#main) .page[data-ui-polish="discover"][data-customer-ui="discover"].swipePage .tabs {margin-block:2px}
+  .swipePage .swipeLayout .stage {margin-bottom:4px}
+}
