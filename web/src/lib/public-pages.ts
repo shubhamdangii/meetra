@@ -12,9 +12,11 @@ export const PUBLIC_PAGES = {
   guides: { path: "/guides/", title: "Social meetup guides & first-timer answers", description: "Practical answers on meeting new people, finding local events, booking seats and meetup safety.", source: "/images/template-covers/book-swap/2.webp" },
   about: { path: "/about/", title: "What Is Minglos? Meet New People & Make Friends", description: "Discover how Minglos social meetups work: find a local activity, request a seat, check confirmation and meet new people in real life.", source: "/images/template-covers/book-swap/2.webp" },
   safety: { path: "/safety/", title: "Meetup help & safety", description: "Read Minglos house rules, find answers about your first meetup and learn how to contact support or report a concern.", source: "/images/template-covers/pottery-and-chai/2.webp" },
+  merch: { path: "/merch/", title: "Minglos merch · Drop 01", description: "Explore Minglos Drop 01. Find oversized tees, hoodies, bags and accessories and register interest in your favourite pieces.", source: "/images/merch/strangers-to-friends-hoodie-cover.webp" },
   partners: { path: "/partners/", title: "Partner with Minglos · Brands & venues", description: "Work with Minglos to host meetups at your café, studio or venue. Explore event partnerships, sponsorships and private team socials.", source: "/images/recaps/shaam-mastani-past/2.webp" },
   santa: { path: "/santa/", title: "Online Secret Santa draw", description: "Create a Secret Santa room, invite your group and draw names privately. Each person sees their own match on their phone.", source: "/images/games/secret-santa.webp" },
 } as const;
 
 export const shareImagePath = (key: string) => `/share/${key}/image.jpg?v=6`;
 export const gamePath = (id: string) => `/games/${id}/`;
+export const merchPath = (id: string) => `/merch/${id}/`;

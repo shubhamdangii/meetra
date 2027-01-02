@@ -45,10 +45,10 @@ const robots=read("robots.txt");
 const sitemap=read("sitemap.xml");
 if(mode==="staging"){assert.match(robots,/Disallow: \//);assert.ok(!sitemap.includes("<loc>"));}
 else {assert.ok(robots.includes("Sitemap: https://minglos.in/sitemap.xml"));for(const p of pages)assert.ok(sitemap.includes(expected+"/"+p+"/"),"sitemap guide: "+p);}
-  assert.ok(!/\/merch\//.test(sitemap), "retired merchandise sitemap routes");
-  for (const retired of ["merch", "images/merch", "share/section-merch"]) assert.ok(!fs.existsSync(path.join(root, retired)), "retired export: " + retired);
-  assert.ok(!fs.existsSync(path.join(root, "share")) || !fs.readdirSync(path.join(root, "share")).some(name => name.startsWith("merch-")), "retired merchandise share images");
-  assert.ok(!home.includes('/merch/'), "retired merchandise home link");
+// Production merchandise remains accessible; staging stays non-indexable.
+assert.ok(fs.existsSync(path.join(root,"merch","index.html")), "preserved merchandise page");
+assert.ok(fs.existsSync(path.join(root,"images","merch")), "preserved merchandise assets");
+if (mode === "production") assert.ok(sitemap.includes(expected+"/merch/"), "preserved merchandise sitemap route");
 // Every canonical event in the sitemap must have indexable HTML in this very export.
 if (mode === "production") {
   const allUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
@@ -156,7 +156,7 @@ if (mode === "production") {
   }
   const eventDescriptions = eventUrls.map(url => read(new URL(url).pathname.slice(1) + "index.html").match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "");
   assert.ok(eventDescriptions.every(x => x.length > 0 && x.replace(/&(?:amp|quot|apos|#x27|#39|lt|gt);/g, "x").length <= 158), "event search description length");
-  const artworkUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => /^\/games\/[^/]+\/$/.test(new URL(url).pathname));
+  const artworkUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => /^\/(games|merch)\/[^/]+\/$/.test(new URL(url).pathname));
   for (const url of artworkUrls) {
     const [section, id] = new URL(url).pathname.split("/").filter(Boolean);
     const html = read(section + "/" + id + "/index.html");
