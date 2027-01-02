@@ -320,7 +320,7 @@ body:has(header[data-customer-theme]) #main :is(.pf-premium,.hp2,.page-hero,[dat
 /* Role routes keep their own navigation and security controls. */
 .welcome-card .welcome-brand {display:flex;justify-content:center;margin-bottom:8px}
 body:has(header[data-customer-theme="host"]) :is(.hd,.tabbar),
-body:has(header[data-customer-theme="profile"]) .tabbar,
+body:has(header:is([data-customer-theme="profile"],[data-customer-theme="host-profile"])) .tabbar,
 body:has(header[data-customer-theme="admin"]) :is(.admin-security-page,.admin-security-dialog,.tabbar) {
   --ink:#153457;--ink-2:#435d7a;--muted:#48617d;--olive:#234a85;--olive-2:#153457;
   --sun:#dceeff;--neon:#dceeff;--bd:#dce4ef;--soft:#edf5ff;--sage:#edf5ff;--sage-2:#f6faff;
@@ -339,17 +339,18 @@ body:has(header[data-customer-theme="admin"]) :is(.admin-security-page,.admin-se
 
 /* Keep the signed-in Host dock, reminder and portalled profile editor on the
    same palette as the workspace, without changing their behavior. */
-body:has(header[data-customer-theme="host"]) :is(.nudge,[role="dialog"]:has(.hpe)) {
+body:has(header:is([data-customer-theme="host"],[data-customer-theme="host-profile"])) .nudge,
+body:has(header[data-customer-theme="host"]) [role="dialog"]:has(.hpe) {
   --ink:#153457;--ink-2:#435d7a;--muted:#48617d;--olive:#234a85;--olive-2:#153457;
   --bd:#dce4ef;--soft:#edf5ff;--sage:#edf5ff;--sage-2:#f6faff;--sun:#dceeff;--neon:#dceeff;
 }
-body:has(header[data-customer-theme="host"]) .nudge {
+body:has(header:is([data-customer-theme="host"],[data-customer-theme="host-profile"])) .nudge {
   color:#153457;background:#f2f6fc;border-bottom:1px solid #dce4ef;
 }
-body:has(header[data-customer-theme="host"]) .nudge .btn {
+body:has(header:is([data-customer-theme="host"],[data-customer-theme="host-profile"])) .nudge .btn {
   background:#234a85;color:#fff;border-color:#234a85;box-shadow:none;
 }
-body:has(header[data-customer-theme="host"]) .nudge .nudge-x {color:#234a85}
+body:has(header:is([data-customer-theme="host"],[data-customer-theme="host-profile"])) .nudge .nudge-x {color:#234a85}
 body:has(header[data-customer-theme="host"]) [role="dialog"]:has(.hpe) {
   color:#153457;background:#fff;
 }
@@ -360,14 +361,14 @@ body:has(header[data-customer-theme="host"]) .hd .hs-overview-stats > div {
   background:#f6f9fd;border-color:#dce4ef;
 }
 @media(max-width:767px) {
-  body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) {
+  body:has(header:is([data-customer-theme="host"],[data-customer-theme="host-profile"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) {
     background:#153457;border:1px solid #2d5282;box-shadow:0 8px 24px #15345730;
   }
-  body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a,
-  body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a.tab-big:not(.active) span {
+  body:has(header:is([data-customer-theme="host"],[data-customer-theme="host-profile"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a,
+  body:has(header:is([data-customer-theme="host"],[data-customer-theme="host-profile"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a.tab-big:not(.active) span {
     color:#edf5ff;
   }
-  body:has(header[data-customer-theme]:is([data-customer-theme="host"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a.active {
+  body:has(header:is([data-customer-theme="host"],[data-customer-theme="host-profile"],[data-customer-theme="admin"],[data-customer-theme="profile"])) nav.tabbar:not(.mg-compact-tabs) a.active {
     background:#dcecff;color:#153457;
   }
 }
