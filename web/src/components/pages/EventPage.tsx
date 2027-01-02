@@ -452,7 +452,8 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   // real events close for requests at their booking deadline; sample plans once their day has passed
   // Direct QA checkout is intentionally excluded from customer Discovery. Open only the exact staging fixture for the authenticated test user after the test-only backend confirms availability; retain the stored cutoff.
   const razorpayTest = testEvent && testUser && e.id === "x1368-ahmedabad-20270109" && testPaymentPlan === e.id;
-  const state = razorpayTest && phase === "upcoming" && clock < bookingClosesAt(e).getTime() ? "open" : bookingState(e, clock);
+  const freeStagingQa = IS_STAGING && testUser && e.id === "x1369-ahmedabad-20270102" && e.title === "QA Free E2E - STAGING ONLY" && e.verified === true && hasFreeBooking(e);
+  const state = (razorpayTest || freeStagingQa) && phase === "upcoming" && clock < bookingClosesAt(e).getTime() ? "open" : bookingState(e, clock);
   const closed = state !== "open";
   const closedTitle = phase === "live" ? "This event is live" : "Registration closed";
   const closedText = phase === "live" ? "The event is underway, so we can’t accept bookings now." : "This event is no longer accepting requests.";
