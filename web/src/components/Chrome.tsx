@@ -9,7 +9,7 @@ import footerStyles from "./FooterNazar.module.css";
 import { SplitWordmark } from "./ApprovedMinglosUi";
 import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
@@ -19,7 +19,6 @@ import { InviteClaimer } from "./Quests";
 import { useApp } from "./AppProvider";
 import { setupLeft, useAuth } from "./AuthProvider";
 import { CONFIG } from "@/lib/config";
-import { gamePath } from "@/lib/public-pages";
 import { whatsappDraftLink } from "@/lib/whatsapp-draft";
 import { cityName } from "@/lib/events";
 import { store } from "@/lib/store";
@@ -748,74 +747,48 @@ export function Header() {
   );
 }
 
-export function Footer({ meetupCities = [], copyrightYear }: { meetupCities?: { slug: string; name: string }[]; copyrightYear: number }) {
-  const { city, ready } = useApp();
-  return <FooterContent city={city} ready={ready} meetupCities={meetupCities} copyrightYear={copyrightYear} />;
-}
-
-const FooterContent = memo(function FooterContent({ city, ready, meetupCities, copyrightYear }: {
-  city: string; ready: boolean; meetupCities: { slug: string; name: string }[]; copyrightYear: number;
-}) {
-  const localMeetupCity = meetupCities.find(item => item.slug === city);
-  const selected = ready && city && city !== "all";
-  const cityTitle = selected ? localMeetupCity?.name ?? cityName(city) : "City";
-  const cityGuide = localMeetupCity ? `/meetups/${localMeetupCity.slug}/` : "/events/";
-  const topic = (slug: string, fallback: string) => localMeetupCity ? cityGuide + slug + "/" : fallback;
+export function Footer({ copyrightYear }: { meetupCities?: { slug: string; name: string }[]; copyrightYear: number }) {
   const whatsapp = /^91[6-9]\d{9}$/.test(CONFIG.whatsapp) ? whatsappDraftLink("Hi Minglos team, I need help with:", CONFIG.whatsapp) : null;
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   return (
-    <footer className={`site-footer ${footerStyles.footer}`}>
+    <footer className={`site-footer ${footerStyles.footer}`} data-footer-version="compact">
       <div className="wrap">
-        <div className={footerStyles.mobileSlogan} aria-hidden="true"><span className={footerStyles.wideSlogan}>See you at the table.</span><span className={footerStyles.phoneSlogan}>From solo to squad.</span></div>
-        <div className={footerStyles.linkArea}>
-          <div className={`foot-grid ${footerStyles.footLinks}`}>
-            <div className={footerStyles.brandPanel}>
+        <div className={`foot-grid ${footerStyles.footLinks}`}>
+          <div className={footerStyles.brandPanel}>
+            <Link href="/" prefetch={false} className={footerStyles.brandLink} aria-label="Minglos home">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className={footerStyles.desktopMark} src={base + "/images/brand/footer-logo.png"} width={112} height={112} loading="lazy" decoding="async" alt="Minglos" />
-              <p>Small IRL plans, made for meeting new people. Across cities, come on your own and leave with new connections.</p>
-              <nav className={footerStyles.shortcuts} aria-label="Contact Minglos">
-                <a className={footerStyles.whatsappButton} data-footer-primary href={whatsapp ?? base + "/contact/"} {...(whatsapp ? {target:"_blank", rel:"noopener noreferrer"} : {})}>
-                  <span className={footerStyles.contactIcon} aria-hidden="true">{whatsapp ? "📲" : "💬"}</span> {whatsapp ? "WhatsApp us" : "Contact us"}
-                </a>
-                <a className={footerStyles.emailButton} href={`mailto:${CONFIG.email}`}>
-                  <span className={footerStyles.contactIcon} aria-hidden="true">💌</span> Email us
-                </a>
-              </nav>
-            </div>
-            <div className={footerStyles.group}><h2 className="foot-heading">Explore</h2>
-              <a href={base + "/"}>Plans</a>
-              <a href={base + "/#request-plan"}>Ideas</a>
-              <Link prefetch={false} href="/games/">Games</Link>
-              <Link prefetch={false} href="/play/">Room games</Link>
-              <Link prefetch={false} href={gamePath("mafia")}>Mafia</Link>
-              <Link prefetch={false} href="/past/">Past plans</Link>
-            </div>
-            <div className={footerStyles.group}><h2 className="foot-heading">{cityTitle} guides</h2>
-              <Link prefetch={false} href={cityGuide}>Things to do</Link>
-              <Link prefetch={false} href="/events/?when=weekend">This weekend</Link>
-              <Link prefetch={false} href={topic("make-friends", "/events/?q=meet+people")}>Meet people</Link>
-              <Link prefetch={false} href={topic("solo", "/events/?q=introverts")}>For introverts</Link>
-              <Link prefetch={false} href="/events/?solo=1">Solo plans</Link>
-              <Link prefetch={false} href={topic("strangers", "/events/?q=social")}>Social club</Link>
-              <Link prefetch={false} href="/events/?cat=games">Games &amp; quizzes</Link>
-              <Link prefetch={false} href="/events/?aud=women">Women-only plans</Link>
-            </div>
-            <div className={footerStyles.group}><h2 className="foot-heading">Menu</h2>
-              <Link prefetch={false} href="/about/">About us</Link>
-              <Link prefetch={false} href="/host/">Become an IRL creator</Link>
-              <Link prefetch={false} href="/partners/">Cafés &amp; brands</Link>
-              <Link prefetch={false} href="/safety/">Safety</Link>
-              <a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>
-            </div>
+              <img className={footerStyles.desktopMark} src={base + "/images/brand/footer-logo.png"} width={72} height={72} loading="lazy" decoding="async" alt="" />
+            </Link>
+            <p>Small-group meetups and experiences near you.</p>
+          </div>
+          <div className={footerStyles.group}><h2 className="foot-heading">Explore</h2>
+            <Link prefetch={false} href="/events/">Explore plans</Link>
+            <Link prefetch={false} href="/past/">Past experiences</Link>
+            <Link prefetch={false} href="/games/">Games</Link>
+            <Link prefetch={false} href="/meetups/">City guides</Link>
+          </div>
+          <div className={footerStyles.group}><h2 className="foot-heading">Minglos</h2>
+            <Link prefetch={false} href="/about/">About us</Link>
+            <Link prefetch={false} href="/host/">Become an IRL host</Link>
+            <Link prefetch={false} href="/partners/">Partner with us</Link>
+          </div>
+          <div className={`${footerStyles.group} ${footerStyles.support}`}><h2 className="foot-heading">Support</h2>
+            <Link prefetch={false} href="/contact/">Contact &amp; business details</Link>
+            <a href={`mailto:${CONFIG.email}`}>Email us</a>
+            {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp us</a>}
+            <Link prefetch={false} href="/safety/">Safety</Link>
+            <a href={CONFIG.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>
           </div>
         </div>
-        <div className="foot-bottom"><span>© {copyrightYear} Minglos.</span><span className={footerStyles.legal}>
-          <Link prefetch={false} href="/privacy/">Privacy</Link>
-          <Link prefetch={false} href="/terms/">Terms</Link>
-          <Link prefetch={false} href="/refunds/">Refunds</Link>
-          <Link prefetch={false} href="/contact/">Business details</Link>
-        </span></div>
+        <div className="foot-bottom">
+          <span>© {copyrightYear} Minglos.</span>
+          <nav className={footerStyles.legal} aria-label="Legal">
+            <Link prefetch={false} href="/privacy/">Privacy</Link>
+            <Link prefetch={false} href="/terms/">Terms</Link>
+            <Link prefetch={false} href="/refunds/">Refunds</Link>
+          </nav>
+        </div>
       </div>
     </footer>
   );
-});
+}
