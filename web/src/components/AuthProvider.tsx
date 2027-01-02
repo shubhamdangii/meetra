@@ -45,10 +45,9 @@ const NEXT_KEY = "mt-after-login";
 const PENDING_KEY = "mt-login-pending";
 const SETUP_PATH = "/profile/?welcome=1";
 export const CONTACT_PATH = "/profile/?contact=1";
-// Booking contact requirements stay strict. Only the staging account-entry gate accepts a verified phone alone.
+// Phone-only sign-ins must also verify an email before entering the account.
 export const contactComplete = (m: Me | null | undefined) => !!m?.setup?.phone && !!m.email_verified;
-export const accountContactComplete = (m: Me | null | undefined) =>
-  contactComplete(m) || (CONFIG.loginWithWhatsApp && !!m?.setup?.phone && !!m.phone_verified);
+export const accountContactComplete = contactComplete;
 
 const WA_RESEND_KEY = "mt-wa-resend-at";
 const WA_RESEND_MS = 90_000;
