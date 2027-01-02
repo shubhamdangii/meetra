@@ -44,7 +44,7 @@ for (const {page:p} of [a,b]) {
   await p.goto(base+sitePath+'/');
   const avatar=p.getByRole('button',{name:/Your account/});
   const inbox=p.getByRole('dialog',{name:'Notifications',exact:true});
-  const note=inbox.locator('details.note-detail').filter({hasText:/Test notification 1\b/}).first();
+  const note=inbox.locator('details.note-detail').filter({has:p.locator('summary b').filter({hasText:/Test notification 1$/})});
   const open=async()=>{
    await expect(avatar).toBeVisible();
    await avatar.click();
