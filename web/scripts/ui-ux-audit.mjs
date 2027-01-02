@@ -325,8 +325,9 @@ try {
      const ex=await open(ctx,'events/');
      const paid=ex.locator('[data-program-ticket]').filter({hasText:'Long Evening Creative Workshop'});
      await expect(paid).toBeVisible({timeout:20000});
-     for(const label of ['5:30 PM – 7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Make a colorful keepsake','Full · join the waitlist']) await expect(paid).toContainText(label);
-     await expect(paid.locator('.save-btn')).toBeVisible();
+     for(const label of ['5:30 PM','Central Arts District','Full · join the waitlist']) await expect(paid).toContainText(label);
+     // Compact Explore cards defer complete details and saving to the event page.
+     await expect(paid.locator('.save-btn')).toHaveCount(0);
      await expect(paid.locator('.card-link')).toBeVisible();
      assert.ok(await paid.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Explore ticket clipped');
      // Phone cards intentionally grow for long titles/venues instead of truncating them.
@@ -339,6 +340,10 @@ try {
      assert.ok(paidGeometry.height<=(width<768?180:125),'Explore ticket is oversized: '+JSON.stringify(paidGeometry));
      if(width<768) assert.deepEqual(paidGeometry.clipped,[],'Long phone ticket information is clipped');
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){await paid.scrollIntoViewIfNeeded();await paid.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/detailed-explore-'+(safari?'webkit':'chromium')+'-'+width+'.png'});}
+     await paid.locator('.card-link').click();
+     await expect(ex.locator('h1')).toContainText('Long Evening Creative Workshop');
+     for(const label of ['5:30 PM','7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Make a colorful keepsake']) await expect(ex.locator('#main')).toContainText(label);
+     await expect(ex.locator('.save-btn')).toBeVisible();
      const plans=await open(ctx,'saved/');
      const savedTab=plans.getByRole('button',{name:/^Saved\s+\d+$/});
      await expect(savedTab).toBeVisible({timeout:20000});
@@ -512,7 +517,7 @@ try {
      }
      if(variant==='member-incomplete'){
        const home=await open(ctx,'');
-       await expect(home.locator('header.site-header').getByRole('button',{name:/Your account/})).toBeVisible({timeout:20000});
+       await expect(home.getByRole('button',{name:/Your account/})).toBeVisible({timeout:20000});
        await expect(home.locator('header .mg-mobile-priority')).toContainText('15%');
        await expect(home.locator('.nudge')).toHaveCount(0);
        await expect(home.getByText(/Finish your profile/)).toHaveCount(0);
@@ -522,10 +527,10 @@ try {
      const header=p.locator('header.site-header'),account=header.getByRole('button',{name:/Your account/});
      await expect(account).toBeVisible({timeout:20000});
      if(variant==='team') {
-       await expect(header).not.toHaveClass(/mg-compact-header/);
-       await expect(header).not.toHaveAttribute('data-customer-ui','');
-       await expect(p.locator('.mg-floating-menu')).toHaveCount(0);
-       await expect(p.getByRole('navigation',{name:'Main (mobile)'}).getByRole('link',{name:/Account/})).toBeVisible();
+       await expect(header).toHaveClass(/mg-compact-header/);
+       await expect(header).toHaveAttribute('data-customer-ui','');
+       await account.click();
+       await expect(p.getByRole('menu',{name:'Your account'}).getByRole('menuitem',{name:/Admin desk/i})).toHaveAttribute('href',/\/admin\/$/);
        return;
      }
      await expect(header.locator('.mg-mobile-priority')).toBeVisible();
@@ -727,7 +732,7 @@ try {
        const destinations=await footer.locator('a[href]').evaluateAll(links=>links.map(a=>a.getAttribute('href')));
        assert.equal(new Set(destinations).size,destinations.length,'Footer must not repeat a destination');
        for(const link of await grid.locator('[class*="group"] > a').all()) {
-         assert.ok((await link.boundingBox()).height >= (width>=768&&width<=820?44:32),'Footer target is too small');
+         assert.ok((await link.boundingBox()).height >= (width<=820?44:32),'Footer target is too small');
        }
        if(width<768){
          const geometry=await footer.evaluate(f=>{
@@ -736,8 +741,9 @@ try {
              legal:[...bottom.querySelectorAll('a')].map(a=>a.getBoundingClientRect().height)};
          });
          assert.ok(geometry.gap<=6,'Phone footer groups have excessive spacing');
-         assert.ok(geometry.contentHeight<=400,'Phone footer content is too tall: '+geometry.contentHeight);
-         assert.ok(geometry.legal.every(h=>h>=32),'Legal links too small');
+         // Current footer has two link rows plus full-width support; retain 44px targets.
+         assert.ok(geometry.contentHeight<=500,'Phone footer content is too tall: '+geometry.contentHeight);
+         assert.ok(geometry.legal.every(h=>h>=44),'Legal links too small');
        }
        if(width===390||width===1366){
          const origin=new URL(p.url()).origin;
@@ -908,7 +914,7 @@ try {
      const exploreCards=page.locator('.explore .x-grid .card');
      await expect(exploreCards.first()).toBeVisible({timeout:20000});
      await expect(exploreCards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=/);
-     await expect(exploreCards.first().locator('.save-btn')).toBeVisible();
+     await expect(exploreCards.first().locator('.save-btn')).toHaveCount(0);
      await expect(exploreCards.first().locator('[data-ticket-date]')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);
      await expect(exploreCards.first().locator('[data-ticket-perforation]')).toHaveCount(1);
      await expect(exploreCards.first().locator('.dbadge')).toHaveCount(0);
@@ -917,7 +923,7 @@ try {
      await expect(exploreCards.first().locator('[data-ticket-date]')).toBeHidden();
      if(width<768){
        await expect(exploreCards.first().locator('[data-ticket-perforation]')).toBeHidden();
-       await expect(exploreCards.first()).toHaveCSS('border-top-color','rgb(220, 228, 239)');
+       await expect(exploreCards.first()).toHaveCSS('border-top-color','rgb(35, 74, 133)');
        await expect(exploreCards.first()).toHaveCSS('border-top-left-radius','12px');
        const cutout=await exploreCards.first().evaluate(el=>getComputedStyle(el,'::before').content);
        assert.equal(cutout,'none','Explore cards must not have ticket cutouts');
@@ -929,10 +935,10 @@ try {
      assert.ok(await exploreCards.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Explore row overflow');
      if(width>=768){
        const sizes=await exploreCards.evaluateAll(cards=>cards.map(card=>{
-         const r=card.getBoundingClientRect(),cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),action=card.querySelector('.x-card-action').getBoundingClientRect(),save=card.querySelector('.save-btn')?.getBoundingClientRect(),foot=card.querySelector('.card-foot')?.getBoundingClientRect();
-         return {width:r.width,height:r.height,photo:cover.width,action:action.height,save:save?.height??44,controlsClear:(!foot||body.right<=foot.left+1&&foot.right<=action.left+1)&&(!save||save.bottom<=action.top+1)};
+         const r=card.getBoundingClientRect(),cover=card.querySelector('.poster').getBoundingClientRect(),body=card.querySelector('.card-body').getBoundingClientRect(),action=card.querySelector('.card-link').getBoundingClientRect(),foot=card.querySelector('.card-foot')?.getBoundingClientRect();
+         return {width:r.width,height:r.height,photo:cover.width,action:action.height,controlsClear:!foot||body.right<=foot.left+1||body.bottom<=foot.top+1};
        }));
-       assert.ok(sizes.every(g=>g.width<=960&&g.photo>=72&&g.photo<=88&&g.height<=125&&g.action>=44&&g.save>=44&&g.controlsClear),'Oversized or obstructed wide Explore row: '+JSON.stringify(sizes));
+       assert.ok(sizes.every(g=>g.width<=960&&g.photo>=72&&g.photo<=88&&g.height<=125&&g.action>=44&&g.controlsClear),'Oversized or obstructed wide Explore row: '+JSON.stringify(sizes));
      }
      await expect.poll(()=>page.locator('.explore .x-grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
      if(process.env.UI_AUDIT_SCREENSHOT_DIR){
@@ -1081,13 +1087,10 @@ try {
      await expect(groups.first().locator('h2')).toHaveText('Today Wed 30 Dec');
      await expect(groups.nth(1).locator('h2')).toHaveText('Tomorrow Thu 31 Dec');
      await expect(groups.nth(2).locator('h2')).toHaveText('Friday 1 Jan');
-     await expect(cards.first()).toContainText('Also Fri 8 Jan');
+     await expect(cards.first()).toContainText('Next: Fri 8 Jan');
      await expect(cards.first().locator('[data-ticket-date]')).toBeHidden();
-     await expect(cards.first().locator('.save-btn')).toBeVisible();
-     assert.ok(await cards.first().evaluate(card=>{
-       const save=card.querySelector('.save-btn').getBoundingClientRect(), action=card.querySelector('.x-card-action').getBoundingClientRect();
-       return save.width>=44&&save.height>=44&&action.width>=44&&action.height>=44&&save.bottom<=action.top+1;
-     }),'Save and detail hit targets overlap');
+     await expect(cards.first().locator('.save-btn')).toHaveCount(0);
+     assert.ok(await cards.first().locator('.card-link').evaluate(link=>{const r=link.getBoundingClientRect();return r.width>=44&&r.height>=44;}),'Event detail target too small');
      await expect(cards.first().locator('.card-link')).toHaveAttribute('href',/event\/\?id=ui-audit-demo-985$/);
      const textRows=await cards.first().evaluate(card=>{
        const selectors='.event-card-heading h3,.event-card-heading .when,.card-place,.card-body > small,.card-event-status,.solo-event-label,.event-audience,.cf-price,.card-stats';
@@ -1104,8 +1107,8 @@ try {
      else assert.ok(textRows.every(row=>row.single),'Wide Explore ticket has a wrapped text row: '+JSON.stringify(textRows.filter(row=>!row.single)));
      if(width>=768){
        const layout=await cards.first().evaluate(card=>{
-         const b=card.querySelector('.card-body').getBoundingClientRect(),f=card.querySelector('.card-foot').getBoundingClientRect(),c=card.getBoundingClientRect(),a=card.querySelector('.x-card-action').getBoundingClientRect();
-         return {width:c.width,center:c.left+c.width/2,viewport:document.documentElement.clientWidth,clear:b.right<=f.left+1&&f.right<=a.left+1};
+         const b=card.querySelector('.card-body').getBoundingClientRect(),f=card.querySelector('.card-foot').getBoundingClientRect(),c=card.getBoundingClientRect(),a=card.querySelector('.card-link').getBoundingClientRect();
+         return {width:c.width,center:c.left+c.width/2,viewport:document.documentElement.clientWidth,clear:(b.right<=f.left+1||b.bottom<=f.top+1)&&a.width>=44&&a.height>=44};
        });
        assert.ok(layout.width<=960&&Math.abs(layout.center-layout.viewport/2)<=2&&layout.clear,'Wide Explore row is not centered or columns overlap: '+JSON.stringify(layout));
      }
@@ -1116,18 +1119,22 @@ try {
      await expect(groups).toHaveCount(9);
      await expect(cards.last()).toContainText('City plan 8');
      await expect(root).not.toContainText(/Jaipur meetup|Already ended/);
-     const save=cards.first().locator('.save-btn');
-     await save.click();
+     await cards.first().locator('.card-link').click();
+     const save=p.locator('.save-btn');
+     await expect(save).toBeVisible(); await save.click();
      await expect(save).toHaveAttribute('aria-pressed','true');
      // Reload tests persisted local save, without any real account or server writes.
      await p.reload();
-     await expect(cards.first().locator('.save-btn')).toHaveAttribute('aria-pressed','true');
+     await expect(p.locator('.save-btn')).toHaveAttribute('aria-pressed','true');
+     await p.goBack();
      await quick.getByRole('button',{name:'Food & cafés'}).click();
      await expect(p).toHaveURL(/cat=food/);
      await expect(cards).toHaveCount(1);
      await expect(cards.first()).toContainText('Tomorrow dinner');
-     await expect(cards.first()).toContainText('₹499');
-     await expect(cards.first().locator('.event-audience')).toBeVisible();
+     await cards.first().locator('.card-link').click();
+     await expect(p.locator('#main')).toContainText('₹499');
+     await expect(p.locator('#main')).toContainText('Women only');
+     await p.goBack();
      await quick.getByRole('button',{name:'All',exact:true}).click();
      await expect(p).not.toHaveURL(/cat=/);
      const search=p.getByRole('searchbox',{name:'Search plans'});
@@ -1781,7 +1788,7 @@ try {
      throw Error(phase+' | '+e.message);
    }finally{await ctx.close()}
  });
- for (const existing of [false,true]) await check('Renflair '+(existing?'existing member keeps session and destination':'new WhatsApp member enters welcome without email'),async()=>{
+ for (const existing of [false,true]) await check('Renflair '+(existing?'existing member keeps session and destination':'new WhatsApp member must verify email before continuing'),async()=>{
    const ctx=await context(390,true,true);
    const id=existing?'10000000-0000-4000-8000-000000000071':'10000000-0000-4000-8000-000000000072';
    const memberId=existing?'20000000-0000-4000-8000-000000000071':'20000000-0000-4000-8000-000000000072';
@@ -1823,11 +1830,13 @@ try {
      await card.getByLabel('Verification code').fill('012345');await card.getByRole('button',{name:'Verify and continue'}).click();
      if(existing) await expect(p).toHaveURL(/\/events\//,{timeout:20000});
      else {
-       await expect(p).toHaveURL(/\/profile\/\?welcome=1/,{timeout:20000});
-       await expect(p.getByRole('heading',{name:'Complete your profile'})).toBeVisible();
+       await expect(p).toHaveURL(/\/profile\/\?contact=1/,{timeout:20000});
+       await expect(p.getByRole('heading',{name:'Contact details'})).toBeVisible();
        await expect(p.getByLabel('WhatsApp number')).toHaveAttribute('readonly','');
-       await p.getByRole('button',{name:'Skip for now'}).click();
-       await expect(p).toHaveURL(/\/events\//,{timeout:20000});
+       await expect(p.getByRole('button',{name:'Send email verification'})).toBeVisible();
+       await p.getByRole('button',{name:'Save and continue'}).click();
+       await expect(p.getByRole('alert')).toContainText('Verify your email');
+       await expect(p).toHaveURL(/\/profile\/\?contact=1/);
      }
      const stored=await p.evaluate(()=>Object.keys(localStorage).filter(k=>/^sb-.*-auth-token$/.test(k)).map(k=>JSON.parse(localStorage.getItem(k)).user?.id));
      assert.ok(stored.length&&stored.every(v=>v===id),'OTP session must remain the verified identity');
@@ -1852,7 +1861,7 @@ try {
      });
      const p=await open(ctx,'profile/');p.on('pageerror',e=>errors.push(e.message)); await p.clock.setFixedTime(new Date());
      const root=p.locator('[data-ui-polish="profile"]');await expect(root).toBeVisible({timeout:20000});
-     const send=root.getByRole('button',{name:'Verify on WhatsApp'});
+     const send=root.getByRole('button',{name:'Send WhatsApp OTP'});
      if(!await send.isVisible()){assert.notEqual(process.env.UI_AUDIT_EXPECT_WHATSAPP,'1','Expected profile verification enabled');return;}
      await send.click();await expect(root.getByLabel('Verification code')).toBeVisible();
      const sentAt=await p.evaluate(()=>Date.now()); await expect(root.getByRole('button',{name:'Resend in 90s'})).toBeDisabled();
@@ -1958,7 +1967,7 @@ try {
            // A next/font family variable includes a local metric-adjusted fallback.
            // Only request the actual primary web face; CI may not have Arial or Times New Roman.
            const primary=name=>root.getPropertyValue(name).trim().split(',')[0].trim();
-           const specs=[['Bricolage Grotesque','700 20px '+primary('--font-bricolage')],['Lora','italic 500 20px '+primary('--font-lora')]];
+           const specs=[['Geist','700 20px '+primary('--font-geist')]];
            return Promise.all(specs.map(async ([name,spec])=>{
              try{
                const loaded=await document.fonts.load(spec,'Minglos');
@@ -2059,8 +2068,8 @@ try {
      const p=await open(member,'profile/');
      const profile=p.locator('[data-ui-polish="profile"]');
      await expect(profile).toBeVisible({timeout:20000});
-     await expect(profile.locator('.pf-top')).toHaveCSS('background-image',/linear-gradient.*rgb\(35, 74, 133\)/);
-     await expect(profile.locator('.pf-who h2')).toHaveCSS('color','rgb(255, 255, 255)');
+     await expect(profile.locator('.pf-top')).toHaveCSS('background-color','rgb(255, 255, 255)');
+     await expect(profile.locator('.pf-who h2')).toHaveCSS('color','rgb(21, 52, 87)');
      await expect(profile.getByRole('heading',{name:'Account settings'})).toBeVisible();
      if(width<768){
        await expect(profile.locator('#bio')).toBeHidden();
