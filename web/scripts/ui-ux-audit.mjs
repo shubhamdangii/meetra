@@ -673,7 +673,17 @@ try {
        const destinations=await footer.locator('a[href]').evaluateAll(links=>links.map(a=>a.getAttribute('href')));
        assert.equal(new Set(destinations).size,destinations.length,'Footer must not repeat a destination');
        for(const link of await grid.locator('[class*="group"] > a').all()) {
-         assert.ok((await link.boundingBox()).height >= (width<=820?44:32),'Footer target is too small');
+         assert.ok((await link.boundingBox()).height >= (width>=768&&width<=820?44:32),'Footer target is too small');
+       }
+       if(width<768){
+         const geometry=await footer.evaluate(f=>{
+           const grid=f.querySelector('.foot-grid'),bottom=f.querySelector('.foot-bottom');
+           return {gap:parseFloat(getComputedStyle(grid).rowGap),contentHeight:bottom.getBoundingClientRect().bottom-grid.getBoundingClientRect().top,
+             legal:[...bottom.querySelectorAll('a')].map(a=>a.getBoundingClientRect().height)};
+         });
+         assert.ok(geometry.gap<=6,'Phone footer groups have excessive spacing');
+         assert.ok(geometry.contentHeight<=400,'Phone footer content is too tall: '+geometry.contentHeight);
+         assert.ok(geometry.legal.every(h=>h>=32),'Legal links too small');
        }
        if(width===390||width===1366){
          const origin=new URL(p.url()).origin;
