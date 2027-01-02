@@ -11,7 +11,6 @@ import { memberInitial } from "@/lib/navigation-presentation";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { InstallMenuItem } from "./InstallApp";
 import { NotificationsSheet, useNotifications } from "./Notifications";
 import { NotificationOptIn } from "./NotificationOptIn";
 import { useHostIdentity, useHostStatus } from "./host/useIsHost";
@@ -49,14 +48,24 @@ export function Logo({ className = "logo", animated = false }: { animated?: bool
 
 const PIN = "M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z";
 
-/** Desktop nav: secondary pages grouped under "More" so the bar stays clean. */
+/** One approved customer menu for every breakpoint. Host management stays
+ * role-aware; the account menu retains profile and event-creation shortcuts. */
 const MORE_KEYS = ["past", "games"];
-const MORE = [
-  ["/past/", "📸", "Past nights", "Photo diaries"], ["/games/", "🎲", "Party games", "Decks, Mafia, Undercover…"],
-  ["/hosts/", "🎙️", "Meet the hosts", "Find a host in your city"],
-  ["/guides/", "📖", "Meetup guides", "Tips for your first meetup"], ["/safety/", "💬", "Help & safety", "Support and FAQs"],
-  ["/partners/", "🤝", "For brands & venues", "Host a series, sponsor, partner"], ["/about/", "💬", "How it works", "Safety, payments, rules"],
-] as const;
+function mainMenuItems(hostStatus: ReturnType<typeof useHostStatus>) {
+  return [
+    ["⌂", "Home", "/"],
+    ["◇", "Explore meetups", "/events/"],
+    ["🔥", "Discover", "/swipe/"],
+    ["🎲", "Games", "/games/"],
+    ["📸", "Past experiences", "/past/"],
+    ["✨", hostStatus === "active" ? "Host Dashboard" : "Become an IRL Host", hostStatus === "active" ? HOST_DASHBOARD : "/host/"],
+    ["🛡️", "Help & safety", "/safety/"],
+    ["💬", "Contact support", "/contact/"],
+  ] as const;
+}
+function menuCurrent(path: string | null, href: string) {
+  return !!path && (href === "/" ? path === "/" : !href.includes("?") && path.startsWith(href));
+}
 function MoreMenu({ active, icon = false }: { active: string; icon?: boolean }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -65,7 +74,8 @@ function MoreMenu({ active, icon = false }: { active: string; icon?: boolean }) 
   const path = usePathname();
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(); }, [open]);
   useEffect(() => { setOpen(false); }, [path]);
-  const on = MORE_KEYS.includes(active) || /^\/(partners|about|hosts|guides|safety)/.test(path ?? "");
+  const items = mainMenuItems(useHostStatus());
+  const on = MORE_KEYS.includes(active) || /^\/(partners|about|hosts|guides|safety|contact)/.test(path ?? "");
   return (
     <div className="more-nav" ref={ref}>
       <button ref={trigger} type="button" aria-label={icon ? "More" : undefined} className={icon ? "menu-btn" : on ? "active" : ""} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? "desktop-more" : undefined} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }} onClick={() => setOpen((o) => !o)}>{icon ? <Icon d={I.menu} /> : <>More <span aria-hidden="true">▾</span></>}</button>
@@ -80,7 +90,7 @@ function MoreMenu({ active, icon = false }: { active: string; icon?: boolean }) 
           }
           if (e.key === "Tab") { trigger.current?.focus(); setOpen(false); }
         }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
-          {(icon ? [["/events/", "◇", "Explore meetups", "Find your next plan"], ...MORE] : MORE).map(([href, ic, t, s]) => <Link prefetch={false} key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={path?.startsWith(href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b><small>{s}</small></div></Link>)}
+          {items.map(([ic, t, href]) => <Link prefetch={false} key={href} href={href} onClick={() => setOpen(false)} role="menuitem" tabIndex={-1} aria-current={menuCurrent(path, href) ? "page" : undefined}><span aria-hidden="true">{ic}</span><div><b>{t}</b></div></Link>)}
         </motion.div>
       )}</AnimatePresence>
     </div>
@@ -424,8 +434,7 @@ function TabBar({ active, compact = false }: { active: string; compact?: boolean
 function MobileMenu({ compact = false, hideOnPhone = false, headerTrigger = false }: { compact?: boolean; hideOnPhone?: boolean; headerTrigger?: boolean }) {
   const [open, setOpen] = useState(false);
   const reduce = useReducedMotion();
-  const host = useHostIdentity(); const hostSt = host?.status; const isHost = hostSt === "active";
-  const hostProfileHref = host ? ownHostProfileHref(host) : null;
+  const hostStatus = useHostStatus();
   const [mounted, setMounted] = useState(false);
   const path = usePathname();
   useEffect(() => { setMounted(true); }, []);
@@ -456,18 +465,7 @@ function MobileMenu({ compact = false, hideOnPhone = false, headerTrigger = fals
       });
     };
   }, [open, compact]);
-  const items = [
-    ...(compact ? [["⌂", "Home", "Featured meetups", "/"], ["◇", "Explore meetups", "Find your next plan", "/events/"], ["↗", "Things to do", "Explore your city", "/#around-city"]] : []),
-    ...(isHost ? [["🎙️", "Host Dashboard", "Manage your events", HOST_DASHBOARD], ...(hostProfileHref ? [["👤", "My Host Profile", "View your public host profile", hostProfileHref]] : []), ["＋", "Create an Event", "Propose your next event", HOST_CREATE]] : []),
-    ["🔥", "Discover", "Swipe through plans", "/swipe/"], ["🎲", "Party games", "Decks, Mafia, Undercover…", "/games/"],
-    ["📸", "Past nights", "Photos and stories", "/past/"],
-    ["🎙️", "Meet the hosts", "Find a host in your city", "/hosts/"],
-    ["📖", "Meetup guides", "Tips for your first meetup", "/guides/"],
-    ["💬", "Help & safety", "Support and FAQs", "/safety/"],
-    ...(!isHost && hostSt !== undefined ? [hostSt === "none" ? ["✨", "Host a meetup", "Join the host waiting list", "/host/"] : ["🎙️", "Host Dashboard", "Your host status", "/host/"]] : []),
-    ["💬", "How it works", "Safety, payments, rules", "/about/"], ["🤝", "Brands & venues", "Partner with us", "/partners/"],
-    ...(compact ? [["", "Online rooms", "Play with friends", "/play/"], ["", "Secret Santa", "Gift exchange", "/santa/"], ["", "Contact support", "We are here to help", "/contact/"], ["", "Privacy", "", "/privacy/"], ["", "Terms", "", "/terms/"]] : []),
-  ];
+  const items = mainMenuItems(hostStatus);
   return (
     <>
       <button ref={trigger} type="button" className={compact && !headerTrigger ? "mg-floating-menu" : "menu-btn"} aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setOpen((o) => !o); buzz(); }}><Icon d={I.menu} />{compact && !headerTrigger && <b>Menu</b>}</button>
@@ -484,13 +482,11 @@ function MobileMenu({ compact = false, hideOnPhone = false, headerTrigger = fals
               initial={compact && reduce ? false : { y: compact ? 12 : "100%", ...(compact ? { opacity: 0, scale: .98 } : {}) }} animate={{ y: 0, ...(compact ? { opacity: 1, scale: 1 } : {}) }} exit={{ y: compact ? 12 : "100%", ...(compact ? { opacity: 0, scale: .98 } : {}) }} transition={compact ? { duration: reduce ? 0 : .18 } : { type: "spring", stiffness: 380, damping: 36 }}
               >
               {compact ? <div className="mg-floating-menu-heading"><strong>Minglos</strong><button type="button" className="mg-menu-close" onClick={() => setOpen(false)} aria-label="Close menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div> : <><span className="sheet-grab" aria-hidden="true" /><button type="button" className="btn btn-white btn-sm mg-menu-close" onClick={() => setOpen(false)}>Close menu</button></>}
-              {items.map(([em, t, sub, href], i) => (
+              {items.map(([em, t, href], i) => (
                 <motion.div key={href} initial={compact ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={compact ? { duration: 0 } : { delay: 0.018 * Math.min(i, 5) }}>
-                  <Link prefetch={false} href={href} className="sheet-item" aria-current={(compact ? href === "/" ? path === "/" : !href.includes("#") && path?.startsWith(href) : path?.startsWith(href)) ? "page" : undefined} onClick={() => setOpen(false)}>{!compact && <span aria-hidden="true">{em}</span>}<b>{t}{!compact && <small>{sub}</small>}</b><i aria-hidden="true">{compact ? "›" : "→"}</i></Link>
+                  <Link prefetch={false} href={href} className="sheet-item" aria-current={menuCurrent(path, href) ? "page" : undefined} onClick={() => setOpen(false)}>{!compact && <span aria-hidden="true">{em}</span>}<b>{t}</b><i aria-hidden="true">{compact ? "›" : "→"}</i></Link>
                 </motion.div>
-              ))}
-              <InstallMenuItem />
-            </motion.nav>
+              ))}            </motion.nav>
           </motion.div>
         )}
       </AnimatePresence>, document.body)}
@@ -735,7 +731,7 @@ export function Header() {
             {!(path ?? "").startsWith("/admin") && <CityPicker />}
             {glass && <Link prefetch={false} href="/saved/" aria-current={active === "saved" ? "page" : undefined} className="home-plans"><Icon d={I.plans} />My plans</Link>}
             <div className="mg-account-slot"><AccountSlot /></div>
-            {glass && !home ? <MoreMenu active={active} icon /> : <MobileMenu hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />}
+            {glass && desktop ? <MoreMenu active={active} icon /> : <MobileMenu hideOnPhone={compact} compact={customerUi && path === "/login/"} headerTrigger />}
           </div>
         </div>
       </header>
