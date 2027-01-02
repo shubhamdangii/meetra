@@ -64,7 +64,8 @@ assert.doesNotMatch(compactFooter, /meetupCities\.map\(city => <Link|<CityPicker
 assert.match(footer, /\.group > a,\.footer:global\(\.site-footer\) \.legal a \{min-height:44px\}/);
 const landing = fs.readFileSync("src/app/landing-desktop.css", "utf8");
 assert.doesNotMatch(chrome, /<svg className="foot-wave"/);
-assert.match(footer, /background-image:linear-gradient\(to bottom,#fff 0,#edf5fc 36px\)/);
+assert.match(footer, /background:#edf5fc/);
+assert.match(compactFooter, /footer-logo\.png/);
 console.log("Page history restoration, responsive photo display, fallback and compact city footer: PASS");
 
 if (process.argv.includes("--browser")) {
@@ -78,7 +79,7 @@ if (process.argv.includes("--browser")) {
         await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
           <style>*{box-sizing:border-box}body{margin:0;font:16px Arial;--ink:#304404;--olive:#304404;--sage:#e8eed9;--bd:#d4d8c6;--neon:#f3ff25;--paper:white}button{font:inherit}h1,h2,p{margin:0}a{color:inherit}.wrap{margin:0 15px}.foot-grid{display:grid;gap:18px}.site-footer{position:relative;padding-top:100px}.foot-wave{position:absolute;left:0;width:100%;display:block;pointer-events:none}${style}</style>
           <main class="page swipePage"><div class="swipeLayout"><div><div class="stage hasCards"><div class="cardSlot"><article class="card"><div class="flipper"><div class="face"><div class="photo"><img alt="Test portrait"></div><div class="body"><div class="meta">Date to be announced</div><h2>Vision Board Party</h2><p class="summary">Bring people together for an experience.</p><p class="where"><span>Venue to be confirmed</span><span>Fee to be confirmed</span></p><div class="cardButtons"><button>The Plan</button><a>Create this</a></div></div></div></div></article></div></div></div><section class="ranking">Most wanted</section></div></main>
-          <footer class="footer site-footer" data-footer-version="compact"><div class="wrap"><div class="foot-grid footLinks"><div class="brandPanel"><a class="brandLink" href="/">Minglos</a><p>Small, in-person meetups to meet new people.</p></div><div class="group"><h2 class="foot-heading">Explore</h2><a href="/events/">Explore plans</a><a href="/past/">Past experiences</a><a href="/games/">Games</a><a href="/meetups/">City guides</a></div><div class="group"><h2 class="foot-heading">Minglos</h2><a href="/about/">About us</a><a href="/host/">Become an IRL host</a><a href="/partners/">Partner with us</a></div><div class="group support"><h2 class="foot-heading">Support</h2><a href="/contact/">Contact &amp; business details</a><a href="mailto:support@example.invalid">Email us</a><a href="/safety/">Safety</a></div></div><div class="foot-bottom"><span>© Minglos</span><nav class="legal" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></nav></div></div></footer>`);
+          <footer class="footer site-footer" data-footer-version="compact"><div class="wrap"><div class="foot-grid footLinks"><div class="brandPanel"><a class="brandLink" href="/">Minglos</a><p>Small-group meetups and experiences near you.</p></div><div class="group"><h2 class="foot-heading">Explore</h2><a href="/events/">Explore plans</a><a href="/past/">Past experiences</a><a href="/games/">Games</a><a href="/meetups/">City guides</a></div><div class="group"><h2 class="foot-heading">Minglos</h2><a href="/about/">About us</a><a href="/host/">Become an IRL host</a><a href="/partners/">Partner with us</a></div><div class="group support"><h2 class="foot-heading">Support</h2><a href="/contact/">Contact &amp; business details</a><a href="mailto:support@example.invalid">Email us</a><a href="/safety/">Safety</a></div></div><div class="foot-bottom"><span>© Minglos</span><nav class="legal" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/refunds/">Refunds</a></nav></div></div></footer>`);
         const result = await page.evaluate(() => ({
           photo: document.querySelector(".photo").getBoundingClientRect().height,
           stage: document.querySelector(".stage").getBoundingClientRect().height,
@@ -96,7 +97,7 @@ if (process.argv.includes("--browser")) {
         assert.ok(result.scrollWidth <= result.width + 1, JSON.stringify(result));
         assert.ok(result.footerLink <= 48 && result.minTarget >= (viewport.width <= 820 ? 44 : 32), JSON.stringify(result));
         assert.equal(result.footerColor, "rgb(237, 245, 252)");
-        assert.match(result.footerGradient, /rgb\(255, 255, 255\).*rgb\(237, 245, 252\)/);
+        assert.equal(result.footerGradient, "none");
         console.log("Responsive layout", viewport, result);
         await page.close();
       }
@@ -112,8 +113,8 @@ if (process.argv.includes("--browser")) {
       assert.equal(seam.border, "0px");
       assert.equal(seam.margin, "0px");
       assert.equal(seam.gap, 0);
-      assert.match(seam.gradient, /rgb\(255, 255, 255\).*rgb\(237, 245, 252\)/);
-      console.log("Desktop landing footer fade:", seam);
+      assert.equal(seam.gradient, "none");
+      console.log("Desktop landing compact footer:", seam);
       await page.close();
     } finally { await browser.close(); }
   })().catch(error => { console.error(error); process.exitCode = 1; });

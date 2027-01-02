@@ -761,7 +761,7 @@ try {
        await mainLogo.scrollIntoViewIfNeeded();
        await mainLogo.evaluate(img=>img.decode());
        assert.ok(await mainLogo.evaluate(img=>img.naturalWidth>=72 && img.naturalHeight>=44));
-       await expect(footer.getByText("See you at the table.",{exact:true})).toBeVisible();
+       await expect(grid.locator('img[src*="/images/brand/footer-logo.png"]')).toBeVisible();
        await expect(grid.getByText('Blog',{exact:true})).toHaveCount(0);
        await expect(grid.getByText('Coming soon',{exact:true})).toHaveCount(0);
        for(const name of ['Privacy','Terms','Refunds','Contact & business details']) await expect(footer.getByRole('link',{name,exact:true})).toBeVisible();
@@ -776,7 +776,7 @@ try {
          await expect(link).toHaveCSS('white-space','nowrap');
          await expect(link).toHaveCSS('text-decoration-line','none');
        }
-       await expect(footer).toHaveCSS('background-image',/linear-gradient/);
+       await expect(footer).toHaveCSS('background-color','rgb(237, 245, 252)');
        if(width<600) {
          const support=grid.getByRole('heading',{name:'Support',exact:true}).locator('..');
          const sizing=await support.evaluate(el=>({width:el.getBoundingClientRect().width,parent:el.parentElement.getBoundingClientRect().width}));
