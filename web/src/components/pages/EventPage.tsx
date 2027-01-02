@@ -19,7 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useApp } from "../AppProvider";
 import { CityMismatch } from "../CityScope";
 import { matchesBrowsingCity } from "@/lib/browsing-city";
-import { crossCityBookingError, PROFILE_CITY_MESSAGE, CROSS_CITY_MIN_LEAD_MS } from "@/lib/cross-city-booking";
+import { crossCityBookingError, PROFILE_CITY_MESSAGE } from "@/lib/cross-city-booking";
 import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
@@ -346,8 +346,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     const nearbyDeadlines = upcoming
       .filter(plan => plan.city === e.city && (plan.day <= e.day + 7 || samePlan(e, plan)) && bookingState(plan, clock) === "open")
       .map(bookingClosesAt);
-    const travelDeadline = auth.me?.city_slug && auth.me.city_slug !== e.city ? [new Date(startsAt(e).getTime() - CROSS_CITY_MIN_LEAD_MS)] : [];
-    const next = [startsAt(e), endsAt(e), bookingClosesAt(e), addressDropAt(e), ...nearbyDeadlines, ...travelDeadline]
+    const next = [startsAt(e), endsAt(e), bookingClosesAt(e), addressDropAt(e), ...nearbyDeadlines]
       .map(date => date.getTime()).filter(at => at > clock).sort((a, b) => a - b)[0];
     if (!next) return;
     const timer = window.setTimeout(() => setClock(Date.now()), Math.max(50, next - Date.now() + 80));
@@ -788,7 +787,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
             </motion.div>
           ) : !showStatus && travelError ? (
             <div key="travel-restriction" className="status-card s-closed" role="status">
-              <b>{travelError === PROFILE_CITY_MESSAGE ? "Profile city required" : "Other-city registration closed"}</b>
+              <b>{travelError === PROFILE_CITY_MESSAGE ? "Profile city required" : "Registration unavailable"}</b>
               <p>{travelError}</p>
               {travelError === PROFILE_CITY_MESSAGE ? <Link className="btn btn-white btn-sm" href="/profile/">Complete your profile</Link> : <Link className="btn btn-white btn-sm" href="/events/">Explore other events</Link>}
             </div>
