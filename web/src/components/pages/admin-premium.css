@@ -105,18 +105,18 @@ body:has(.admin-v2) #main { padding-bottom: 0; }
 
 /* Operations: activity, seat requests and approvals. Scope every rule to these views. */
 .ops-head,.ops-listhead {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
-.ops-head h2 {font-size:17px;margin:0;color:#405327}
-.ops-head p,.ops-listhead small,.ops-filter-summary {font-size:12px;color:#606a56;margin:2px 0}
+.ops-head h2 {font-size:17px;margin:0;color:#153457}
+.ops-head p,.ops-listhead small,.ops-filter-summary {font-size:12px;color:#48617d;margin:2px 0}
 .ops-head button,.ops-listhead button,.ops-search button {min-height:44px;white-space:nowrap}
 .ops-activity {padding:16px;border-color:var(--admin-line);background:#fff}
 .ops-timeline {list-style:none;margin:12px 0 0;padding:0;display:grid;gap:0}
 .ops-timeline li {display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:start;gap:10px;padding:12px 0;border-top:1px solid #edf0e7}
-.ops-activity-icon {width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:#eff2e9;color:#405327;font-weight:800}
+.ops-activity-icon {width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:#edf5ff;color:#234a85;font-weight:800}
 .ops-activity-icon.positive,.ops-action-chip.positive {background:#e6efdd;color:#35531f}
 .ops-activity-icon.negative,.ops-action-chip.negative {background:#fbe9e7;color:#943b30}
 .ops-activity-copy {display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
 .ops-activity-copy b {font-size:14px}
-.ops-activity-copy small,.ops-activity-copy p {font-size:12px;color:#606a56;margin:0}
+.ops-activity-copy small,.ops-activity-copy p {font-size:12px;color:#48617d;margin:0}
 .ops-action-chip {background:#f0f2ec;color:#505a45;padding:4px 8px;border-radius:99px;font-size:11px;font-weight:700;text-transform:capitalize;max-width:105px;overflow-wrap:anywhere}
 .ops-more {width:100%;min-height:44px;border:0;border-top:1px solid #e2e6dc;background:transparent;color:#405327;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .ops-seat,.ops-approvals {display:grid;gap:12px;min-width:0}
