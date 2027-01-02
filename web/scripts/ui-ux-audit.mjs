@@ -223,7 +223,7 @@ try {
          centered:Math.abs((r.left+r.right-parent.left-parent.right)/2)<2,
          textFits:text.left>=r.left-1&&text.right<=r.right+1&&text.left>=0&&text.right<=innerWidth+1};
      }),{message:'Loading label and its parent must remain fully in viewport during hydration at '+width+'px'}).toEqual({inFlow:true,inside:true,centered:true,textFits:true});
-     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await deck.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/catalogue-loading-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await page.screenshot({fullPage:true,animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/catalogue-loading-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
      release();
      const rail=deck.getByRole('region',{name:'Upcoming events'});
      await expect(rail).toHaveAttribute('data-ready','',{timeout:20000});
@@ -248,7 +248,7 @@ try {
      await deck.getByRole('button',{name:'Next plan'}).click();
      await expect(deck.locator('.landing-carousel-dots [aria-current=true]')).toHaveAttribute('aria-label',/Meetup 2/);
      await expect.poll(visibleCards).toBeGreaterThanOrEqual(5);
-     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await deck.screenshot({path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/five-fan-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
+     if(process.env.UI_AUDIT_SCREENSHOT_DIR) await page.screenshot({fullPage:true,animations:'disabled',path:process.env.UI_AUDIT_SCREENSHOT_DIR+'/five-fan-'+(safari?'webkit':'chromium')+'-'+width+'.png'});
      await page.close();
    }finally{release();await ctx.close()}
  });
