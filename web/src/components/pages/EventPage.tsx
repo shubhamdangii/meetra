@@ -23,7 +23,7 @@ import { crossCityBookingError, PROFILE_CITY_MESSAGE, CROSS_CITY_MIN_LEAD_MS } f
 import { CONTACT_PATH, contactComplete, useAuth } from "../AuthProvider";
 import { EventCard, HostAv, PageContentSkeleton, Poster, Reveal, SaveButton, WhatsAppDone } from "../ui";
 import { burstFrom } from "../fx";
-import { CONFIG } from "@/lib/config";
+import { CONFIG, IS_STAGING } from "@/lib/config";
 import { recordConversionRequest, recordAudienceActivity } from "@/lib/conversion-attribution";
 import { gaEvent } from "@/lib/ga4";
 import { reportSiteMetric } from "@/lib/search-analytics";
@@ -32,7 +32,7 @@ import { canonicalEventTarget } from "@/lib/public-event-path";
 import { eventOfferAvailability } from "@/lib/event-offer-seo";
 import { type MeetEvent, addressDropAt, bookingClosesAt, bookingState, catOf, cityName, endsAt, eventUrl, eventPhase, eventSeriesKey, fmtDay, startsAt, hostTba, fmtWhen, hostNames, priceLabel, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, whatsappLink } from "@/lib/events";
 import { CalendarButton, useLiveRefresh, useSeatStream } from "../plans";
-import { rupees } from "@/lib/razorpay";
+import { isRazorpayTestUser, payForSeat, RAZORPAY_TEST_EVENT_TITLE, rupees } from "@/lib/razorpay";
 import { formatSeatIcebreaker, seatIcebreaker, seatIcebreakerLimit } from "@/lib/seatIcebreakers";
 import { eventAlbumPhotos, eventPageMedia } from "@/lib/eventAlbums";
 import { PhotoStrip } from "../Photos";
@@ -275,6 +275,19 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   useSeoHead(e && !indexed ? { title: `${e.title} · ${cityName(e.city)} · ${CONFIG.brand}`,
     canonical: publicPath.startsWith("/e/") ? CONFIG.siteUrl + publicPath : undefined } : null);
   const [paymentOpen,setPaymentOpen]=useState(false);
+  const [testPaymentBusy, setTestPaymentBusy] = useState(false);
+  const [testPaymentError, setTestPaymentError] = useState("");
+  const [testPaymentPlan, setTestPaymentPlan] = useState<string | null>(null);
+  const testEvent = IS_STAGING && e?.title === RAZORPAY_TEST_EVENT_TITLE;
+  const testUser = isRazorpayTestUser(auth.session?.user.email);
+  useEffect(() => {
+    if (!testEvent || !testUser || !eventRef || !auth.client) return;
+    let active = true;
+    void auth.client.functions.invoke("payments", { body: { action: "test-availability", plan_ref: eventRef } })
+      .then(({ data, error }) => { if (active && !error && data?.available === true) setTestPaymentPlan(eventRef); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [testEvent, testUser, eventRef, auth.client]);
   const [passSize, setPassSize] = useState<BollyTechPassSize>(1);
   useEffect(() => {
     if (eventRef !== BOLLYTECH_REF) return;
@@ -462,10 +475,24 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const rejoinLimit = bolly && closedAttempt && attemptCount >= 3;
   const adminGuestBlocked = !!auth.team;
   const freeBooking = hasFreeBooking(e);
-  const manual = paid; // All new paid-seat checkout is temporarily manual.
+  const razorpayTest = testEvent && testUser && testPaymentPlan === e.id;
+  const manual = paid && !testEvent;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && !myReq.is_complimentary && paid;
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "";
   const due = (size: number) => rupees(e.price * size * 100);
+  const openTestPayment = async () => {
+    if (!razorpayTest || !needsPay || closed || testPaymentBusy || !myReq || !auth.client) return;
+    setTestPaymentBusy(true);
+    setTestPaymentError("");
+    try {
+      const result = await payForSeat(auth.client, { plan_ref: e.id, request_id: myReq.id, party_size: myReq.party_size });
+      if (result.seat) refreshBooking();
+    } catch (error) {
+      setTestPaymentError(error instanceof Error ? error.message : "Payment status is unavailable. Check Your Plans.");
+    } finally {
+      setTestPaymentBusy(false);
+    }
+  };
   const audience = e.audience === "women" ? "Women only" : e.audience === "men" ? "Men only" : null;
   const seatsLabel = !closed && (!auth.client || counts) ? (left === 0 ? "Waitlist open" : `${left} of ${e.seats} seats left`) : null;
   const bookingSummary = [audience, seatsLabel].filter(Boolean).join(" · ");
@@ -774,7 +801,13 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
               </div>
               <p>{lapsed ? `The booking window closed before your request was decided, so it was closed.${myReq!.paid_at ? " Check your refund status below or contact support." : " Nothing was charged."}` : ended && needsPay ? "The payment deadline has passed." : needsPay ? bolly ? "Your spot is reserved while you complete payment." : manual ? "Seat held, not confirmed. Pay only after receiving official instructions. No transaction number is needed from you." : e.verified === true ? "Pay to unlock your door pass." : "Payment opens once the meetup details are confirmed." : ended && (myReq!.status === "approved" || myReq!.status === "attended") ? "View this booking in Your Plans." : myReq!.is_complimentary && myReq!.status === "pending" ? "Your creator request is awaiting approval from the host or Minglos team. Your entry QR unlocks after approval. No payment needed." : statusText(myReq!.status)[2]}</p>
               {(lapsed || myReq!.status === "declined") && nextDate && <Link className="btn btn-sun btn-sm" href={pathFor(nextDate)}>Request the next date: {fmtDay(nextDate.date)} →</Link>}
-              {needsPay && !ended && (paymentOpen ? <dialog aria-label="Complete payment" ref={el=>{if(el && !el.open)el.showModal()}} onClose={()=>setPaymentOpen(false)} style={{margin:"auto",padding:16,width:"min(94vw,440px)",maxHeight:"85dvh",border:0,borderRadius:20,color:"inherit",background:"white"}}>
+              {needsPay && !ended && (testEvent ? <div>
+                {razorpayTest && !closed && <button type="button" className="btn btn-ink btn-block" disabled={testPaymentBusy} onClick={openTestPayment}>
+                  {testPaymentBusy ? "Checking test payment…" : `Pay ${due(myReq!.party_size)} in Razorpay Test Mode`}
+                </button>}
+                <p className="fine">{razorpayTest ? "Use Razorpay test payment details. No real charge will be made." : "Test checkout is unavailable. Do not transfer money for this QA event."}</p>
+                {testPaymentError && <p role="alert">{testPaymentError}</p>}
+              </div> : paymentOpen ? <dialog aria-label="Complete payment" ref={el=>{if(el && !el.open)el.showModal()}} onClose={()=>setPaymentOpen(false)} style={{margin:"auto",padding:16,width:"min(94vw,440px)",maxHeight:"85dvh",border:0,borderRadius:20,color:"inherit",background:"white"}}>
                 <button type="button" className="btn btn-white btn-sm" onClick={()=>setPaymentOpen(false)}>Close</button>
                 <ManualSeatPayment id={myReq!.id} onConfirmed={refreshBooking}/>
               </dialog> : <ManualSeatPayment key={myReq!.id} id={myReq!.id} onConfirmed={refreshBooking} />)}
