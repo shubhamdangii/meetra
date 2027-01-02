@@ -343,7 +343,8 @@ try {
      await paid.locator('.card-link').click();
      await expect(ex.locator('h1')).toContainText('Long Evening Creative Workshop');
      for(const label of ['5:30 PM','7:30 PM','Central Arts District','Fixture Artist','Women only','₹499','Make a colorful keepsake']) await expect(ex.locator('#main')).toContainText(label);
-     await expect(ex.locator('.save-btn')).toBeVisible();
+     const savedControl=ex.getByRole('navigation',{name:'Breadcrumb'}).locator('..').getByRole('button',{name:'Remove from saved',exact:true});
+     await expect(savedControl).toBeVisible(); await expect(savedControl).toHaveAttribute('aria-pressed','true');
      const plans=await open(ctx,'saved/');
      const savedTab=plans.getByRole('button',{name:/^Saved\s+\d+$/});
      await expect(savedTab).toBeVisible({timeout:20000});
@@ -868,7 +869,7 @@ try {
      assert.ok(await rows.evaluateAll(els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)),'Ticket content overflows');
      await expect(schedule).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
      await expect(schedule.locator('.week-day-heading').first()).toHaveCSS('background-color','rgb(234, 242, 252)');
-     if(width<768){await expect(rows.first()).toHaveCSS('border-top-color','rgb(220, 228, 239)');await expect(rows.first()).toHaveCSS('border-top-style','solid');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
+     if(width<768){await expect(rows.first()).toHaveCSS('border-top-width','0px');const curve=await page.locator('header.home-header').evaluate(el=>({content:getComputedStyle(el,'::after').content,mask:getComputedStyle(el,'::after').maskImage}));assert.notEqual(curve.content,'none','Phone reverse header curve is disabled');assert.match(curve.mask,/radial-gradient/);}
      await expect(rows.first().locator('[data-ticket-date]')).toHaveAttribute('datetime','2026-12-30');
      await expect(rows.first().locator('[data-ticket-date] strong')).toHaveText('30');
      await expect(rows.last().locator('[data-ticket-date]')).toHaveAttribute('datetime','2027-01-05');
@@ -1120,12 +1121,12 @@ try {
      await expect(cards.last()).toContainText('City plan 8');
      await expect(root).not.toContainText(/Jaipur meetup|Already ended/);
      await cards.first().locator('.card-link').click();
-     const save=p.locator('.save-btn');
+     const save=p.getByRole('navigation',{name:'Breadcrumb'}).locator('..').getByRole('button',{name:/^(Save|Remove from saved)$/});
      await expect(save).toBeVisible(); await save.click();
      await expect(save).toHaveAttribute('aria-pressed','true');
      // Reload tests persisted local save, without any real account or server writes.
      await p.reload();
-     await expect(p.locator('.save-btn')).toHaveAttribute('aria-pressed','true');
+     await expect(save).toHaveAttribute('aria-pressed','true');
      await p.goBack();
      await quick.getByRole('button',{name:'Food & cafés'}).click();
      await expect(p).toHaveURL(/cat=food/);
@@ -1835,7 +1836,7 @@ try {
        await expect(p.getByLabel('WhatsApp number')).toHaveAttribute('readonly','');
        await expect(p.getByRole('button',{name:'Send email verification'})).toBeVisible();
        await p.getByRole('button',{name:'Save and continue'}).click();
-       await expect(p.getByRole('alert')).toContainText('Verify your email');
+       await expect(p.locator('.welcome-card').getByRole('alert')).toContainText('Verify your email');
        await expect(p).toHaveURL(/\/profile\/\?contact=1/);
      }
      const stored=await p.evaluate(()=>Object.keys(localStorage).filter(k=>/^sb-.*-auth-token$/.test(k)).map(k=>JSON.parse(localStorage.getItem(k)).user?.id));
