@@ -3,7 +3,8 @@
   --footer-text:#254867;
   --footer-heading:#234a85;
   --footer-line:#c8dbed;
-  background:linear-gradient(to bottom,#fff 0,#edf5fc 36px) !important;
+  background-color:#edf5fc;
+  background-image:linear-gradient(to bottom,#fff 0,#edf5fc 36px) !important;
   border-top:0;
   color:var(--footer-text);
   margin-top:0;
@@ -49,7 +50,7 @@
   display:inline-flex;width:fit-content;max-width:100%;padding:0;margin:0;
 }
 .footer:global(.site-footer) .brandLink .brandMark {
-  display:block;width:clamp(86px,24vw,112px);height:auto;object-fit:contain;
+  display:block;width:clamp(72px,20vw,112px);height:56px;object-fit:contain;
 }
 .footer:global(.site-footer) .brandLink {flex-shrink:0}
 .footer:global(.site-footer) .footLinks > .brandPanel p {
@@ -111,8 +112,9 @@
 @media(max-width:767px) {
   .footer:global(.site-footer) {padding-top:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   :global(body:not(:has(.tabbar))) .footer:global(.site-footer) {padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-  .footer .footLinks:global(.foot-grid) {padding-top:0;row-gap:8px}
-  .footer .footLinks > .brandPanel {padding-block:8px}
+  .footer .footLinks:global(.foot-grid) {padding-top:0;row-gap:4px}
+  .footer .footLinks > .brandPanel {padding-block:0}
+  .footer .footLinks > .group {padding-block:3px 0}
   .footer :global(.foot-bottom) {margin-top:8px;padding-top:6px}
 }
 

@@ -742,7 +742,7 @@ try {
              legal:[...bottom.querySelectorAll('a')].map(a=>a.getBoundingClientRect().height)};
          });
          assert.ok(geometry.gap<=6,'Phone footer groups have excessive spacing');
-         // Current footer has two link rows plus full-width support; retain 44px targets.
+         // Horizontal groups wrap on narrow phones while retaining 44px targets.
          assert.ok(geometry.contentHeight<=500,'Phone footer content is too tall: '+geometry.contentHeight);
          assert.ok(geometry.legal.every(h=>h>=44),'Legal links too small');
        }
@@ -756,17 +756,27 @@ try {
            }
          }
        }
-       const mainLogo=grid.locator('img[src*="/images/brand/footer-logo.png"]');
+       const mainLogo=grid.locator('img[src$="/images/brand/compact.webp"]');
        await expect(mainLogo).toBeVisible();
        await mainLogo.scrollIntoViewIfNeeded();
        await mainLogo.evaluate(img=>img.decode());
-       assert.ok(await mainLogo.evaluate(img=>img.naturalWidth===img.naturalHeight && img.naturalWidth>=224));
+       assert.ok(await mainLogo.evaluate(img=>img.naturalWidth>=72 && img.naturalHeight>=44));
+       await expect(footer.getByText("See you at the table.",{exact:true})).toBeVisible();
        await expect(grid.getByText('Blog',{exact:true})).toHaveCount(0);
        await expect(grid.getByText('Coming soon',{exact:true})).toHaveCount(0);
        for(const name of ['Privacy','Terms','Refunds','Contact & business details']) await expect(footer.getByRole('link',{name,exact:true})).toBeVisible();
        await expect(footer.locator('.foot-bottom')).toContainText('© ');
        await expect(footer.locator('.foot-bottom')).not.toContainText('GSTIN');
-       await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(width<600?2:width<1024?3:4);
+       await expect.poll(()=>grid.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(1);
+       for (const group of await grid.locator('[class*="_group"]').all()) {
+         await expect(group).toHaveCSS('display','flex');
+         await expect(group).toHaveCSS('flex-wrap','wrap');
+       }
+       for (const link of await grid.locator('[class*="_group"] > a').all()) {
+         await expect(link).toHaveCSS('white-space','nowrap');
+         await expect(link).toHaveCSS('text-decoration-line','none');
+       }
+       await expect(footer).toHaveCSS('background-image',/linear-gradient/);
        if(width<600) {
          const support=grid.locator('[class*="support"]');
          const sizing=await support.evaluate(el=>({width:el.getBoundingClientRect().width,parent:el.parentElement.getBoundingClientRect().width}));

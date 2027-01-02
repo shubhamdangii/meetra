@@ -733,7 +733,7 @@ export function Footer({ copyrightYear }: { meetupCities?: { slug: string; name:
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img className={footerStyles.brandMark} src={base + "/images/brand/compact.webp"} width={108} height={44} loading="lazy" decoding="async" alt="" />
             </Link>
-            <p>Minglos brings people together through small, in-person meetups. Come on your own and meet someone new.</p>
+            <p>Small, in-person meetups to meet new people. Come on your own and find your people.</p>
           </div>
           <div className={footerStyles.group}><h2 className="foot-heading">Explore</h2>
             <Link prefetch={false} href="/events/">Explore plans</Link>
