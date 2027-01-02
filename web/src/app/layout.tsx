@@ -10,7 +10,7 @@ import "./customer-unified.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { Geist, Bricolage_Grotesque, Lora } from "next/font/google";
+import { Geist } from "next/font/google";
 import { PublicEventLinks } from "@/components/PublicEventLinks";
 import { getPublicHosts, getPublicMemories } from "@/lib/content-seo.server";
 import { GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
@@ -28,8 +28,6 @@ import { HOME_DESCRIPTION, HOME_TITLE, OPEN_GRAPH, TWITTER } from "@/lib/seo";
 // The variable faces are downloaded at build time and served by Minglos.
 // Only the primary UI family is preloaded; expressive and editorial accents are on demand.
 const geist = Geist({ subsets: ["latin"], weight: "variable", style: ["normal", "italic"], variable: "--font-geist", display: "swap" });
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: "variable", variable: "--font-bricolage", display: "swap", preload: false });
-const lora = Lora({ subsets: ["latin"], weight: "variable", style: "italic", variable: "--font-lora", display: "swap", preload: false });
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 // The generated release is shared by every exported HTML page and sw.js.
@@ -82,7 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const hostPaths = Object.fromEntries(hosts.map(host => [host.id, host.path]));
   const memoryPaths = { [GOURANSH_LIVE_PLAN_REF]: "/past/goransh-live/", ...Object.fromEntries(memories.map(memory => [memory.id, memory.path])) };
   return (
-    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${lora.variable}`}>
+    <html lang="en" className={geist.variable}>
       <head>
         {APP_BUILD && <meta name="minglos-build" content={APP_BUILD} />}
         {supabase && <link rel="preconnect" href={supabase} crossOrigin="anonymous" />}
