@@ -497,8 +497,8 @@ body #main .plan-sheet[data-customer-ui="landing"] :is(.week-event-link,[data-ti
 /* Entry pass UI is shared by event details, Your Plans and QR page. QR itself
    stays black on white, and eligibility/payment logic is not changed. */
 body main .pass.mg-ticket {background:#fff;color:#153457;border:1px solid #dce4ef;border-radius:16px;box-shadow:none;overflow:hidden}
-body main .pass.mg-ticket .pass-top {background:#edf5ff;color:#153457;border-radius:16px 16px 0 0;padding:18px;gap:5px}
-body main .pass.mg-ticket .pass-top :is(.pass-name,.pass-title,.pass-when,.pass-name small,.pass-eyebrow,.mg-holder) {color:#153457}
+body main .pass.mg-ticket .pass-top {background:#234a85;color:#fff;border-radius:16px 16px 0 0;padding:18px;gap:5px}
+body main .pass.mg-ticket .pass-top :is(.pass-name,.pass-title,.pass-when,.pass-when span,.pass-name small,.pass-eyebrow,.mg-holder) {color:#fff!important}
 body main .pass.mg-ticket .pass-title {font-size:clamp(20px,4vw,28px);line-height:1.2;overflow-wrap:anywhere}
 body main .pass.mg-ticket .pass-name {font-size:20px;line-height:1.3}
 body main .pass.mg-ticket .pass-cut {border-top:1px dashed #9aaec7}
@@ -507,3 +507,8 @@ body main .pass.mg-ticket .pass-qr {background:#fff;color:#153457;border-radius:
 body main .pass.mg-ticket .pass-qr .qr {background:#fff;max-width:100%}
 body main .pass.mg-ticket .pass-qr code {background:#edf5ff;color:#153457}
 body main .ticket-wrap :is(.btn-ink,.btn-sun,.btn-white) {border-radius:12px;min-height:44px;box-shadow:none}
+
+/* White copy on the dark blue View Pass panels; keep QR and white action buttons legible. */
+body main .ticket-wrap .invite {background:#234a85;color:#fff}
+body main .ticket-wrap .invite :is(h3,h3 span,p,.eyebrow) {color:#fff!important}
+body main .ticket-wrap [aria-label="Seat approved"] :is(p,small) {color:#fff!important}
