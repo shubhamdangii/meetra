@@ -7,7 +7,7 @@ export const metadata: Metadata = pageMeta({ title: "Event passes and delivery",
 
 export default function Page() {
   return (
-    <div className="wrap">
+    <div className="wrap" data-ui-polish="legal">
       <section className="page-hero">
         <span className="eyebrow">Minglos · Customer information</span>
         <h1>Event passes and delivery</h1>
@@ -17,7 +17,7 @@ export default function Page() {
         <h2 style={{marginTop: "1.5rem"}}>Request a seat</h2>
         <p>Choose an <Link href="/events/">event</Link> and review its schedule, venue status, price in INR and inclusions. A request or waitlist entry does not guarantee admission. Check the status in <Link href="/saved/">Your plans</Link>.</p>
         <h2 style={{marginTop: "1.5rem"}}>Get your digital pass</h2>
-        <p>For free meetups, check Your plans after approval. For paid meetups, approval holds the seat. Follow the official merchant QR instructions shared by the team via WhatsApp or email. There is no required transaction-number form. Your pass becomes available once the booking is confirmed and any required payment is verified. Event passes are digital and do not require physical shipping.</p>
+        <p>For free meetups, check Your plans after approval. For paid meetups, approval holds the seat. Follow the official merchant QR instructions shared by the team via WhatsApp or email. There is no required transaction-number form. Your digital pass is delivered in <Link href="/saved/">Your plans</Link> once the booking is confirmed and any required payment is verified. Event passes are digital; no physical shipping is required.</p>
         <h2 style={{marginTop: "1.5rem"}}>Before you travel</h2>
         <p>Open the confirmed booking for arrival instructions. Show the pass at check-in. If payment was debited but your pass is missing, check your status and contact support before paying again.</p>
         <h2 style={{marginTop: "1.5rem"}}>Contact support</h2>

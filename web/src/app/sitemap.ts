@@ -7,8 +7,7 @@ import { getPublicEventSeo, getPublicMeetupCities } from "@/lib/event-seo.server
 import { eventAlbumPhotos, GOURANSH_LIVE_PLAN_REF } from "@/lib/eventAlbums";
 import { SEARCH_GUIDES, guidePath } from "@/lib/search-guides";
 import { cityPageGroups } from "@/lib/city-seo";
-import { MERCH } from "@/lib/merch";
-import { PUBLIC_PAGES, gamePath, merchPath } from "@/lib/public-pages";
+import { PUBLIC_PAGES, gamePath } from "@/lib/public-pages";
 
 export const dynamic = "force-static";
 
@@ -23,7 +22,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...SEARCH_GUIDES.map(guide => guidePath(guide.slug)),
     ...cities.flatMap(city => [`/meetups/${city.slug}/`, ...cityPageGroups(city.events, city.slug).map(group => `/meetups/${city.slug}/${group.slug}/`)]),
     ...gamePages.map(({ id }) => gamePath(id)),
-    ...MERCH.map(({ id }) => merchPath(id)),
     ...hosts.map(({ path }) => path),
     ...memories.map(({ path }) => path),
   ];
@@ -43,7 +41,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Only the team-published public recap album; never private attendee albums.
   for (const photo of eventAlbumPhotos(GOURANSH_LIVE_PLAN_REF)) addImage(PUBLIC_PAGES["gouransh-live"].path, photo);
   for (const game of gamePages) addImage(gamePath(game.id), `/images/games/${game.id}.webp`);
-  for (const item of MERCH) addImage(merchPath(item.id), `/images/merch/${item.id}-cover.webp`);
   for (const memory of memories) addImage(memory.path, memory.source);
   for (const city of cities) {
     for (const event of city.events) addImage(`/meetups/${city.slug}/`, event.image);

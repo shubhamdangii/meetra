@@ -3,7 +3,6 @@
 // and the event type + cover/photo picker (with upload) used by the host and admin event forms.
 import { responsiveImage } from "@/lib/responsive-images";
 import { templateIsAvailable } from "@/lib/template-cities";
-import { motion, useReducedMotion } from "framer-motion";
 import { useId, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { useAuth } from "./AuthProvider";
@@ -13,109 +12,27 @@ import { EVENT_TYPES, eventCoverChoices, eventCoverPath, imgSrc, isRunningCoverT
 import { MAX_PHOTO_MB, mapsEmbed, uploadEventCover, useAttendees, useEventLocation, type Attendees } from "@/lib/eventMedia";
 
 /* ---------- who's coming ---------- */
-const AVATAR_COLORS = ["blue", "green", "pink", "violet", "gold", "teal"] as const;
-const VISIBLE_FACES = 10;
-
-export function Faces({ a, size = 36, expandable = true }: { a: Attendees; size?: number; expandable?: boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  const id = useId();
-  const visible = expanded && expandable ? a.photos : a.photos.slice(0, VISIBLE_FACES);
-  const remaining = a.photos.length - visible.length;
+export function Faces({ a, size = 34 }: { a: Attendees; size?: number }) {
   return (
-    <div className="guest-face-group">
-      <div id={id} className="faces-row" role="img" aria-label={`${a.photos.length} confirmed booking profile avatars`} style={{ ["--fs" as string]: `${size}px` }}>
-        {visible.map((p, i) => <span key={`${i}:${p ?? ""}`} className={`guest-face guest-face--${AVATAR_COLORS[i % AVATAR_COLORS.length]}`}>
-          <span className="guest-face-letter" aria-hidden="true">G</span>
-          {p ? <img src={p} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}} /> : null}
-        </span>)}
-        {remaining > 0 && <span className="guest-face guest-face-more" aria-hidden="true">+{remaining}</span>}
-      </div>
-      {expandable && a.photos.length > VISIBLE_FACES && <button className="guest-face-toggle linkish" type="button" aria-controls={id} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded ? "Show fewer profiles" : `Show all ${a.photos.length} profiles`}</button>}
+    <div className="faces-row" role="img" aria-label={`Profile photos of ${a.photos.length} confirmed guests`} style={{ ["--fs" as string]: `${size}px` }}>
+      {a.photos.map((p, i) => <span key={i} className="guest-face">
+        {p ? <img src={p} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}} /> : null}
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2z"/></svg>
+      </span>)}
     </div>
   );
 }
 
-/** Confirmed bookings only; never fabricate profiles for unnamed plus-ones. */
-export function WhoComing({ planRef, compact = false, seats, representative }: { planRef: string; representative?: { avatarStrip: string; offlineGuests: number }; seats?: number; compact?: boolean }) {
+/** All confirmed guest avatars, no names, detail cards or overflow count. */
+export function WhoComing({ planRef, compact = false }: { planRef: string; seats?: number; compact?: boolean }) {
   const { attendees, error, reload } = useAttendees(planRef);
   if (error) return compact ? null : <p role="alert" className="muted">Could not load guest count. <button type="button" className="linkish" onClick={reload}>Retry</button></p>;
   if (!attendees) return compact ? null : <div className="skeleton" style={{ minHeight: 44 }} />;
-  if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces key={planRef} a={attendees} size={26} expandable={false}/><small><b>{attendees.count}</b> going</small></div> : null;
-  if (!Number.isInteger(attendees.count) || attendees.count < 0) return null;
-  if (representative) {
-    const count = attendees.count + representative.offlineGuests;
-    const minimum = seats && seats > 0 ? Math.max(1, Math.floor(seats * 0.3)) : 1;
-    const limit = seats && seats > 0 ? Math.min(14, Math.max(1, Math.floor(seats * 0.4))) : 14;
-    return <RepresentativeGuests key={planRef} planRef={planRef} count={count} limit={limit} minimum={minimum}
-      offline={representative.offlineGuests} src={representative.avatarStrip} />;
-  }
-  if (!attendees.count) return null;
-  return <GuestPreview key={planRef} a={attendees} />;
-}
-
-function RepresentativeGuests({ planRef, count, limit, minimum, offline, src }: {
-  planRef: string; count: number; limit: number; minimum: number; offline: number; src: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const noteId = useId();
-  const reduceMotion = useReducedMotion();
-  const shown = Math.min(limit, Math.max(minimum, count));
-  const remaining = Math.max(0, count - shown);
-  // Stable per event, even when the booking query refreshes.
-  const start = offline ? 0 : Array.from(planRef).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 14, 0);
-  return <section id="going" className={shown <= 6 && !remaining ? "event-guest-preview is-small" : "event-guest-preview"}>
-    <h3 className="guest-preview-title">Who&apos;s coming
-      <button type="button" aria-label="About representative avatars" aria-expanded={open}
-        title={`Illustrative avatars · ${count} confirmed ${count === 1 ? "guest" : "guests"}`}
-        aria-controls={noteId} onClick={() => setOpen(v => !v)}>
-        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-          <circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 5.5v1.8"/>
-        </svg>
-      </button>
-    </h3>
-    <motion.div className="guest-preview-line" data-fit={remaining ? "more" : "exact"}
-      aria-label={`${count} confirmed ${count === 1 ? "guest" : "guests"}, illustrative avatars`} role="group"
-      style={{ ["--shown" as string]: shown }} initial={reduceMotion ? false : "rest"}
-      whileInView="shown" viewport={{ once: true, amount: 0.5 }}>
-      {Array.from({ length: shown }, (_, i) =>
-        <motion.img key={i} src={src} alt="" draggable={false} style={{ objectPosition: `${100 * ((start + i) % 14) / 13}% center` }}
-          variants={reduceMotion ? undefined : {
-            rest: { y: 5, scale: .92 },
-            shown: { y: 0, scale: 1, transition: { delay: i * .022, type: "spring", stiffness: 360, damping: 22 } },
-          }}
-          whileHover={reduceMotion ? undefined : { y: -4, scale: 1.08 }}
-          whileTap={reduceMotion ? undefined : { scale: .94 }} />
-      )}
-      {remaining > 0 && <strong aria-live="polite" aria-label={`${remaining} more guests`}>
-        <motion.span key={remaining} initial={reduceMotion ? false : { y: 3, scale: .95 }}
-          animate={{ y: 0, scale: 1 }}>+{remaining}</motion.span>
-      </strong>}
-    </motion.div>
-    <div id={noteId} hidden={!open} className="guest-preview-note">
-      These avatars are fictional. {count} {count === 1 ? "guest is" : "guests are"} confirmed{offline > 0 ? ", including offline bookings reported by the organizer" : ""}.
-      {remaining > 0 && ` +${remaining} means ${remaining} more ${remaining === 1 ? "guest" : "guests"}.`}
-      {" "}<a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/privacy/#event-avatars"}>Privacy policy</a>
-    </div>
-  </section>;
-}
-
-const PREVIEW_LIMIT = 7;
-
-function GuestPreview({ a }: { a: Attendees }) {
-  const [failed, setFailed] = useState<Set<string>>(() => new Set());
-  const photos = (Array.isArray(a.photos) ? a.photos : [])
-    .filter((url): url is string => typeof url === "string" && !!url.trim() && !failed.has(url))
-    .slice(0, Math.min(PREVIEW_LIMIT, a.count));
-  const remaining = a.count - photos.length;
-
-  return <section id="going" className="event-guest-preview">
-    <h3>Who&apos;s coming</h3>
-    <div className="event-guest-row" role="img" aria-label={`${a.count} confirmed ${a.count === 1 ? "guest" : "guests"}`}>
-      {photos.map((url, i) => <img key={`${i}:${url}`} src={url} alt="" loading="lazy" referrerPolicy="no-referrer"
-        onError={() => setFailed(prev => new Set(prev).add(url))} />)}
-      {remaining > 0 && <span>+{remaining}</span>}
-    </div>
-  </section>;
+  if (compact) return attendees.count > 0 ? <div className="who-compact"><Faces a={attendees} size={26}/><small><b>{attendees.count}</b> going</small></div> : null;
+  return <div className="who-coming">
+    {attendees.count > 0 ? <><Faces a={attendees}/><p><b>{attendees.count} {attendees.count === 1 ? "person is" : "people are"} going</b></p></> : <p className="muted">Nobody confirmed yet. Be one of the first!</p>}
+    <small className="muted">Only profile photos are shown, never names.</small>
+  </div>;
 }
 
 /* ---------- exact location (server decides who sees it) ---------- */

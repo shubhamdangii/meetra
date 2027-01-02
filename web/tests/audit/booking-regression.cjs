@@ -1508,106 +1508,30 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect(page.locator('#ice')).toBeVisible();
    await page.locator('#ice').fill('Main chai team se hoon');
    await expect(page.locator('#ice')).toHaveValue('Main chai team se hoon');
-   const charm=page.getByRole('button',{name:'Swing the lemon and chili charm'});
-   const charmBox=await charm.boundingBox();
-   await charm.tap({position:{x:charmBox.width/2,y:charmBox.height*.84}});
-   const nazar=page.getByRole('dialog',{name:'Bad luck’s gone. Time to make plans!'});
-   await expect(nazar).toBeVisible();
-   await nazar.getByRole('button',{name:'Got it'}).click();
+   const footer=page.getByRole('contentinfo');
+   await expect(footer.getByRole('link',{name:'City guides'})).toHaveAttribute('href','/meetups/');
+   await expect(footer.getByRole('link',{name:'Contact & business details'})).toHaveAttribute('href','/contact/');
    await page.goto(base+'/404.html');
    await expect(page.getByRole('heading',{name:/Looks like a wrong turn/})).toBeVisible();
    await page.getByRole('link',{name:'Back to Explore →'}).tap();
    await expect(page).toHaveURL(/events\/$/);
    await close(f);
  });
- for(const width of [320,390,768,1366]) await check(`Footer has a continuous blue fade at ${width}`,async()=>{
-   const f = await fixture({width,touch:width<700,logged:false});
-   const {page} = f;
-   await page.emulateMedia({reducedMotion:'no-preference'});
-   await page.addInitScript(()=>sessionStorage.setItem('mt-weekend-scroll-card','1'));
+ for(const width of [320,390,768,1366]) await check(`Compact footer is responsive and accessible at ${width}`,async()=>{
+   const f=await fixture({width,touch:width<700,logged:false});const {page}=f;
    await page.goto(base+'/');
    const footer=page.getByRole('contentinfo');
+   await expect(footer).toHaveAttribute('data-footer-version','compact');
    await expect(footer.locator('.foot-wave')).toHaveCount(0);
-   await expect(footer).toHaveCSS('border-top-width','0px');
-   expect(await footer.evaluate(el=>getComputedStyle(el,'::before').backgroundImage)).toMatch(/^linear-gradient/);
-   if (width >= 1024) {
-     await expect(footer.locator('.wordmark')).toBeVisible();
+   await expect(footer.getByRole('button',{name:'Swing the lemon and chili charm'})).toHaveCount(0);
+   await expect(footer).toHaveCSS('background-color','rgb(237, 245, 252)');
+   await expect(footer.getByRole('link',{name:'Minglos home'}).locator('img')).toBeVisible();
+   await expect(footer.locator('.foot-grid .foot-heading')).toHaveText(['Explore','Minglos','Support']);
+   for(const [name,href] of [['City guides','/meetups/'],['About us','/about/'],['Contact & business details','/contact/'],['Email us','mailto:support.minglos@gmail.com'],['Privacy','/privacy/'],['Terms','/terms/'],['Refunds','/refunds/']]){
+     const link=footer.getByRole('link',{name,exact:true});await expect(link).toHaveAttribute('href',href);
+     await expect(link).toBeVisible();
+     expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(width<=820?44:32);
    }
-   if(width>=601) {
-     const columns=footer.locator('.foot-grid h5');
-     await expect(columns).toHaveText(['Explore','Games','Help','minglos']);
-     const startRows=await columns.evaluateAll(items=>items.map(item=>Math.round(item.getBoundingClientRect().top)));
-     expect(new Set(startRows).size).toBe(1);
-     const links=footer.locator('.foot-grid a');
-     for(const link of await links.all()){
-       await expect.poll(()=>link.evaluate(anchor=>{
-         anchor.scrollIntoView({block:'center',behavior:'instant'});
-         const text=anchor.firstChild;
-         if(!text || text.nodeType!==Node.TEXT_NODE) return true;
-         const range=document.createRange();
-         range.setStart(text,0);
-         range.setEnd(text,Math.min(2,text.length));
-         const r=range.getBoundingClientRect();
-         return anchor.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-       }),{message:await link.innerText()}).toBe(true);
-     }
-     await expect(footer.locator('.foot-grid').getByRole('link',{name:/WhatsApp community/})).toHaveAttribute('href','/safety/#contact');
-   }
-   const mobileLinks=footer.locator('.foot-mobile');
-   if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
-   const email=(width<601 ? mobileLinks : footer.locator('.foot-grid')).getByRole('link',{name:'support.minglos@gmail.com',exact:true});
-   await expect(email).toHaveAttribute('href','mailto:support.minglos@gmail.com');
-   await expect(email).toBeVisible();
-   const emailLayout=await email.evaluate(link=>{
-     const range=document.createRange();
-     range.selectNodeContents(link);
-     const bounds=range.getBoundingClientRect();
-     return {lines:range.getClientRects().length, fits:bounds.left>=0 && bounds.right<=innerWidth};
-   });
-   expect(emailLayout).toEqual({lines:1,fits:true});
-   if(width<601) await mobileLinks.getByText('Minglos',{exact:true}).click();
-   const charm=footer.getByRole('button',{name:'Swing the lemon and chili charm'});
-   await charm.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
-   const {w, x, width: size, bottom, legalTop, animation} = await charm.evaluate(button=>{
-      const rect=button.getBoundingClientRect(), legal=document.querySelector('.foot-bottom').getBoundingClientRect();
-      return {w:innerWidth,x:rect.x,width:rect.width,bottom:rect.bottom,legalTop:legal.top,animation:getComputedStyle(button.previousElementSibling).animationName};
-   });
-   expect(size).toBeGreaterThanOrEqual(95);
-   expect(x).toBeGreaterThan(w*.53);
-   expect(bottom).toBeLessThan(legalTop);
-   expect(animation).toContain('drift');
-   const hitTarget=async()=>charm.evaluate(button=>{
-     const r=button.getBoundingClientRect(),x=r.x+r.width/2;
-     return {
-       ropeHitsButton:document.elementFromPoint(x,r.y+r.height*.08)===button,
-       lemonHitsButton:document.elementFromPoint(x,r.y+r.height*.84)===button,
-     };
-   });
-   await expect.poll(async()=>{
-     await charm.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
-     return hitTarget();
-   }).toEqual({ropeHitsButton:false,lemonHitsButton:true});
-   const clickLemon=async()=>{
-     const box=await charm.boundingBox();
-     await charm.click({position:{x:box.width/2,y:box.height*.84}});
-   };
-   await clickLemon();
-   await expect(charm).toHaveCSS('outline-style','none');
-   const nazar=page.getByRole('dialog',{name:'Bad luck’s gone. Time to make plans!'});
-   await expect(nazar).toBeVisible();
-   await expect(nazar).toContainText('the lemon will judge you');
-   await expect(nazar.getByRole('link',{name:'Find a plan'})).toHaveAttribute('href','/events/');
-   expect(await nazar.evaluate(dialog=>getComputedStyle(dialog.querySelector('h2').parentElement).getPropertyValue('--popup-base').trim())).toBe('#304404');
-   expect(await charm.evaluate(button=>button.previousElementSibling.getAnimations().some(a=>a.effect.getTiming().duration===1400))).toBe(true);
-   if(process.env.WEEKEND_SHOTS) await page.screenshot({path:path.join(process.env.WEEKEND_SHOTS,`footer-nazar-${width}.png`),animations:'disabled'});
-   await page.keyboard.press('Escape');
-   await expect(nazar).toHaveCount(0);
-   await expect(charm).toBeFocused();
-   await page.emulateMedia({reducedMotion:'reduce'});
-   await clickLemon();
-   await expect(nazar).toBeVisible();
-   expect(await charm.evaluate(button=>getComputedStyle(button.previousElementSibling).animationName)).toBe('none');
-   await nazar.getByRole('button',{name:'Got it'}).click();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
    await close(f);
  });

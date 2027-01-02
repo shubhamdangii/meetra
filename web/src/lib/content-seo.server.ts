@@ -1,11 +1,10 @@
 import { cache } from "react";
 import { DECKS, PARTY } from "./games";
 import { EXTRA_GAMES } from "./extra-games";
-import { MERCH } from "./merch";
 import { GOURANSH_LIVE_PLAN_REF } from "./eventAlbums";
 import { pastEventPhoto } from "./pastEventPhotos";
 import { getPastPhotoCovers, getPublicMeetupCities, publicSeoImage, readPublicRows } from "./event-seo.server";
-import { PUBLIC_PAGES, gamePath, merchPath, shareImagePath } from "./public-pages";
+import { PUBLIC_PAGES, gamePath, shareImagePath } from "./public-pages";
 import { isPublicEventTitle } from "./events";
 import { isPublicEventId, readableEventSegment } from "./public-event-path";
 import { publicAreaLabel } from "./geo";
@@ -20,11 +19,6 @@ export const gamePages = [...DECKS.map(g => ({ id: g.id, name: g.name, summary: 
 export const gameSeo = (game: typeof gamePages[number]) => ({
   title: GAME_SEARCH_COPY[game.id]?.title ?? `Play ${game.name} · Free party game`, description: GAME_SEARCH_COPY[game.id]?.description ?? compactSearchDescription(`${game.summary} Play with friends on Minglos. ${game.group}.`), path: gamePath(game.id),
   image: shareImagePath(`game-${game.id}`), alt: game.name,
-});
-
-export const merchSeo = (item: typeof MERCH[number]) => ({
-  title: item.name + " · Drop 01", description: `${item.blurb} ${item.fit} Explore colours and sizes and join Minglos Drop 01.`, path: merchPath(item.id),
-  image: shareImagePath(`merch-${item.id}`), alt: item.name,
 });
 
 type PublicHost = { id: number; name: string; city_slug: string; bio: string | null; photo_url: string | null };
@@ -89,7 +83,6 @@ export function sectionMetadata(key: keyof typeof PUBLIC_PAGES) {
 export const shareSources = cache(async () => new Map<string, string>([
   ...Object.entries(PUBLIC_PAGES).filter(([key]) => key !== "home").map(([key, page]): [string, string] => [`section-${key}`, page.source]),
   ...gamePages.map((game): [string, string] => [`game-${game.id}`, `/images/games/${game.id}.webp`]),
-  ...MERCH.map((item): [string, string] => [`merch-${item.id}`, `/images/merch/${item.id}-cover.webp`]),
   ...(await getPublicHosts()).map((host): [string, string] => [`host-${host.id}`, host.source]),
   ...(await getPublicMeetupCities()).flatMap(city => [
     [`city-${city.slug}`, city.events[0]?.image ?? publicSeoImage(null)] as [string, string],
