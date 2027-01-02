@@ -59,7 +59,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    else if(url.pathname.endsWith('/token')){if(state.loginFail){status=400;data={error_code:'invalid_credentials',message:'Invalid login credentials'}}else data={...session(),user:session().user};}
    else if(url.pathname.endsWith('/user')&&req.method()==='PUT'){status=state.passwordFail?500:200;data=state.passwordFail?{message:'Unavailable'}:{user:session().user};}
    else if(url.pathname.endsWith('/logout')){status=state.logoutFail?500:204;data={message:'Try again'};}
-   else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:false,role:'member',phone_verified:verified,email_verified:verified};}
+   else if(op==='me'){if(state.meFail){status=500;data={message:'Unavailable'}}else data={...state.users[i],profile_score:40,profile_complete:true,is_host:!!state.mixedRole,role:'member',phone_verified:verified,email_verified:verified};}
    else if(op==='my_host' && state.mockHost!==undefined)data=state.mockHost;
    else if(op==='public_host' && state.mockPublicHost!==undefined)data=state.mockPublicHost;
    else if(op==='host_my_events' && state.mockEvents!==undefined)data=state.mockEvents;
@@ -199,7 +199,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
          const widths=await p.locator('.admin-v2-primary button').evaluateAll(bs=>bs.map(b=>b.getBoundingClientRect().width));
          expect(Math.max(...widths)-Math.min(...widths)).toBeLessThanOrEqual(1);
          await more.click();
-         await expect(p.getByRole('searchbox',{name:'Find more admin tools'})).toBeVisible();
+         await expect(p.locator('.admin-v2-extra')).toBeVisible();await expect(p.getByRole('searchbox',{name:'Find more admin tools'})).toHaveCount(0);
          await more.click();
        }
        if(process.env.ADMIN_RESPONSIVE_SHOTS && [390,768,1440].includes(width)){
@@ -221,6 +221,21 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
      }
    }finally{await close(f)}
  });
+ for(const width of [390,1280]) await check('Dual-role templates '+width,async()=>{
+   const f=await fixture({width,verified:true,initial:'/admin/?tab=events'}),p=f.page;
+   try{
+     f.state.mixedRole=true;
+     await p.reload();
+     const templates=p.locator('[data-templates]');
+     await expect(templates).toBeVisible({timeout:15000});
+     await templates.click();
+     await expect(p.locator('.lib-card').first()).toBeVisible();
+     const count=await templates.locator('small').innerText();
+     console.log('Templates available',count);
+     expect(Number(count)).toBeGreaterThanOrEqual(70);
+     expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+   }finally{await close(f)}
+ });
  for (const width of [320,390,821,1366]) await check('site navigation and profile shortcuts '+width, async()=>{
    const f=await fixture({width,verified:true,initial:'/admin/?tab=requests'}),p=f.page;
    if(await p.locator('.admin-v2-more').isVisible()){
@@ -229,16 +244,15 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
      await p.locator('.admin-v2-more').click();
    }
    const tools=p.getByRole('searchbox',{name:'Find more admin tools'});
-   await tools.fill('no result');
-   await expect(p.locator('.admin-v2-extra')).toContainText('No tools found');
-   await tools.fill('approval');
-   await expect(p.locator('.admin-v2-extra button')).toHaveCount(1);
-   await tools.press('Enter');
+   await expect(tools).toHaveCount(0);
+   await expect(p.locator('.admin-v2-extra')).not.toContainText('Host support');
+   await expect(p.locator('.admin-v2-extra')).not.toContainText('Chat reports');
+   await p.locator('.admin-v2-extra button').filter({hasText:'Approvals'}).first().click();
    await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Approvals');
    await p.goto(base+'/profile/');
    const nav=p.getByRole('navigation',{name:'Profile sections'});
    await expect(nav).toBeVisible();
-   for(const target of ['phone-card','profile-settings','pf-completion-title']){
+   for(const target of ['phone-card','profile-settings','profile-details']){
      await nav.locator('a[href="#'+target+'"]').click();
      await expect(p.locator('#'+target)).toBeInViewport();
    }
@@ -250,7 +264,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
   const cards=p.locator('.mt-grid button'), apply=p.locator('.mt-actions .btn-sun');
   await expect(cards).toHaveCount(12);
   const home=await f.ctx.newPage();await home.goto(base+'/');
-  const hero=home.locator('.swap-hero');
+  const hero=home.locator('#deck.feed-deck');
   await expect(hero).toBeVisible();
   await expect(hero).not.toHaveAttribute('data-season',/./);
   for(let m=1;m<=12;m++){
@@ -275,7 +289,7 @@ let passed=0;const failed=[];let resetAfterFailure=async()=>{};async function ch
    await expect(p.getByRole('heading',{name:'Merchandise fulfilment'})).toHaveCount(0);
    await expect(p.locator('.admin-v2-pagehead h1')).toHaveText('Dashboard');
    await expect(p.getByRole('button',{name:'Dashboard',exact:true})).toHaveAttribute('aria-current','page');
-   if(width<=1024){await p.locator('.admin-v2-more').click();await expect(p.getByRole('searchbox',{name:'Find more admin tools'})).toBeVisible();}
+   if(width<=1024){await p.locator('.admin-v2-more').click();await expect(p.locator('.admin-v2-extra')).toBeVisible();await expect(p.locator('.admin-section-search')).toHaveCount(0);}
    await expect(p.getByRole('button',{name:'Merchandise',exact:true})).toHaveCount(0);
    await close(f);
  });

@@ -7,6 +7,7 @@ import "./reference-mobile.css";
 import "./reference-pages-mobile.css";
 import "./customer-simple-mobile.css";
 import "./customer-unified.css";
+import "./workspace-polish.css";
 import type { Metadata, Viewport } from "next";
 import { readFileSync } from "node:fs";
 import path from "node:path";

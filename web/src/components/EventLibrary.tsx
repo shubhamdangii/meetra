@@ -306,7 +306,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
     if (dashboardScope.kind === "Upcoming") return Date.parse(e.starts_at) > Date.now();
     return dashboardScope.kind !== "Live events without a host" || e.host_id === null;
   };
-  const cards = all.filter((c) => inView(c) && focusOk(c) && sortOk(c) && dateOk(c) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())))
+  const cards = all.filter((c) => inView(c) && (tab==="templates" || (focusOk(c) && sortOk(c) && dateOk(c))) && (!q || `${c.title} ${c.area} ${c.sub} ${(c.variants ?? []).map((v) => `${v.area} ${cityName(v.city)}`).join(" ")}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => !a.ev || !b.ev ? (a.ev ? -1 : b.ev ? 1 : 0) : (tab === "past" || tab === "over" || tab === "cancelled" || dashboardScope?.kind === "Completed" ? -1 : 1) * a.ev.starts_at.localeCompare(b.ev.starts_at));
   // Filter/sort the complete result first. Only admins page the rendered list.
   const pageKey = JSON.stringify([tab, focus, q, city, lockCity, sort, dateF, day, from, to, dashboardScope, pageSize, newTick]);
@@ -338,10 +338,10 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   const allPicked = pickable.length > 0 && chosen.length === pickable.length;
   useEffect(() => { setSel((s) => { const keep = new Set([...s].filter((id) => pickable.includes(id))); return keep.size === s.size ? s : keep; }); }, [pickable.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const TABS: [Tab, string][] = admin ? [["live", "Live"], ["drafts", "Drafts"], ["over", "Past"]] : [["active", "Events"], ["inactive", "Hidden"], ["waiting", "⏳ Waiting"], ["past", "🏁 Past"]];
+  const TABS: [Tab, string][] = admin ? [["live", "Live"], ["drafts", "Drafts"], ["over", "Past"]] : [["active", "Events"], ["inactive", "Hidden"], ["waiting", "Waiting"], ["past", "Past"]];
   const clearDate = () => { setDateF("any"); setDay(""); setFrom(""); setTo(""); };
   const clearFilters = () => { setSelecting(false); setSel(new Set()); setQ(""); setCity(lockCity ?? ""); setSort(SORT_ALL); clearDate(); setFocus(null); };
-  const openTab = (t: Tab) => { setTab(t); setFocus(null); setSelecting(false); setSel(new Set()); if (t === "templates") clearDate(); };
+  const openTab = (t: Tab) => { setTab(t); setFocus(null); setSelecting(false); setSel(new Set()); if (t === "templates") {clearDate();setQ("");setSort(SORT_ALL);} };
   const goFocus = (f: Focus) => { setTab("live"); setSelecting(false); setSel(new Set()); setFocus((x) => (x === f ? null : f)); };
   const isTemplates = tab === "templates" && !dashboardScope;
   const selectedOther = tab === "hidden" || tab === "cancelled";
@@ -515,7 +515,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
   return (
     <section className={"lib" + (admin ? " events-v2" : "")} id="event-library">
       <div className="lib-head">
-        <div><b>{admin ? "Manage your events" : "📚 Event library"}</b><small>{admin ? "Find a plan, check its seats and manage the next steps." : "Pick any event and add your own date. The team approves it."}</small></div>
+        <div><b>{admin ? "Manage your events" : "Event library"}</b><small>{admin ? "Find a plan, check its seats and manage the next steps." : "Choose a template or reuse an event."}</small></div>
         {!dashboardScope && <button className="btn btn-sun btn-sm events-v2-create" onClick={() => setChooser(true)}>＋ New event</button>}
       </div>
       {admin && !dashboardScope && events !== null && <div className="events-v2-overview" aria-label="Event overview">
@@ -559,7 +559,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
             {tab === k && <motion.span layoutId={"lib-tab-" + mode} className="lib-tab-bg" transition={spring} />}
             <span className="lib-tab-l">{l} <small>{events === null ? "…" : counts[k] ?? 0}</small></span>
           </button>))}
-          <button type="button" role="tab" aria-selected={isTemplates} className={isTemplates ? "on" : ""} onClick={() => openTab("templates")}><span className="lib-tab-l">Templates <small>{events === null ? "…" : counts.templates ?? 0}</small></span></button>
+          <button type="button" role="tab" data-templates="true" aria-selected={isTemplates} className={isTemplates ? "on" : ""} onClick={() => openTab("templates")}><span className="lib-tab-l">Templates <small>{all.filter(c=>tabFor(c)==="templates").length}</small></span></button>
         </div>
         {admin && <select className="select events-v2-more-status" aria-label="More event statuses" value={selectedOther ? tab : ""} onChange={e => { if (e.target.value) openTab(e.target.value as Tab); else openTab("live"); }}>
           <option value="">More statuses</option><option value="hidden">Hidden ({events === null ? "…" : counts.hidden ?? 0})</option><option value="cancelled">Cancelled ({events === null ? "…" : counts.cancelled ?? 0})</option>
@@ -627,7 +627,7 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
                 </li>);
             })}</ul>
           </section>))}</div>
-      )) : events === null ? <div className="lib-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton lib-skel" />)}</div> : !cards.length ? (
+      )) : events === null && !isTemplates ? <div className="lib-grid">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton lib-skel" />)}</div> : !cards.length ? (
         <motion.div className="lib-empty" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }}><span aria-hidden="true">{tab === "inactive" ? "🌙" : "🗂️"}</span><b>Nothing here{q ? ` for "${q}"` : ""}.</b></motion.div>
       ) : (
         <motion.div className="lib-grid" key={admin ? pageKey + ":" + page : "host-grid"} layout>
@@ -750,10 +750,10 @@ export function EventLibrary({ mode, events, dashboardScope, clearScope, hosts =
       {/* "＋ New event": pick from the library (only date/time/place to fill) or create from scratch (all fields) */}
       <Modal open={chooser} onClose={() => setChooser(false)} title="New event">
         <div className="lib-choose">
-          <button type="button" onClick={() => { setChooser(false); openTab("templates"); if (admin) { setQ(""); setSort(SORT_ALL); } toast("Pick a card below and tap ＋ Add date");
+          <button type="button" onClick={() => { setChooser(false); openTab("templates"); setQ("");setSort(SORT_ALL); toast("Pick a card below and tap ＋ Add date");
             // the window unlocks scrolling only after the chooser has closed, so scroll a moment later (a scroll while locked does nothing on phones)
             setTimeout(() => document.getElementById("event-library")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400); }}>
-            <span aria-hidden="true">📚</span><b>Pick an event</b><small>Copy an existing event. You only set the date, time and place.</small></button>
+            <span aria-hidden="true">📚</span><b>Use a template</b><small>Choose a format and add a date, time and place.</small></button>
           <button type="button" onClick={() => { setChooser(false); onCreateNew?.(); }}>
             <span aria-hidden="true">✍️</span><b>Create from scratch</b><small>A brand-new event with every field.</small></button>
         </div>

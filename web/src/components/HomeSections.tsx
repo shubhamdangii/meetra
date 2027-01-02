@@ -48,21 +48,30 @@ export function RequestPlan(){
   async function send(e:React.FormEvent){
     e.preventDefault();
     if(busy)return;
+    const form=e.currentTarget as HTMLFormElement;
+    const answers=new FormData(form);
+    const area=String(answers.get("area")||"").trim();
+    if(!area){setMessage("Enter an area or neighbourhood.");return}
     const title=value.trim().replace(/\s+/g," ");
     if(title.length<3){setMessage("Enter at least three characters.");input.current?.focus();return}
     if(!city||city==="all"){setMessage("Choose your city first.");return}
     if(!client){setMessage("Requests are unavailable right now.");return}
     setBusy(true);setMessage("");
     try{
-      const {error}=await client.rpc("submit_plan_idea",{p_city:city,p_title:title,p_description:null,p_best_time:null,p_device:sessionId(session?.user.id??"visitor")});
+      const {error}=await client.rpc("submit_plan_idea",{p_city:city,p_title:title,p_description:["Area: "+area,"Group: "+answers.get("size"),"Vibe: "+answers.get("vibe"),String(answers.get("note")||"").trim()].filter(Boolean).join("\n"),p_best_time:answers.get("time")||null,p_device:sessionId(session?.user.id??"visitor")});
       if(error)throw error;
-      setMessage("Idea sent for "+cityName(city)+". Thanks!");setValue("");
+      setMessage("Idea sent for "+cityName(city)+". Thanks!");setValue("");form.reset();
     }catch{setMessage("Couldn’t send your idea. Please try again.");}
     finally{setBusy(false)}
   }
-  return <section id="request-plan"><h2>Request your plan</h2><p>Missing something? Pick a mood or tell us your idea.</p>
+  return <section id="request-plan"><h2>Request your plan</h2><p>{city && city!=="all" ? "Planning for "+cityName(city) : "Choose your city first"}</p>
     <div className="moods-grid">{activities.map(([name,icon,title],index)=><button type="button" disabled={busy} key={name} aria-pressed={title===value} onClick={()=>{setValue(title);setMessage("");input.current?.focus({preventScroll:true})}}><span aria-hidden="true">{icon}<img className="mood-picture" src={moodCover(index)} {...responsiveImage(moodCover(index),"(max-width: 639px) 21vw, 120px")} alt="" loading="lazy" decoding="async" /></span>{name}</button>)}</div>
-    <form onSubmit={send}><input ref={input} disabled={busy} aria-label="Your plan idea" value={value} onChange={e=>{setValue(e.target.value);setMessage("")}} placeholder="Or say it: football at night" maxLength={80}/><button disabled={busy}>{busy?"Sending…":"Request"}</button></form>
+    <form key={city} className="idea-form" onSubmit={send}><label>What would you like to do?<input required ref={input} disabled={busy} aria-label="Your plan idea" value={value} onChange={e=>{setValue(e.target.value);setMessage("")}} placeholder="Or say it: football at night" maxLength={80}/></label>
+      <label>Area in {city && city!=="all"?cityName(city):"your city"}<input name="area" required maxLength={70} placeholder="Neighbourhood or landmark"/></label>
+      <label>When?<select name="time"><option value="">Flexible</option><option value="weekday_evening">Weekday evening</option><option value="weekend">Weekend</option><option value="late_night">Late night</option></select></label>
+      <label>Group size<select name="size"><option>Any size</option><option>2–5 people</option><option>6–10 people</option><option>11+ people</option></select></label>
+      <label>Vibe<select name="vibe"><option>Relaxed</option><option>Active</option><option>Creative</option><option>Surprise me</option></select></label>
+      <label>Anything else? (optional)<input name="note" maxLength={250} placeholder="Budget, venue or other preferences"/></label><button disabled={busy || !city || city==="all"}>{busy?"Sending…":"Request"}</button></form>
     <div role="status">{message}</div>
   </section>;
 }

@@ -1,7 +1,8 @@
 "use client";
 import { AccountSlot } from "../Chrome";
+import { CapacityRequests } from "../admin/CapacityAction";
 import { AdminSecurityGate } from "../admin/AdminSecurityGate";
-import AdminChatReports from "../chat/AdminChatReports";
+
 // Team-only page. The database refuses these calls for anyone who isn't an admin,
 // so hiding the page is only a convenience, not the protection.
 import "./admin-premium.css";
@@ -13,7 +14,7 @@ import { useApp } from "../AppProvider";
 import { useAuth } from "../AuthProvider";
 import { AdminHosts, useApplicationCount } from "./AdminHosts";
 import { useIsHost } from "../host/useIsHost";
-import { AdminHostSupport } from "../host/HostSupport";
+
 import "../host/host-studio.css";
 import { AdminCheckIn } from "./AdminTeam";
 import { AdminApprovals } from "../admin/Approvals";
@@ -39,16 +40,14 @@ const AdminThemes = dynamic(() => import("../admin/Themes").then(m => m.AdminThe
 import { CONFIG } from "@/lib/config";
 import { type MeetEvent, cityName } from "@/lib/events";
 
-
-
-type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "chat" | "host-support" | "users" | "trending-games" | "themes";
-const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "chat", "host-support", "users", "trending-games", "themes"];
+type Tab = "dashboard" | "approvals" | "payments" | "events" | "hosts" | "interest" | "requests" | "door" | "brands" | "team" | "activity" | "cities" | "users" | "trending-games" | "themes";
+const mainTabs: Tab[] = ["dashboard", "approvals", "payments", "events", "hosts", "interest", "requests", "door", "brands", "team", "activity", "cities", "users", "trending-games", "themes"];
 const cityTabs: Tab[] = ["dashboard", "requests", "door", "interest", "hosts"];
 const cityMobileLabels: Partial<Record<Tab,string>> = {dashboard:"Overview",requests:"Requests",door:"Check-in",interest:"Interest",hosts:"Hosts"};
-const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", chat: "Chat reports", "host-support": "Host support", users: "User management", "trending-games": "Trending games", themes: "Themes" };
+const labels: Record<Tab, string> = { dashboard: "Dashboard", requests: "Seat requests", events: "Events", approvals: "Approvals", payments: "Payments", hosts: "Hosts", door: "Door check-in", interest: "Interest", brands: "Brand enquiries", team: "Team", activity: "Activity", cities: "Cities", users: "User management", "trending-games": "Trending games", themes: "Themes" };
 const primaryTabs: Tab[] = ["dashboard", "events", "requests", "door"];
-const operations: Tab[] = ["approvals", "hosts", "host-support"];
-const management: Tab[] = ["users", "cities", "team", "chat", "activity"];
+const operations: Tab[] = ["approvals", "hosts"];
+const management: Tab[] = ["users", "cities", "team", "activity"];
 const paths: Record<Tab | "more", string> = {
   dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   requests: "M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z M14 6v12",
@@ -62,8 +61,7 @@ const paths: Record<Tab | "more", string> = {
   team: "M8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M16 3a4 4 0 0 1 0 8 M17 14a5 5 0 0 1 5 5v2",
   activity: "M3 4h18v16H3z M6 12h3l2-5 3 10 2-5h2",
   cities: "M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13z M12 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
-  chat: "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
-  "host-support": "M3 4h18v14H9l-6 4z M7 9h10 M7 13h7",
+
   users: "M8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-3a6 6 0 0 1 12 0v3 M17 7h5 M17 12h5 M17 17h5",
   themes: "M12 3a9 9 0 1 0 0 18c3 0 3-3 2-4s0-3 2-3h2c6 0 3-11-6-11ZM7 11h1m2-4h1m4 1h1",
   "trending-games": "M3 17l6-6 4 4 8-9 M15 6h6v6",
@@ -142,8 +140,6 @@ function AdminWorkspace() {
   const waiting = waitingQ.data?.approvals?.waiting_for_me ?? 0;
   useEffect(() => { waitingQ.reload(); }, [unread, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [moreOpen, setMoreOpen] = useState(false);
-  const [sectionSearch, setSectionSearch] = useState("");
-  useEffect(() => { if (!moreOpen) setSectionSearch(""); }, [moreOpen]);
   const moreRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => { setMoreOpen(false); }, [tab]);
@@ -157,7 +153,7 @@ function AdminWorkspace() {
   }, [moreOpen]);
   const setTab = useCallback((t: Tab, req?: string) => {
     setMoreOpen(false);
-    setSectionSearch("");
+
     changeView({ tab: t, req, inbox: undefined, filter: undefined, from: undefined, to: undefined, event: undefined, plan: undefined, create: undefined, unassigned: undefined, returnEvent: undefined });
   }, [changeView]);
   function openEvent(id: number) {
@@ -197,16 +193,11 @@ function AdminWorkspace() {
     try { const u = new URL(link, window.location.origin); const t = u.searchParams.get("tab") as Tab | null; if (t) setTab(t, u.searchParams.get("req") ?? undefined); } catch {}
   }, [setTab]);
 
-
-
-
-
-
   const head = (
     <section className="page-hero" style={{ paddingBottom: 0 }}>
       <span className="eyebrow">Team only</span>
       <div className="adm-head"><h1 style={{ fontSize: "clamp(30px,4.5vw,44px)" }}>{team && !team.is_super ? "City" : "Admin"} <span className="serif">desk.</span></h1>
-        {team?.is_super && <AdminBell onOpenLink={openLink} onCount={setUnread} />}</div>
+        {team && <AdminBell onOpenLink={openLink} onCount={setUnread} />}</div>
       {team && <p className="muted" style={{ marginTop: 6 }}>{team.is_super ? "Main admin · every city · your changes go live at once" : `Sub-admin · ${team.cities.map(cityName).join(", ")}`}</p>}
     </section>
   );
@@ -215,14 +206,13 @@ function AdminWorkspace() {
   if (auth.session && !auth.me) return <div className="wrap">{head}<div className="setup-note" role="alert"><p>Couldn’t load your admin access.</p>{retryAccessButton}</div></div>;
   if (!isAdmin) return <div className="wrap">{head}<div className="setup-note" style={{ marginTop: 20 }}>This page is for the {CONFIG.brand} team only. {auth.session && retryAccessButton}</div></div>;
 
-
   const title = !isMain && tab === "dashboard" ? "Overview" : tab === "hosts" && !isMain ? "Host applications" : labels[tab];
   const groups: [string, Tab[]][] = [
     ["Operations", operations], ["Finance", ["payments"]],
     ["Growth", ["interest", "brands", "trending-games", "themes"]],
     ["Management", management],
   ];
-  const term = sectionSearch.trim().toLowerCase();
+  const term = "";
   const matches = groups.flatMap(([heading, tabs]) => {
     const shown = tabs.filter(key => (heading+" "+labels[key]+" "+key).toLowerCase().includes(term));
     return shown.length ? [{heading,shown}] : [];
@@ -252,9 +242,7 @@ function AdminWorkspace() {
           {isMain && <button ref={moreRef} type="button" className={`admin-v2-more ${!primaryTabs.includes(tab) ? "on" : ""}`} aria-expanded={moreOpen} aria-controls="admin-extra-sections" onClick={() => setMoreOpen(v => !v)}><NavIcon tab="more" /><span>More</span></button>}
         </div>
         {isMain && <div id="admin-extra-sections" className={`admin-v2-extra ${moreOpen ? "expanded" : ""}`}>
-          <input className="admin-section-search" type="search" placeholder="Find more tools" aria-label="Find more admin tools"
-            value={sectionSearch} onChange={e => setSectionSearch(e.target.value)}
-            onKeyDown={e => { if (e.key === "Enter" && matches.length === 1 && matches[0].shown.length === 1) setTab(matches[0].shown[0]); }} />
+
           {!matches.length && <p role="status">No tools found. Try a different name.</p>}
           {matches.map(({heading,shown})=><div className="admin-tool-group" key={heading}>
             <p className="admin-v2-nav-label">{heading}</p>
@@ -277,7 +265,8 @@ function AdminWorkspace() {
             {([{key:"events",title:"Assign hosts",sub:"Upcoming events without a host"},{key:"requests",title:"Seat approvals",sub:"Review pending bookings"},{key:"payments",title:"Track payments",sub:"Payment and refund status"}] as const).map(item=><button type="button" key={item.key} onClick={()=>item.key==="events"?changeView({tab:"events",unassigned:"1",create:undefined,event:undefined,plan:undefined,filter:undefined,from:undefined,to:undefined,req:undefined}):setTab(item.key)}><span className="admin-v6-action-icon"><NavIcon tab={item.key==="events"?"hosts":item.key}/></span><span><b>{item.title}</b><small>{item.sub}</small></span><span aria-hidden="true">›</span></button>)}
           </div>
         </section>}
-      {tab === "themes" && isMain ? <AdminThemes /> : tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "users" && isMain ? <AdminUsers key={String(fromInbox)} todayFirst={fromInbox} openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "host-support" && isMain ? <AdminHostSupport /> : tab === "chat" && isMain ? <AdminChatReports /> : tab === "cities" && isMain ? <AdminCities />
+      {tab === "hosts" && isMain && <CapacityRequests />}
+      {tab === "themes" && isMain ? <AdminThemes /> : tab === "trending-games" && isMain ? <AdminTrendingGames /> : tab === "users" && isMain ? <AdminUsers key={String(fromInbox)} todayFirst={fromInbox} openHosts={() => setTab("hosts")} openTeam={() => setTab("team")} /> : tab === "cities" && isMain ? <AdminCities />
         : tab === "dashboard" && isMain ? <AdminDashboard
             quickAction={(target) => setTab(target)}
             rangeParam={params.get("range")}
@@ -312,5 +301,3 @@ function AdminWorkspace() {
     </div>
   );
 }
-
-

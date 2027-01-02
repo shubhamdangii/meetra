@@ -106,14 +106,14 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
   const accessDenied = error?.includes("Admin access required");
   return <>
     <Link href="/admin/" prefetch={false} ref={trigger} className={open ? "active" : undefined}
-      aria-label={count ? `Account, ${count} items to review` : applicationAlertId ? "Account, new host application alert" : "Account"}
+      aria-label={count ? `Admin inbox, ${count} items to review` : applicationAlertId ? "Admin inbox, new host application alert" : "Admin inbox"}
       aria-haspopup="dialog" aria-expanded={open} onClick={event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         setOpen(true);
         void reload();
       }}>
-      <span>{icon}</span><b>Account</b>
+      <span>{icon}</span><b>Admin</b>
       {!!(count || applicationAlertId) && <i className={styles.badge} aria-hidden="true">{count ? (count > 99 ? "99+" : count) : "•"}</i>}
     </Link>
     {open && createPortal(<dialog ref={dialog} className={styles.sheet} aria-labelledby="mobile-admin-inbox-title"
@@ -143,7 +143,7 @@ export function MobileAdminInbox({ main, icon }: { main: boolean; icon: React.Re
         <InboxRow label={routes[3][1]} href={routes[3][2]} path={routes[3][3]} queue={isQueue(data?.members) ? data!.members : undefined} onClick={openAdminPage} activity />
       </div></>}
       <div className={styles.footer}><Link href="/profile/" prefetch={false} onClick={close}>My profile</Link>
-        <Link href="/admin/" prefetch={false} onClick={openAdminPage}>Full admin desk</Link></div>
+        <Link href="/admin/" prefetch={false} onClick={openAdminPage}>Open admin desk →</Link></div>
     </dialog>, document.body)}
   </>;
 }

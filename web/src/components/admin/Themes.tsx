@@ -56,8 +56,8 @@ export function AdminThemes(){
       choice.mode==="manual"?"Pick any month. Your choice stays until you change it.":"Keeps the original Minglos design all year. No automatic changes."}</p>
     <div className="mt-preview" style={colors(number)} aria-label="Theme preview">
       <div><small>PREVIEW · {theme?theme.name.toUpperCase():"ORIGINAL"}</small>
-        <h3>swap <s>scrolling</s><br/>for <i>{theme?.phrase??"board games"}.</i></h3>
-        <span>Explore meetups ↗</span></div>
+        <h3>Next 7 days</h3>
+        <span>See all →</span></div>
       <div className="mt-prints" aria-hidden="true">
         {(theme?.ideas??["Boards & Chai","Run & Coffee","Book Swap"]).slice(0,3).map(type=>{
           const src=typeCover(type);
@@ -66,7 +66,7 @@ export function AdminThemes(){
         {number&&<Charm month={number}/>}
       </div>
     </div>
-    <div className="mt-library"><h3>Monthly collection</h3><p>Tap a design to preview it in Manual mode.</p></div>
+    <div className="mt-library"><h3>Monthly accent</h3><p>Preview the label above Next 7 days. Save to update every city.</p></div>
     <div className="mt-grid" role="group" aria-label="Monthly themes">
       {themes.map((t,index)=><button type="button" key={t.name} style={colors(index+1)} aria-pressed={number===index+1} disabled={busy} onClick={()=>choose("manual",index+1)}>
         <span className="mt-art"><Charm month={index+1}/>{month===index+1&&<small>Active</small>}</span>

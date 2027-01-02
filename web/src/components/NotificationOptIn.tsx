@@ -1,11 +1,13 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { NotificationPermissionRecovery, rememberNotificationChoice, usePushToggle } from "./Notifications";
 import { lockScroll } from "@/lib/scrollLock";
 
 export function NotificationOptIn() {
+  const path=usePathname();
   const auth = useAuth();
   const push = usePushToggle();
   const [open, setOpen] = useState(false);
@@ -32,6 +34,7 @@ export function NotificationOptIn() {
   }, [uid]);
 
   useEffect(() => {
+    if (/^\/(event|admin|host|login|profile)(\/|$)/.test(path)) {setOpen(false);return;}
     if (!uid || !auth.session || push.busy || checked.current === uid) return;
     if (push.state === "denied") { checked.current = uid; rememberNotificationChoice(uid); return; }
     if (push.state !== "off") return;
@@ -39,7 +42,7 @@ export function NotificationOptIn() {
     try { if (localStorage.getItem(`minglos-notify-dismissed:${uid}`) === "1") return; } catch {}
     checked.current = uid;
     setOpen(true);
-  }, [uid, auth.session, push.state, push.busy]);
+  }, [path,uid, auth.session, push.state, push.busy]);
 
   useEffect(() => {
     if (open && dialog.current && !dialog.current.contains(document.activeElement)) dialog.current.focus();
@@ -66,9 +69,9 @@ export function NotificationOptIn() {
       <motion.section className="notify-opt" ref={dialog} tabIndex={-1} onKeyDown={e => { if (e.key !== "Tab") return; const buttons = dialog.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"); if (!buttons?.length) return; const first=buttons[0], last=buttons[buttons.length-1]; if (e.shiftKey && (document.activeElement===first || document.activeElement===dialog.current)) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement===last) { e.preventDefault(); first.focus(); } }} role="dialog" aria-modal="true" aria-labelledby="notify-opt-title" onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, y: 20, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: .98 }} transition={{ duration: .2 }}>
         <button type="button" className="notify-opt-x" aria-label="Close" onClick={closePrompt}>×</button>
-        <span className="notify-opt-mark" aria-hidden="true">🔔</span>
-        <h2 id="notify-opt-title">Stay in the loop!</h2>
-        <p>Get seat confirmations, meetup reminders and important updates on your device.</p>
+
+        <h2 id="notify-opt-title">Get meetup alerts?</h2>
+        <details className="notes-help"><summary aria-label="About meetup alerts">i</summary><p>Receive seat confirmations, reminders and important changes on this device.</p></details>
         {push.state === "denied" ? <NotificationPermissionRecovery busy={push.busy} refresh={push.refresh} /> : <>
           {message && <p className="notify-opt-error" role="status">{push.message || message}</p>}
           <button type="button" className="btn btn-ink btn-block" disabled={busy || push.busy} onClick={enable}>{busy ? "Setting things up…" : "Enable notifications"}</button>

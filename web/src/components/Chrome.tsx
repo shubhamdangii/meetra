@@ -321,7 +321,7 @@ export function AccountSlot({ workspace = false }: { workspace?: boolean } = {})
               <Link href="/saved/" role="menuitem" className={path.startsWith("/saved") || path.startsWith("/ticket") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="ticket"/><span>Your plans &amp; passes</span></Link>
               <Link href="/games/" role="menuitem" className={path.startsWith("/games") || path.startsWith("/game") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="game"/><span>Party games</span></Link>
               <Link href="/swipe/" role="menuitem" className={path.startsWith("/swipe") ? "current" : ""} onClick={() => setOpen(false)}><MenuIcon name="discover"/><span>Discover plans</span></Link>
-              {team && <Link href="/admin/" className={path.startsWith("/admin") ? "current" : ""} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
+              {team && <Link href="/admin/" className={path.startsWith("/admin") ? "role-switch current" : "role-switch"} role="menuitem" onClick={() => setOpen(false)}><MenuIcon name="user"/><span>{team.is_super ? "Admin desk" : "City desk"}</span><small>{team.is_super ? "Team" : team.cities.join(", ")}</small></Link>}
             </div>
             <div className="acct-menu-footer">
               <div className="acct-divider" />
@@ -329,7 +329,7 @@ export function AccountSlot({ workspace = false }: { workspace?: boolean } = {})
                 try {
                   await logout();
                   setOpen(false);
-                  toast("Logged out ✓ See you soon");
+                  toast("Signed out");
                 } catch {
                   toast("Couldn’t log out. Please try again.");
                 }

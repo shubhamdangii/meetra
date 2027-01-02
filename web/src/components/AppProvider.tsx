@@ -384,7 +384,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             data-tone={toastRed ? "red" : "green"} role={toastRed ? "alert" : "status"}
             initial={{ y: 40, opacity: 0, x: "-50%" }} animate={{ y: 0, opacity: 1, x: "-50%" }} exit={{ y: 40, opacity: 0, x: "-50%" }}
             transition={{ type: "spring", stiffness: 420, damping: 30 }}>
-            <span className={tone.label} aria-hidden="true">Minglos</span>
+            <span className={tone.label} aria-hidden="true">{toastRed?"!":"✓"}</span>
             <span>{toastMsg}</span>
           </motion.div>
         )}

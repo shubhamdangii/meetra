@@ -271,7 +271,7 @@ export function NotificationPermissionRecovery({ busy, refresh }: { busy: boolea
   const ios = typeof navigator !== "undefined" && isIosDevice();
   return <div className="notification-recovery">
     <small role="status">Notifications are blocked on this device.</small>
-    <p>{ios ? "Open iPhone Settings → Notifications → Minglos and turn on Allow Notifications." : "Open site settings using the icon beside the browser address. Set Notifications to Allow. On Android, also check that browser notifications are allowed in phone Settings."}</p>
+    <details className="notes-help"><summary aria-label="How to allow notifications">i</summary><p>{ios ? "Open iPhone Settings → Notifications → Minglos and turn on Allow Notifications." : "Open site settings using the icon beside the browser address. Set Notifications to Allow. On Android, also check that browser notifications are allowed in phone Settings."}</p></details>
     <button type="button" className="btn btn-ink btn-sm" disabled={busy} onClick={() => void refresh()}>Check permission</button>
   </div>;
 }
@@ -351,7 +351,7 @@ export function NotificationsSheet({ open, onClose, n, returnFocusRef }: { open:
     <div className={sheetStyles.backdrop} data-notification-backdrop onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
       <section className={sheetStyles.sheet} ref={panel} role="dialog" aria-modal="true" aria-label="Notifications" tabIndex={-1}>
         <header className={sheetStyles.header}>
-          <h2>Notifications</h2>
+          <h2>Notifications</h2><details className="notes-help"><summary aria-label="About notifications">i</summary><p>Booking updates, reminders and account activity appear here. Enable device alerts to get updates while away.</p></details>
           <button type="button" className={sheetStyles.close} data-notification-close aria-label="Close notifications" onClick={onClose}>×</button>
         </header>
         <div className={sheetStyles.body} data-notification-scroll>
@@ -362,7 +362,7 @@ export function NotificationsSheet({ open, onClose, n, returnFocusRef }: { open:
           {n.unread > 0 && <button className="linkish" style={{ fontSize: 13 }} onClick={() => n.markRead(null)}>Mark all read</button>}
           <button className="linkish" style={{ fontSize: 13 }} onClick={() => { if (window.confirm("Clear all your notifications?")) n.clearAll(); }}>Clear notifications</button>
         </div>}
-        {!n.list.length ? <p className="muted" style={{ textAlign: "center", padding: "20px 0" }}>No notifications yet. We&apos;ll tell you here when your seat is confirmed.</p> : (
+        {!n.list.length ? <p className="muted" style={{ textAlign: "center", padding: "20px 0" }}>No notifications yet.</p> : (
           <>
           <div className="mg-inbox" role="group" aria-label="Filter notifications">
             <button type="button" aria-pressed={!onlyUnread} onClick={()=>setOnlyUnread(false)}>All</button>
@@ -373,9 +373,8 @@ export function NotificationsSheet({ open, onClose, n, returnFocusRef }: { open:
             const items=n.list.filter(x=>(!onlyUnread || !x.read_at) && notePeriod(x.created_at,today)===period);
             return items.length ? <section key={period} className="mg-notes"><h3>{period}</h3><ul>{items.map((x) => (
             <li key={x.id} className={x.read_at ? "" : "new"}>
-              <Link href={safeReturnPath((x.link || "/saved/").replace(/^\/meetra(?=\/)/, ""), "/saved/")} onClick={() => { if (!x.read_at) n.markRead([x.id]); onClose(); }}>
-                <b>{!x.read_at && <span className="sr">Unread </span>}{x.title}</b><span>{x.body}</span><small>{fmt(x.created_at)} · {x.link ? "View details" : "View plans"} →</small>
-              </Link>
+              <details className="note-detail" onToggle={event=>{if(event.currentTarget.open && !onlyUnread && !x.read_at)n.markRead([x.id])}}><summary><b>{!x.read_at && <span className="sr">Unread </span>}{x.title}</b><time dateTime={x.created_at}>{fmt(x.created_at)}</time></summary><p>{x.body}</p><Link href={safeReturnPath((x.link || "/saved/").replace(/^\/meetra(?=\/)/, ""), "/saved/")} onClick={() => { if (!x.read_at) n.markRead([x.id]); onClose(); }}>
+                {x.link ? "View details" : "View plans"} →</Link></details>
             </li>
           ))}</ul></section> : null;
           })}

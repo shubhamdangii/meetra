@@ -100,14 +100,14 @@ export function EventTypePicker({ type, title, category, image, city, onChange, 
         <p className="muted">Choose one image for the event card and main event page.</p>
         {customCover && <div className="event-custom-cover"><img src={image} alt="Selected custom cover" width={224} height={126} style={{objectFit:"cover",borderRadius:12,maxWidth:"100%"}} /><strong>Custom cover selected</strong></div>}
         {running && <label><input type="radio" name={coverGroup} checked={!customCover && !choices.some((choice) => choice.src === selectedCover)}
-          onChange={() => onChange({ event_type: type, image_url: "" })} /> Use the default illustration</label>}
+          onChange={() => onChange({ event_type: type, image_url: "" })} /> Use default image</label>}
         <div className="img-grid">
-          {choices.map(({src, label}) => (
+          {choices.map(({src}, index) => (
             <label key={src} className={selectedCover === src ? "on" : ""}>
               <input type="radio" name={coverGroup} checked={selectedCover === src} onChange={() => onChange({ event_type: type, image_url: src })} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={imgSrc(src)!} {...responsiveImage(imgSrc(src)!, "120px")} alt="" loading="lazy" decoding="async" />
-              <span>{label}</span>
+              <span>{index+1}</span>
             </label>
           ))}
         </div>

@@ -1,6 +1,5 @@
 "use client";
 import { EventCoHosts, SharedHostEvents, useSharedHostEvents } from "./EventCoHosts";
-import { CommunityChatLink } from "../chat/CommunityChatLink";
 import { EventPhotoAlbumButton } from "../EventPhotoAlbums";
 // Host desk (/host/ for approved hosts): propose events → the minglos team approves → live.
 // Plus their events, seat numbers, guest list and the door scanner for their own plans.
@@ -31,7 +30,7 @@ import { Modal, fmtDT, statusLabel, toLocalInput } from "../admin/shared";
 import { AdminCheckIn } from "../pages/AdminTeam";
 import { HostPhoto } from "../Home";
 import { HostProfileEdit } from "./HostProfileEdit";
-import { HostSupport } from "./HostSupport";
+import { CapacityRequests } from "../admin/CapacityAction";
 import { HostGuests } from "./HostGuests";
 import "./host-studio.css";
 
@@ -77,8 +76,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const [limit, setLimit] = useState(10);
   const [step, setStep] = useState(0);
   const [dirty, setDirty] = useState(false);
-  const [supportEvent, setSupportEvent] = useState("");
-  const openCreate = () => { setCopyQuery(""); setErr(""); setCreateMode("choose"); };
+    const openCreate = () => { setCopyQuery(""); setErr(""); setCreateMode("choose"); };
   const openForm = (id: number | null, f: EventFormValue, initialStep = 0) => {
     resumedDraft.current = null;
     setCreateMode(null); setErr(""); setFieldIssue(null); setStep(initialStep);
@@ -281,8 +279,7 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
   const guestEvents = (events ?? []).filter(e => e.status === "approved" || e.status === "cancelled");
   const showGuests = (ref: string) => { setGuestRef(ref); setTab("guests"); };
   const showDoor = (ref: string) => { setDoorRef(ref); setTab("door"); };
-  const showSupport = (ref: string) => { setSupportEvent(ref); setTab("help"); };
-  const duplicate = (e: HE) => void editEvent(e, true);
+    const duplicate = (e: HE) => void editEvent(e, true);
   const visible = sortHostEvents((events ?? []).filter(e => (filter === "all" || (filter === "draft" || filter === "pending" ? e.status : e.display_status) === filter || (filter === "inactive" && e.display_status === "hidden")) && (!query.trim() || (e.title + " " + e.area).toLowerCase().includes(query.trim().toLowerCase()))), order === "recent");
   // Default history is newest completed first, before pagination; explicit sort options still work.
   const newestCompleted = order === "smart" ? visible.filter(e => e.display_status === "completed").sort((a,b) => b.ends_at.localeCompare(a.ends_at)) : [];
@@ -318,7 +315,8 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
       </motion.div>
       <HostProfileEdit host={host} open={editOpen} onClose={() => setEditOpen(false)} onSaved={(h) => { if (h) setHost(h); }} />
 
-      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t || (t==="events" && (tab==="guests" || tab==="door"))} onClick={() => t === "events" ? showMyEvents() : setTab(t)}>{({overview:"Overview",events:"My events",templates:"Templates",help:"Help"})[t]}{t === "events" && totalEvents !== null && ` (${totalEvents})`}</button>)}</nav>
+      {auth.team && <a className="role-switch" href={(process.env.NEXT_PUBLIC_BASE_PATH??"")+"/admin/"}>Open {auth.team.is_super?"admin":"city admin"} desk →</a>}
+      <nav className="hs-tabs" aria-label="Host workspace">{(["overview","events","templates","help"] as const).map(t => <button key={t} type="button" aria-pressed={tab===t || (t==="events" && (tab==="guests" || tab==="door"))} onClick={() => t === "events" ? showMyEvents() : t==="templates" ? showTemplates() : setTab(t)}>{({overview:"Overview",events:"My events",templates:"Templates",help:"Capacity"})[t]}{t === "events" && totalEvents !== null && ` (${totalEvents})`}</button>)}</nav>
       {tab === "overview" && <>
         <div className="hs-overview-heading"><div><h3>Overview</h3><p>Manage your meetups and guests.</p></div><button type="button" className="btn btn-ink" onClick={openCreate}>＋ Create an event</button></div>
         {visibilityUnknown && <p role="status">Checking event visibility… <button className="pill" onClick={load}>Refresh</button></p>}
@@ -363,11 +361,11 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
           <AdminCheckIn key={doorRef} plans={doorPlans.filter(p=>p.id===doorRef)} guestsFn="host_guest_list" />
         </motion.div>
       )}</AnimatePresence>
-      {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} onChanged={()=>{void load();reloadCustom();}} onSupport={showSupport} allowCapacityRequest />}
-      {tab==="help" && <HostSupport events={guestEvents.filter(e=>e.status==="approved"&&["active","completed"].includes(e.display_status))} selected={supportEvent} />}
+      {tab==="guests" && <HostGuests events={guestEvents} selected={guestRef} onSelect={setGuestRef} onChanged={()=>{void load();reloadCustom();}} allowCapacityRequest />}
+      {tab==="help" && <CapacityRequests host />}
       <div hidden={tab!=="templates"}>
       <section className="hd-lib" aria-label="Event templates">
-        <EventLibrary mode="host" city={host.city_slug} onChange={load} onHostCreated={showMyEvents} newTick={newTick}
+        <EventLibrary key={tab==="templates"?"browse":"idle"} mode="host" city={host.city_slug} onChange={load} onHostCreated={showMyEvents} newTick={newTick}
           onCreateNew={() => openForm(null, blankEvent(host.city_slug))}
           onCustomize={(f,r)=>{openForm(null,f);setRep(r);setDirty(true);}}
           events={(events ?? []).map((e) => ({ ...e, ...(extras.get(e.id) ?? {}), host_id: host.id, host_name: host.name, waitlisted: 0, pending_req: e.req_status === "pending" ? e.req_no : null, cancel_reason: null, created_by_name: null, updated_at: e.starts_at }) as unknown as AdminEvent)} />
@@ -425,11 +423,10 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
                   <details className="hs-more-actions">
                     <summary>More actions</summary>
                     <div className="acts">
-                      {e.status === "approved" && <button onClick={() => showSupport(e.plan_ref)}>Request change</button>}
                       <button onClick={() => duplicate(e)}>Duplicate</button>
                       {e.display_status === "active" && <><Link href={`/event/?id=${e.plan_ref}`}>View live page</Link><CopyPlanLink planRef={e.plan_ref} /></>}
                       {shared.available && e.display_status === "active" && new Date(e.ends_at).getTime() > now && <button onClick={() => setCohostEvent(e)}>Co-host access</button>}
-                      {["active", "completed"].includes(e.display_status) && <CommunityChatLink planRef={e.plan_ref} />}
+
                       {e.status === "approved" && new Date(e.starts_at).getTime() - now < 3600e3 && <DiaryUploader planRef={e.plan_ref} />}
                       {e.status === "approved" && new Date(e.starts_at).getTime() < now && <Link href={`/past/?diary=${e.plan_ref}`}>Photo diary</Link>}
                     </div>
@@ -461,8 +458,8 @@ export function HostDesk({ host: loaded }: { host: MyHost }) {
           {copyBusy && <p role="status">Loading event details…</p>}
           {err && <p className="form-msg err" role="alert">{err}</p>}
         </div>}
-        {form && <div ref={wizardRef}>
-          <p className="adm-note">Online drafts are private until the team approves them. Incomplete drafts are saved in this browser.</p>
+        {form && <div className="hs-proposal" ref={wizardRef}>
+          <p className="adm-note">Drafts stay private until approved.</p>
           <div className="hs-wizard" aria-label="Event creation steps">{EVENT_STEPS.map((label, i) => <button type="button" key={label} aria-current={step === i ? "step" : undefined} disabled={busy} onClick={() => goToStep(i)}>{i+1}. {label}</button>)}</div>
           {step < 3 ? <EventForm creating={form.id===null} value={form.f} onChange={f => { setForm({ ...form, f }); setDirty(true); setErr(""); setFieldIssue(null); }} hosts={[]} lockCity hideHost step={step} error={fieldIssue} /> : <div className="hs-preview">
             <span className="eyebrow">Event preview</span>

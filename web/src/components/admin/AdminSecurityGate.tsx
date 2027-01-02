@@ -260,8 +260,8 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
       setEnrollment(null);
       await unlockVerifiedCode();
       setOpen(false);
-      toast("Admin access verified. You can retry your action.");
-      await factorsLoad();
+      toast("Admin access verified");
+      void factorsLoad().catch(()=>setError("Refresh to see your authenticator list."));
     });
   }
   async function beginDevice(operation:"add"|"remove",target?:string){

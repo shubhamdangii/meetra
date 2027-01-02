@@ -847,6 +847,7 @@ export function LandingDiscovery() {
 }
 
 function CityFeed() {
+  const {month:feedMonth}=useTheme();
   const search = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const field = search.current;
@@ -984,7 +985,8 @@ function CityFeed() {
         <button className="btn btn-sun" value="apply">Apply filters</button>
       </form>
     </dialog>
-    <section id="deck" className="feed-deck" ref={deckRef}>
+    <section id="deck" className="feed-deck" ref={deckRef} data-season={feedMonth??undefined} style={feedMonth?colors(feedMonth):undefined}>
+      {feedMonth && <div className="season-label feed-season"><span aria-hidden="true" />{themes[feedMonth-1].name} · {months[feedMonth-1]}</div>}
       <div className="feed-heading"><h2>Next 7 days</h2><Link href="/events/?when=week">See all</Link></div>
       {catalogError ? <div className="deck-empty" role="alert">Events couldn’t load. <button onClick={()=>location.reload()}>Retry</button></div>
         : !ready || !customLoaded || !near ? <div className="skeleton deck-skel" role="status" aria-label="Loading events"><span className="deck-loading-label">Loading plans…</span></div>

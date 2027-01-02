@@ -841,10 +841,10 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await close(guest);
    const f=await fixture({width:390,touch:true});
    await f.page.goto(base+'/profile/');
-   await expect(f.page.locator('.pf-score')).not.toHaveAttribute('open','');
-   await expect(f.page.locator('.ps-checks')).toBeHidden();
-   await f.page.locator('.pf-score summary').click();
-   await expect(f.page.locator('.ps-checks')).toBeVisible();
+   await expect(f.page.locator('#bio')).toBeVisible();
+   await expect(f.page.locator('.likes-three input')).toHaveCount(3);
+   await expect(f.page.locator('#instagram')).toHaveAttribute('required','');
+   await expect(f.page.locator('#linkedin')).not.toHaveAttribute('required','');
    await close(f);
  });
  await check('Explore series count matches the event page and all alternative dates open',async()=>{
@@ -1004,6 +1004,52 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
    await expect.poll(()=>s.writes[0]?.icebreaker).toBe('Q: '+prompt+'\nA: The dice get one dramatic encore.');
    await close(f);
  });
+ for(const width of [360,1280]) await check('Two-seat price and contact recovery '+width,async()=>{
+   const f=await fixture({width,skipInitial:true}),{page:p,state:s}=f;
+   try{
+     await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('jaipur'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1')},uid[0]);
+     s.plans[3].price=199;s.plans[3].price_type='reservation';
+     await p.goto(base+'/event/?id=memory-804');
+     const book=p.locator('#book'), friend=book.getByRole('checkbox',{name:/bringing a friend/i});
+     await expect(friend).toBeEnabled({timeout:20000});
+     await friend.check();
+     await expect(book.locator('.amt').first()).toContainText('398');
+     await p.locator('#friend-name').fill('Demo Friend');
+     await p.locator('#friend-mobile').fill('9876501234');
+     await p.locator('#ice').fill('Board games and puzzles.');
+     let reads=0;
+     await p.route('**/rest/v1/user_private?*',r=>{if(r.request().method()==='GET'&&++reads===1)return r.fulfill({status:503,json:{message:'Temporary test failure'}});return r.fallback()});
+     await request(p).click();
+     await expect.poll(()=>s.bookings[0]?.party_size,{timeout:15000}).toBe(2);
+     expect(reads).toBeGreaterThan(1);expect(s.orders).toBe(0);
+   }finally{await close(f)}
+ });
+
+for(const width of [390,1280]) await check('Profile and plan form '+width,async()=>{
+ const f=await fixture({width,skipInitial:true}),{page:p}=f;
+ try{
+ await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('jaipur'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1')},uid[0]);
+ await p.goto(base+'/profile/');
+ await expect(p.locator('#bio')).toBeVisible({timeout:15000});
+ await expect(p.locator('.likes-three input')).toHaveCount(3);
+ await expect(p.locator('#instagram')).toHaveAttribute('required','');
+ await expect(p.locator('#linkedin')).not.toHaveAttribute('required','');
+ await p.locator('#profile-details').scrollIntoViewIfNeeded();
+ expect(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+ if(process.env.UI_SHOTS)await p.locator('#profile-details').screenshot({path:'../profile'+width+'.png'});
+ await p.goto(base+'/#request-plan');
+ const idea=p.locator('#request-plan .idea-form');
+ await expect(idea).toBeVisible({timeout:15000});
+ await expect(idea).toContainText('Jaipur');
+ if(process.env.UI_SHOTS)await idea.screenshot({path:'../plan'+width+'.png'});
+ let body;await p.route('**/rpc/submit_plan_idea',r=>{body=r.request().postDataJSON();return r.fulfill({json:1})});
+ await idea.getByLabel('Your plan idea').fill('A pottery afternoon');
+ await idea.locator('[name=area]').fill('Central');
+ await idea.locator('[name=time]').selectOption('weekend');
+ await idea.getByRole('button').click();
+ await expect.poll(()=>body?.p_city).toBe('jaipur');expect(body.p_description).toContain('Central');expect(body.p_best_time).toBe('weekend');
+ }finally{await close(f)}
+});
  await check('paid seat request records icebreaker and blocks checkout until approval',async()=>{
    const f=await fixture(),{page:p,state:s}=f;
    s.plans[3].price=199;s.plans[3].price_type='reservation';

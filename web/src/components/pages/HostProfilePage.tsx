@@ -61,7 +61,7 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
 
   const hosted = past.length;
   const cityLabel = cityName(p.city);
-  const cover = resolveHostCover(p.cover_preset, p.gallery);
+
   const avg = count ? Number(p.avg_rating) : null;
   const share = async () => {
     const url = hosts[id] ? CONFIG.siteUrl + hosts[id] : window.location.href;
@@ -71,9 +71,7 @@ function HostProfile({ id, legacy = false, initialSummary }: { id: number; legac
     <div className="hp2">
       <div className="wrap">
         <nav className="mg-breadcrumb" aria-label="Breadcrumb"><Link href="/hosts/">Meet the hosts</Link><span aria-hidden="true"> / </span><span aria-current="page">{p.name}</span></nav>
-        <section className="hp2-cover" aria-hidden="true">
-          <img className="hp-cover-image" src={cover} alt="" />
-        </section>
+
         <section className="hp2-head">
           <motion.div className="hp2-photo" initial={{ scale: 0.85, opacity: 0, y: 16 }} animate={{ scale: 1, opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 220, damping: 18 }}>
             <HostPhoto h={p} className="hp2-av" />

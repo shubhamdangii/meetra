@@ -1,17 +1,15 @@
 "use client";
 import { MAX_ORIGINAL_MB, compressImage } from "@/lib/imageCompress";
 import { PhotoCropper } from "../PhotoCropper";
-import { ProfileMemberCard } from "../profile/ProfileMemberCard";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { usePhoneLayout } from "@/lib/usePhoneLayout";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../AppProvider";
 import { CONTACT_PATH, useAuth, useWhatsAppCooldown } from "../AuthProvider";
 import { burst } from "../fx";
 import { XpCard } from "../xp";
-import { InviteCard, Quests, useInvites, useQuestData } from "../Quests";
+import { InviteCard, useInvites, useQuestData } from "../Quests";
 import { CONFIG } from "@/lib/config";
 import { createClient } from "@supabase/supabase-js";
 import { instagramUrl as instaUrl, linkedinUrl, adultDate, loginReturnPath, whatsappContact } from "@/lib/profile-validation";
@@ -21,7 +19,6 @@ import { HOST_DASHBOARD, HOST_CREATE, ownHostProfileHref } from "@/lib/hostNavig
 import "../host/host-navigation.css";
 import { TribeSettings, SavedAlertPreference } from "../CommunityDiscovery";
 import { FamiliarFacesSettings } from "../FamiliarFaces";
-import { MinglosJourney } from "../profile/MinglosJourney";
 import { DeviceNotificationSetting } from "../Notifications";
 import { BookingWhatsAppSettings } from "../profile/BookingWhatsAppSettings";
 
@@ -52,9 +49,6 @@ const HOUSE_RULES = [
   "The details in my profile are true.",
 ];
 
-function PhoneDisclosure({phone, id, className, label, children}: {phone: boolean; id?: string; className: string; label: string; children: ReactNode}) {
-  return phone ? <details id={id} className={className}><summary>{label}</summary>{children}</details> : <>{children}</>;
-}
 
 export default function ProfilePage() {
   const auth = useAuth();
@@ -67,7 +61,6 @@ function ProfileForm() {
   const hostHref = host ? ownHostProfileHref(host) : null;
   const { toast, city, cities } = useApp();
   const router = useRouter();
-  const phone = usePhoneLayout();
   const [f, setF] = useState<Form>(EMPTY);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -135,7 +128,8 @@ function ProfileForm() {
     return () => { cancelAnimationFrame(frame); window.removeEventListener("hashchange", scroll); };
   }, [loaded, auth.session?.user.id]);
   // warn before leaving with unsaved changes
-  const dirty = loaded && JSON.stringify(f) !== saved;
+  const [editedLikes,setEditedLikes]=useState<string[]|null>(null);
+  const dirty = loaded && (editedLikes!==null || JSON.stringify(f) !== saved);
   useEffect(() => {
     if (!dirty && !uploading) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
@@ -157,9 +151,10 @@ function ProfileForm() {
   useEffect(() => { if (loaded) setTicks(HOUSE_RULES.map(() => f.rules)); }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const tick = (i: number, on: boolean) => { const t = ticks.map((x, j) => (j === i ? on : x)); setTicks(t); set("rules", t.every(Boolean)); };
   const quest = useQuestData();
+  const likes=editedLikes ?? quest.data?.three_words ?? [];
+  useEffect(()=>{setEditedLikes(null)},[me?.id]);
   const parts = scoreParts(f, avatar, !!me?.email_verified, (quest.data?.three_words?.length ?? 0) === 3, !!quest.data?.prompt_a?.trim());
   const score = parts.reduce((s, p) => s + (p[2] ? p[1] : 0), 0);
-  const todo = parts.filter((p) => !p[2]).sort((a, b) => b[1] - a[1]);
   const maxDob = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; })();
 
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -255,6 +250,10 @@ function ProfileForm() {
     const submitted = { ...f };
     const invalid = (field: string, text: string) => { setMsg({ text, ok: false }); const node = document.getElementById(field); const details = node?.closest("details"); if (details) details.open = true; node?.focus(); };
     const insta = instaUrl(f.instagram), li = linkedinUrl(f.linkedin);
+    if(!submitted.bio.trim()) return invalid("bio","Add a short bio.");
+    const hobbies=[0,1,2].map(i=>likes[i]?.trim()||"");
+    for(const [i,value] of hobbies.entries()) if(!value || hobbies.slice(0,i).some(h=>h.toLowerCase()===value.toLowerCase())) return invalid("like-"+i,"Add three different things you enjoy.");
+    if (!submitted.instagram.trim()) return invalid("instagram","Add your Instagram handle or link.");
     if (insta === undefined) return invalid("instagram", "That Instagram handle doesn’t look right. Use @yourhandle.");
     if (li === undefined) return invalid("linkedin", "Use your LinkedIn profile link, like linkedin.com/in/yourname.");
     if (f.dob && !adultDate(f.dob)) return invalid("dob", "Enter a valid date of birth. You must be 18 or older to join.");
@@ -274,6 +273,12 @@ function ProfileForm() {
     const { error } = await auth.client.rpc("save_my_profile", { p_public: pub, p_private: pri });
     if (error) throw error;
     if (!alive.current) return;
+    if (editedLikes) {
+      const {error: hobbyError}=await auth.client.from("users").update({three_words:hobbies}).eq("id",me.id).select("id").single();
+      if(hobbyError){setMsg({text:"Profile saved, but interests could not be saved. Try again.",ok:false});return;}
+      quest.setData({...quest.data,prompt_q:quest.data?.prompt_q??null,prompt_a:quest.data?.prompt_a??null,three_words:hobbies});
+      setEditedLikes(null);
+    }
     setAcceptedAt((pri.accepted_rules_at as string) ?? null); setSaved(JSON.stringify(submitted));
     const m = await auth.refreshMe().catch(() => null);
     if (!alive.current) return;
@@ -295,7 +300,6 @@ function ProfileForm() {
     {(msg && !msg.ok) || (auth.ready && auth.session && !me) ? <div role="alert"><p>{msg?.text || "Couldn’t load your account. Check your connection and retry."}</p><button className="btn btn-white" onClick={() => location.reload()}>Retry</button></div>
     : <div data-page-pending="true" role="status" aria-label="Loading profile" className="mg-placeholder" style={{minHeight: "55vh"}}><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>}
   </section>;
-  const doneN = parts.filter((x) => x[2]).length;
   const cityName = f.city ? cities.find(c => c.slug === f.city)?.name ?? CONFIG.cities[f.city]?.name ?? f.city : "";
   const savedPhone = saved ? (JSON.parse(saved) as Form).phone : "";
   const needsWhatsApp = !!auth.session && loaded && !whatsappContact(savedPhone);
@@ -303,8 +307,8 @@ function ProfileForm() {
     <div className="wrap profile-wrap pf pf-premium" data-ui-polish="profile">
       <div className="pf-page-title"><h1>My profile</h1><p className="muted">Make it easier for people to get to know you.</p></div>
       {hostHref && <section className="pf-host-shortcut" aria-label="Host workspace">
-        <div><span className="acct-host-label">✓ Verified Host</span><h2>Your Host Dashboard</h2><p>Manage your events and public host profile separately from your personal account.</p></div>
-        <div className="pf-host-actions"><Link className="btn btn-sun btn-sm" href={HOST_DASHBOARD}>Host Dashboard →</Link><Link className="btn btn-white btn-sm" href={hostHref}>My Host Profile</Link><Link className="btn btn-white btn-sm" href={HOST_CREATE}>Create an Event</Link></div>
+        <span className="acct-host-label">Host workspace</span>
+        <div className="pf-host-actions">{auth.team && <Link className="role-switch" href="/admin/">Admin desk</Link>}<Link className="btn btn-sun btn-sm" href={HOST_DASHBOARD}>Host Dashboard →</Link><Link className="btn btn-white btn-sm" href={hostHref}>My Host Profile</Link><Link className="btn btn-white btn-sm" href={HOST_CREATE}>Create an Event</Link></div>
       </section>}
       {/* top: photo, name, edit. Tap the photo to change it */}
       <section className="pf-top">
@@ -322,7 +326,7 @@ function ProfileForm() {
         <a className="btn btn-white pf-edit" href="#profile-details" onClick={(e) => { e.preventDefault(); document.getElementById("profile-details")?.scrollIntoView({ block: "start" }); document.getElementById("displayName")?.focus({ preventScroll: true }); }}>Edit profile</a>
       </section>
       <nav className="profile-jump" aria-label="Profile sections">
-        <a href="#pf-completion-title">Score</a>
+        {auth.team && !hostHref && <Link className="role-switch" href="/admin/">Admin desk</Link>}<a href="#profile-details">About</a>
         <a href="#phone-card">Contact</a>
         <a href="#profile-settings">Settings</a>
       </nav>
@@ -334,42 +338,29 @@ function ProfileForm() {
         <a className="btn btn-sun btn-sm" href={CONTACT_PATH + "&from=profile"}>Add number</a>
       </section>}
 
-      <PhoneDisclosure phone={phone} className="pf-optional-showcase" label="My Minglos ID & journey"><ProfileMemberCard avatar={avatar} displayName={f.displayName.trim()} city={cityName} occupation={f.occupation.trim()}
-        bio={f.bio.trim()} words={quest.data?.three_words ?? []} />
 
-      <MinglosJourney /></PhoneDisclosure>
-
-      <section className="pf-completion" aria-labelledby="pf-completion-title">
-        <div className="pf-completion-head"><div><h2 id="pf-completion-title">Priority score</h2><p className="muted">A fuller profile helps you get seats at popular plans.</p></div><div className="ps-num" aria-label={`Priority score ${score} of 100`}><b>{score}</b><small>/100</small></div></div>
-        <progress value={score} max={100} aria-label="Priority score progress" />
-        <details className="pf-score" open={!phone && score < 100}>
-        <summary><b>{doneN} of {parts.length} done</b><span>{score >= 100 ? "Top priority ✓" : `${100 - score} points left`}</span></summary>
-        <ul className="ps-checks" aria-label="Ways to raise your score">
-          {[...todo, ...parts.filter((x) => x[2])].map(([l, w, ok]) => (
-            <li key={l} className={ok ? "ok" : ""}><i aria-hidden="true">{ok ? "✓" : ""}</i><span><span>{l[0].toUpperCase() + l.slice(1)}</span>{!ok && l === "email verified" && <small className="muted"> · via sign-in</small>}{!ok && l !== "email verified" && <a className="pf-task-link" href={l === "photo" ? "#profile-photo" : l.startsWith("bio") ? "#bio" : l === "house rules" ? "#profile-rules" : "#profile-personality"} onClick={() => { if (l.startsWith("bio")) { const d = document.getElementById("profile-public-optional") as HTMLDetailsElement | null; if (d) d.open = true; } if (l === "three words" || l === "prompt answer") { const d = document.getElementById("profile-personality") as HTMLDetailsElement | null; if (d) d.open = true; } }} aria-label={`Complete ${l}`}> · Go</a>}</span><b>+{w}</b></li>
-          ))}
-        </ul>
-        </details>
-      </section>
 
       <form onSubmit={save} noValidate id="profile-details">
         <div className="pcard">
           <h2>About you</h2><p className="muted">Visible to other guests.</p>
-          <div className="pgrid">
+          <div className="pgrid primary-profile">
             {field("displayName", "First name", { maxLength: 60, autoComplete: "given-name" })}
             <div className="field"><label htmlFor="city">City</label>
               <select id="city" value={f.city} onChange={(e) => set("city", e.target.value)}>
                 <option value="">Choose…</option>{f.city && !cities.some(c => c.is_live && c.slug === f.city) && <option value={f.city}>{cityName} (current city)</option>}{cities.filter((c) => c.is_live).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
               </select></div>
-            <PhoneDisclosure phone={phone} className="pf-public-optional full" id="profile-public-optional" label="Bio & occupation (optional)"><div className="pgrid pf-public-fields">{field("occupation", "What do you do?", { maxLength: 80, placeholder: "e.g. Designer, CA student, Café owner" }, true)}
-            <div className="field full"><label htmlFor="bio">About you </label>
-              <textarea id="bio" aria-describedby="bio-help" rows={3} maxLength={500} placeholder="Tell us a little about yourself…" value={f.bio} onChange={(e) => set("bio", e.target.value)} />{!f.bio.trim() && <p className="muted">Try sharing what you enjoy doing on weekends or what you could talk about for hours.</p>}<div className="pf-bio-help" id="bio-help"><span className={bioLength(f.bio) >= BIO_MIN ? "pf-earned" : ""}>{bioLength(f.bio) >= BIO_MIN ? "✓ 25 profile points earned" : `${BIO_MIN - bioLength(f.bio)} more ${BIO_MIN - bioLength(f.bio) === 1 ? "character" : "characters"} for 25 points`}</span><span>{bioLength(f.bio)}/500</span></div></div></div></PhoneDisclosure>
+
+            <div className="field full profile-bio"><label htmlFor="bio">Bio · required</label>
+              <textarea id="bio" required aria-describedby="bio-help" rows={2} maxLength={500} placeholder="Tell us a little about yourself…" value={f.bio} onChange={(e) => set("bio", e.target.value)} /><small id="bio-help">A sentence about you is enough.</small></div>
+          <fieldset className="likes-three full"><legend>Three things you enjoy · required</legend>{["Hiking","Live music","Cooking"].map((hint,i)=><input key={hint} id={"like-"+i} aria-label={"Interest "+(i+1)} required maxLength={40} placeholder={hint} value={likes[i]??""} disabled={saving} onChange={ev=>{const next=[...likes];next[i]=ev.target.value;setEditedLikes(next)}}/>)}</fieldset>
           </div>
         </div>
 
         <div className="pcard" id="phone-card">
           <h2>Contact details</h2><p className="muted">Private · only your host and the {CONFIG.brand} team can see this.</p>
           <div className="pgrid">
+            {field("instagram","Instagram · required",{placeholder:"@yourhandle",required:true})}
+            {field("linkedin","LinkedIn · optional",{placeholder:"linkedin.com/in/yourname"})}
             <div className="field"><label htmlFor="phone">WhatsApp number {CONFIG.mobileVerification ? <span className={`vtag ${me?.phone_verified ? "yes" : "no"}`}>{me?.phone_verified ? "✓ verified" : "not verified"}</span> : <span className="hint">Required for bookings</span>}</label>
               <div className="phone-row"><span>+91</span><input id="phone" type="tel" inputMode="tel" maxLength={20} autoComplete="tel-national" readOnly={!!me?.phone_verified || !!link || verifyBusy} value={f.phone} onChange={(e) => set("phone", whatsappContact(e.target.value)?.slice(3) ?? e.target.value)} /></div>
               {auth.enabled && !me?.phone_verified && CONFIG.mobileVerification && !link && <button className="btn btn-white btn-sm" type="button" disabled={saving || verifyBusy || verifyWait > 0} onClick={verifyWhatsApp} style={{ marginTop: 8 }}>{verifyBusy ? "Sending…" : verifyWait > 0 ? `Try again in ${verifyWait}s` : "Send WhatsApp OTP"}</button>}</div>
@@ -397,8 +388,7 @@ function ProfileForm() {
               <select id="gender" value={f.gender} onChange={(e) => set("gender", e.target.value)}>
                 <option value="">Choose…</option><option value="woman">Woman</option><option value="man">Man</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
               </select></div>
-            {field("instagram", "Instagram", { placeholder: "@yourhandle" })}
-            {field("linkedin", "LinkedIn", { placeholder: "linkedin.com/in/yourname" })}
+
             <div className="field full"><label htmlFor="heard">How did you hear about us?</label>
               <select id="heard" value={f.heard} onChange={(e) => set("heard", e.target.value)}>
                 <option value="">Choose…</option>{["Instagram", "A friend", "WhatsApp group", "Google", "At a café or venue", "Other"].map((o) => <option key={o}>{o}</option>)}
@@ -418,11 +408,7 @@ function ProfileForm() {
         {msg && <p className={`form-msg ${msg.ok ? "ok" : "err"}`} role="status">{msg.text}</p>}
       </form>
 
-      {auth.session && loaded && (() => { const w = (quest.data?.three_words?.length ?? 0) === 3, pr = !!quest.data?.prompt_a?.trim(); return (
-        <details className="pf-extra" id="profile-personality">
-          <summary><b>Personality</b><span>{w && pr ? "Done ✓" : `+${(w ? 0 : 10) + (pr ? 0 : 15)} points`}</span></summary>
-          <Quests q={quest} />
-        </details>); })()}
+
       {auth.session && loaded && (
         <details className="pf-extra">
           <summary><b>Badges and invites</b><span className="muted">XP, levels, bring your friends</span></summary>
@@ -432,7 +418,7 @@ function ProfileForm() {
         </details>
       )}
       <h2 id="profile-settings" className="pf-settings-heading">Account settings</h2>
-      <TribeSettings />
+      <details className="pf-extra"><summary>Community preferences</summary><TribeSettings /></details>
       {auth.session && <details className="pf-extra pf-preferences">
         <summary><b>Event and privacy preferences</b></summary>
         <FamiliarFacesSettings />

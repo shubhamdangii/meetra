@@ -8,7 +8,6 @@ import { useAuth } from "../AuthProvider";
 import { Modal } from "../admin/shared";
 import { PhotoCropper } from "../PhotoCropper";
 import { compressImage } from "@/lib/imageCompress";
-import { HOST_COVERS, hostCoverUrl, resolveHostCover } from "@/lib/host-covers";
 import type { MyHost } from "./HostDesk";
 
 type F = { name: string; bio: string; phone: string; email: string; instagram: string };
@@ -24,20 +23,18 @@ const friendly = (e: unknown) => { const m = (e as { message?: string })?.messag
 export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost; open: boolean; onClose: () => void; onSaved: (h: MyHost) => void }) {
   const auth = useAuth(); const { toast, confirm } = useApp();
   const [f, setF] = useState<F>(toForm(host));
-  const [coverPreset, setCoverPreset] = useState<number | null>(host.cover_preset ?? null);
-  const [coverOpen, setCoverOpen] = useState(false);
   const [err, setErr] = useState<{ field: keyof F | "photo" | ""; text: string } | null>(null);
   const [busy, setBusy] = useState(false); const saving = useRef(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);   // the new photo, shown while it uploads
   const [stage, setStage] = useState<"" | "compress" | "upload" | "save" | "done">("");
-  useEffect(() => { if (open) { setF(toForm(host)); setCoverPreset(host.cover_preset ?? null); setCoverOpen(false); setErr(null); setStage(""); setPreview(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setF(toForm(host));  setErr(null); setStage(""); setPreview(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const set = (k: keyof F) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setErr(null); setF((x) => ({ ...x, [k]: e.target.value })); };
   // the saved values (not the half-typed form) are sent with a photo change, so the photo saves on its own
   const payload = (h: MyHost, photo: string | null, v: F = toForm(h)) => ({ name: v.name, bio: v.bio, photo_url: photo, phone: v.phone, email: v.email, instagram: v.instagram });
-  const rpcSave = async (p: ReturnType<typeof payload> & { cover_preset?: number | null }) => {
+  const rpcSave = async (p: ReturnType<typeof payload>) => {
     const { data, error } = await auth.client!.rpc("host_update_my_profile", { p });
     if (error) throw error;
     return data as MyHost;
@@ -89,13 +86,15 @@ export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost
       phone: f.phone === was.phone ? was.phone : cleanPhone(f.phone), email: f.email.trim().toLowerCase(),
       instagram: f.instagram === was.instagram ? was.instagram : cleanInsta(f.instagram) };
     if (v.name.length < 2 || v.name.length > 60) return setErr({ field: "name", text: "Name needs 2 to 60 characters." });
+    if (!v.bio) return setErr({field:"bio",text:"Write a short bio."});
+    if (!v.instagram) return setErr({field:"instagram",text:"Add your Instagram handle."});
     if (v.bio.length > 400) return setErr({ field: "bio", text: "About you can be at most 400 characters." });
     if (v.phone && v.phone !== was.phone && !/^[6-9]\d{9}$/.test(v.phone)) return setErr({ field: "phone", text: "Enter a valid 10-digit mobile number." });
     if (v.email && v.email !== was.email.toLowerCase() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v.email)) return setErr({ field: "email", text: "That email doesn't look right." });
     if (v.instagram && v.instagram !== was.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(v.instagram)) return setErr({ field: "instagram", text: "Instagram usernames use letters, numbers, dots and underscores only." });
     saving.current = true; setBusy(true); setErr(null); setStage("");
     try {
-      const h = await rpcSave({ ...payload(host, host.photo_url, v), cover_preset: coverPreset });
+      const h = await rpcSave(payload(host, host.photo_url, v));
       onSaved(h); toast("Profile saved ✓ It's live now"); onClose();
     } catch (e) {
       const m = friendly(e);
@@ -132,29 +131,12 @@ export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost
           <div className="welcome-bar"><i style={{ width: `${pct}%` }} /></div><small>{stageText}</small></div>}
         <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(fl) => { setCropFile(null); void upload(fl); }} />
 
-        <section className="hpe-cover-section" aria-label="Profile cover">
-          <div className="hpe-cover-preview">
-            <img className="hp-cover-backdrop" src={resolveHostCover(coverPreset, host.gallery)} alt="" />
-            <img className="hp-cover-image" src={resolveHostCover(coverPreset, host.gallery)} alt="" />
-            <span className="hpe-cover-avatar">{shown ? <img src={shown} alt="" /> : host.name[0]}</span>
-          </div>
-          <div className="hpe-cover-heading"><div><b>Cover photo</b><small>{HOST_COVERS.find(c => c.id === coverPreset)?.label ?? "Default cover"} · visible on your public profile</small></div>
-            <button type="button" className="btn btn-white btn-sm" aria-expanded={coverOpen} aria-controls="hpe-cover-choices" disabled={busy} onClick={() => setCoverOpen(x => !x)}>{coverOpen ? "Done" : "Choose cover"}</button></div>
-          {coverOpen && <fieldset id="hpe-cover-choices" className="hpe-cover-choices" disabled={busy}>
-            <legend>Choose your vibe</legend>
-            <label className="hpe-cover-default"><input type="radio" name="host-cover" checked={coverPreset === null} onChange={() => setCoverPreset(null)} /> Use default cover</label>
-            <div className="hpe-cover-grid">{HOST_COVERS.map(c => <label key={c.id} className={`hpe-cover-option${coverPreset === c.id ? " selected" : ""}`}>
-              <input type="radio" name="host-cover" checked={coverPreset === c.id} onChange={() => setCoverPreset(c.id)} />
-              <img src={hostCoverUrl(c.id)!} alt="" loading="lazy" /><span>{c.label}</span>
-              {coverPreset === c.id && <i aria-hidden="true">✓</i>}
-            </label>)}</div>
-          </fieldset>}
-        </section>
+
 
         <div className="field"><label htmlFor="hpe-name">Display name</label>
           <input id="hpe-name" value={f.name} onChange={set("name")} maxLength={60} autoComplete="name" {...inv("name")} /></div>
         <div className="field"><label htmlFor="hpe-bio">About me <span className="hint">{f.bio.trim().length}/400</span></label>
-          <textarea id="hpe-bio" value={f.bio} onChange={set("bio")} rows={4} maxLength={400} {...inv("bio")}
+          <textarea id="hpe-bio" required value={f.bio} onChange={set("bio")} rows={2} maxLength={400} {...inv("bio")}
             placeholder="What kind of plans you host and what guests can expect" /></div>
         <div className="field"><label htmlFor="hpe-phone">Mobile number <span className="hint">Only the team sees it</span></label>
           <div className="phone-row"><span>+91</span><input id="hpe-phone" inputMode="numeric" maxLength={17} autoComplete="tel-national" value={f.phone}
@@ -162,8 +144,8 @@ export function HostProfileEdit({ host, open, onClose, onSaved }: { host: MyHost
         <div className="field"><label htmlFor="hpe-email">Contact email <span className="hint">Only the team sees it</span></label>
           <input id="hpe-email" type="email" inputMode="email" value={f.email} onChange={set("email")} autoComplete="email" maxLength={120} {...inv("email")} placeholder="you@example.com" />
           <small className="hint">This doesn&apos;t change the email you log in with.</small></div>
-        <div className="field"><label htmlFor="hpe-insta">Instagram username <span className="hint">Optional</span></label>
-          <input id="hpe-insta" value={f.instagram} onChange={set("instagram")} autoComplete="off" maxLength={80} {...inv("instagram")} placeholder="@yourhandle" /></div>
+        <div className="field"><label htmlFor="hpe-insta">Instagram username <span className="hint">Required</span></label>
+          <input id="hpe-insta" required value={f.instagram} onChange={set("instagram")} autoComplete="off" maxLength={80} {...inv("instagram")} placeholder="@yourhandle" /></div>
 
         {err && <p id="hpe-err" className="welcome-err" role="alert">{err.text}</p>}
         <p className="hpe-note">Changes go live right away. Your city and host status are managed by the minglos team.</p>

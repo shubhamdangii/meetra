@@ -479,6 +479,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const manual = paid && !testEvent;
   const needsPay = !!myReq && myReq.status === "approved" && !myReq.paid_at && !myReq.is_complimentary && paid;
   const payNote = e.priceType === "reservation" ? "Food and drinks are ordered separately." : e.priceType === "per person" ? "Covers everything listed in the plan." : e.priceType === "estimate" ? "Final inclusions and price shared before you pay." : "";
+  const twoSeats = paid && !bolly && friend && (!myReq || closedAttempt);
   const due = (size: number) => rupees(e.price * size * 100);
   const openTestPayment = async () => {
     if (!razorpayTest || !needsPay || closed || testPaymentBusy || !myReq || !auth.client) return;
@@ -534,9 +535,10 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
     if (auth.enabled) {
       if (!auth.client || !auth.me) return toast("Still loading your account. Try again in a second.");
       setBusy(true);
-      const member = await auth.refreshMe();
+      let member = await auth.refreshMe().catch(()=>null);
+      if (!member?.setup && auth.session) member = await auth.refreshMe().catch(()=>null);
       setBusy(false);
-      if (!member?.setup) return setRequestError("Could not check your contact details. Please retry.");
+      if (!member?.setup || member.id !== auth.me.id) return setRequestError("Your profile didn’t load. Check your connection and try again, or sign in again if your session ended.");
       const currentTravelError = crossCityBookingError(member.city_slug, e.city, startsAt(e).getTime(), Date.now());
       if (currentTravelError) return setRequestError(currentTravelError);
       if (!contactComplete(member)) {
@@ -728,7 +730,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
           <div><small>When</small><b>{fmtDay(e.date)}</b><span>{e.time}{endLabel}</span></div>
           <div><small>Where</small><b>{publicAreaLabel(e.area, city)}</b><span>{city}</span></div>
           <div><small>Group</small><b>{phase === "live" ? "Live now" : ended ? "Event ended" : bookingLoading ? "Checking availability…" : full ? "Full" : "Group forming"}</b>{bookingSummary && <span>{bookingSummary}</span>}</div>
-          <div><small>Price</small><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></div>
+          <div><small>Price</small><b>{(twoSeats ? due(2) : bookingPriceText(e))}</b><span>{(twoSeats ? "Total for 2 seats" : bookingPriceLabel(e))}</span></div>
         </div>}
         <div className="meta" style={{ marginTop: 8 }}>
           {hostTba(e) ? <span className="host-tba">🎙️ {announcedHost ? <>Hosted by <a className={styles.hostNameLink} href="#host">{announcedHost}</a></> : "Host not confirmed yet"}</span> : <>
@@ -759,11 +761,11 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
   const booking = (
     <aside className={`book ${styles.bookingCard}`} id="book" tabIndex={-1} onFocusCapture={() => setBookingEngaged(true)} onClickCapture={() => setBookingEngaged(true)}>
       {!ended && !bolly && <div className={`book-top ${styles.priceBand}${freeBooking ? " free-booking-band" : ""}${manual ? " "+styles.manualPrice : ""}`}>
-        {manual ? <><div className={styles.fee}><div className="amt">{bookingPriceText(e)}</div><small>per person</small></div><div className={styles.availability}><span className={styles.payLaterTag}>₹0 due now</span>{bookingSummary && <small>{bookingSummary}</small>}</div></> : <>
-        <div><div className="amt">{bookingPriceText(e)}</div>
-          {desktop && <small>{myReq?.paid_at ? "Current event fee" : bookingPriceLabel(e)}</small>}
+        {manual ? <><div className={styles.fee}><div className="amt">{(twoSeats ? due(2) : bookingPriceText(e))}</div><small aria-live="polite">{twoSeats ? "Total for 2 seats" : "per person"}</small></div><div className={styles.availability}><span className={styles.payLaterTag}>₹0 due now</span>{bookingSummary && <small>{bookingSummary}</small>}</div></> : <>
+        <div><div className="amt">{(twoSeats ? due(2) : bookingPriceText(e))}</div>
+          {desktop && <small>{myReq?.paid_at ? "Current event fee" : (twoSeats ? "Total for 2 seats" : bookingPriceLabel(e))}</small>}
         </div><div>
-          {!desktop && <small>{myReq?.paid_at ? "Current event fee" : bookingPriceLabel(e)}</small>}
+          {!desktop && <small>{myReq?.paid_at ? "Current event fee" : (twoSeats ? "Total for 2 seats" : bookingPriceLabel(e))}</small>}
           {bookingSummary && <small>{bookingSummary}</small>}
           {desktop && bookingDeadline && <small>{bookingDeadline}</small>}
         </div></>}
@@ -868,7 +870,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
                 </fieldset>}
               </>}
               {hostTba(e) && e.verified === true && <p className="fine">{e.publicHostName ? "Host profile will be available soon." : "Host to be announced."}</p>}
-              {paid && !full && manual && !bolly && friend && <div className={styles.totalRow}><span>Total for 2 seats</span><strong>{due(2)}</strong></div>}
+              {paid && !full && manual && !bolly && friend && <div className={styles.totalRow} aria-live="polite"><span>Total for 2 seats</span><strong>{due(2)}</strong></div>}
               {paid && !full && !manual && !bolly && <p><b>{e.priceType === "estimate" ? "Estimated total" : "Total for " + (friend ? "2 seats" : "1 seat")}: {due(friend ? 2 : 1)}</b><br />{payNote} Requesting a seat is free. Pay only after approval.{e.priceType === "reservation" && " Confirmed reservations are non-refundable."}</p>}
               {requestError && <p role="alert">{requestError}{paid && <> <Link href="/saved/">Your plans</Link></>}</p>}
               <motion.button whileTap={{ scale: 0.96 }} className="btn btn-sun btn-block" type="submit" disabled={busy || closed || rejoinLimit}>
@@ -1033,7 +1035,7 @@ function EventDetails({ rawId, indexed, initialSummary, publicVenue, invitationT
         <div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div>
       </details> : <section className="sec"><div className="group-head"><h3>More plans to try</h3><Link className="btn btn-white btn-sm" href="/events/">Explore all →</Link></div><div className="grid">{others.map((x, i) => <EventCard key={x.id} e={x} index={i} />)}</div></section>)}
 
-      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{bolly || myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : bookingPriceText(e)}</b> <small className="muted">{bolly || myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Free entry · Approval required" : bookingPriceLabel(e)}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);}}>{bookingCta}</a></div>}
+      {!ended && <div className={`mobile-book${freeBooking ? " free-mobile-book" : ""} ${bookOnScreen ? "away" : ""}`} aria-hidden={bookOnScreen}><div><b>{bolly || myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "₹0" : (twoSeats ? due(2) : bookingPriceText(e))}</b> <small className="muted">{bolly || myReq?.is_complimentary || (inviteMode && inviteInfo?.valid && inviteInfo.remaining>0 && !showStatus) ? "Free entry · Approval required" : (twoSeats ? "Total for 2 seats" : bookingPriceLabel(e))}</small></div><a style={!showStatus && !closed && !full && paid ? {whiteSpace:"nowrap",fontSize:"clamp(13px,3.6vw,16px)",paddingInline:12,flexShrink:0}:undefined} tabIndex={bookOnScreen ? -1 : undefined} className={`btn btn-sm ${showStatus ? "btn-white" : "btn-sun"}`} href="#book" onClick={() => {if(!showStatus && !closed)trackJoin();setBookingEngaged(true);}}>{bookingCta}</a></div>}
 
     </div>
   );

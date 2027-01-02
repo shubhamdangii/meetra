@@ -107,16 +107,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (inflight.current?.uid !== s.user.id) { setProfile(null); setTeam(null); }
     const generation = ++profileGeneration.current;
     const p = (async () => {
-      const [{ data, error }, t, pr] = await Promise.all([
-        c.rpc("me"), c.rpc("my_team_access"),
-        c.from("user_private").select("full_name,phone").eq("user_id", s.user.id).maybeSingle(),
-      ]);
+      const [{ data, error }, t] = await Promise.all([c.rpc("me"), c.rpc("my_team_access")]);
       const m = error ? null : ((Array.isArray(data) ? data[0] : data) as Me) || null;
-      if (m && m.id === s.user.id) {   // own private row, fetched in parallel with profile and team access
+      // me() resolves the session to users.id. user_private.user_id is not auth.uid().
+      if (m?.id) {
+        const pr = await c.from("user_private").select("full_name,phone").eq("user_id", m.id).maybeSingle();
         if (!pr.error) m.setup = { name: !!pr.data?.full_name?.trim(), photo: !!m.avatar_url, phone: !!whatsappContact(pr.data?.phone), city: !!m.city_slug };
       }
       const tm = t.error ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) as Team) || null;
-      if (generation !== profileGeneration.current) return null;
+      if (generation !== profileGeneration.current) {
+        const latest = inflight.current;
+        return latest?.uid === s.user.id ? latest.p : null;
+      }
       setTeam(tm && (tm.is_super || tm.cities?.length) ? tm : null);
       setProfile({ uid: s.user.id, me: m }); return m;
     })();
@@ -148,6 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // a login started in the last 10 minutes (a cancelled Google login must not route the member later)
           try { pending = Number(sessionStorage.getItem(PENDING_KEY) || 0) > Date.now() - 10 * 6e4; sessionStorage.removeItem(PENDING_KEY); } catch {}
           if (pending) { void routeAfter(c, s, "").then((to) => { if (to) router.replace(to); }); return; }
+          // Session recovery on the contact form must not consume the pending booking URL.
+          if (/\/profile\/?$/.test(location.pathname) && new URLSearchParams(location.search).get("contact")==="1") return;
           let next: string | null = null;
           try { next = sessionStorage.getItem(NEXT_KEY); if (next) sessionStorage.removeItem(NEXT_KEY); } catch {}
           if (next) { const safe = safeReturnPath(next, ""); if (safe) router.replace(safe); }
