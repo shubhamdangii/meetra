@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { isDiscoveryEvent, isExploreEvent, priceLabel, priceShort, hasFreeBooking, bookingPriceText, bookingPriceLabel, priceOk, type MeetEvent } from "../../src/lib/events";
 
 test("QA/test titles and sample templates are hidden from discovery", () => {
-  for (const title of ["QA TEST ONLY · Android push notification", " qa test only: internal", "QA Testing workshop", "DEMO meetup", "Bhilwara QA — Android test", "Staging audit 1797178216068 hostless", "STAGING FOUR ROLE TEST A", "  staging audit paid"]) {
+  for (const title of ["QA TEST ONLY · Android push notification", " qa test only: internal", "QA Testing workshop", "DEMO meetup", "Bhilwara QA — Android test", "Staging audit 1797178216068 hostless", "STAGING FOUR ROLE TEST A", "  staging audit paid", "Staging practice · Staging Host 2", "STAGING PRACTICE · Board Games", "Staging practice · Staging Host 3"]) {
     expect(isDiscoveryEvent({ title, key: "x123" })).toBe(false);
   }
-  for (const title of ["Board Games & Chai", "QA_Test fixture", "The Staging Audit Workshop", "Staging a Play"]) {
+  for (const title of ["Board Games & Chai", "QA_Test fixture", "The Staging Audit Workshop", "Staging a Play", "Staging a practice play"]) {
     expect(isDiscoveryEvent({ title, key: "x123" })).toBe(true);
   }
   expect(isDiscoveryEvent({ title: "Board Games", key: "template" })).toBe(false);
