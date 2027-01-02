@@ -1,0 +1,8 @@
+.identity {margin:20px 0;overflow-wrap:anywhere}
+.identity h2 {margin:0 0 12px}
+.identity dl {display:grid;grid-template-columns:minmax(88px,.3fr) minmax(0,1fr);gap:8px 16px;margin:0;font-size:14px;line-height:1.6}
+.identity dt {font-weight:650}
+.identity dd {margin:0;min-width:0}
+.identity address {font-style:normal}
+.gstin {font-variant-numeric:tabular-nums;letter-spacing:.025em}
+@media(max-width:400px){.identity dl {font-size:13px;gap:7px 10px}.identity .gstin {font-size:12px;letter-spacing:0;white-space:nowrap}}

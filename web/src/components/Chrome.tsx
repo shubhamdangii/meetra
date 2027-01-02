@@ -726,14 +726,13 @@ export function Footer({ copyrightYear }: { meetupCities?: { slug: string; name:
   return (
     <footer className={`site-footer ${footerStyles.footer}`} data-footer-version="compact">
       <div className="wrap">
-        <p className={footerStyles.tagline} aria-hidden="true">See you at the table.</p>
         <div className={`foot-grid ${footerStyles.footLinks}`}>
           <div className={footerStyles.brandPanel}>
             <Link href="/" prefetch={false} className={footerStyles.brandLink} aria-label="Minglos home">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className={footerStyles.brandMark} src={base + "/images/brand/compact.webp"} width={108} height={44} loading="lazy" decoding="async" alt="" />
+              <img className={footerStyles.desktopMark} src={base + "/images/brand/footer-logo.png"} width={72} height={72} loading="lazy" decoding="async" alt="" />
             </Link>
-            <p>Small, in-person meetups to meet new people. Come on your own and find your people.</p>
+            <p>Small-group meetups and experiences near you.</p>
           </div>
           <div className={footerStyles.group}><h2 className="foot-heading">Explore</h2>
             <Link prefetch={false} href="/events/">Explore plans</Link>

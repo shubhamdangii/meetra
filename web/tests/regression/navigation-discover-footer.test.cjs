@@ -64,7 +64,7 @@ assert.doesNotMatch(compactFooter, /meetupCities\.map\(city => <Link|<CityPicker
 assert.match(footer, /\.group > a,\.footer:global\(\.site-footer\) \.legal a \{min-height:44px\}/);
 const landing = fs.readFileSync("src/app/landing-desktop.css", "utf8");
 assert.doesNotMatch(chrome, /<svg className="foot-wave"/);
-assert.match(footer, /background-image:linear-gradient\(to bottom,#fff 0,#edf5fc 36px\)/);
+assert.match(footer, /background:#edf5fc/);
 console.log("Page history restoration, responsive photo display, fallback and compact city footer: PASS");
 
 if (process.argv.includes("--browser")) {
@@ -96,7 +96,7 @@ if (process.argv.includes("--browser")) {
         assert.ok(result.scrollWidth <= result.width + 1, JSON.stringify(result));
         assert.ok(result.footerLink <= 48 && result.minTarget >= (viewport.width <= 820 ? 44 : 32), JSON.stringify(result));
         assert.equal(result.footerColor, "rgb(237, 245, 252)");
-        assert.match(result.footerGradient, /rgb\(255, 255, 255\).*rgb\(237, 245, 252\)/);
+        assert.equal(result.footerGradient, "none");
         console.log("Responsive layout", viewport, result);
         await page.close();
       }
@@ -112,7 +112,7 @@ if (process.argv.includes("--browser")) {
       assert.equal(seam.border, "0px");
       assert.equal(seam.margin, "0px");
       assert.equal(seam.gap, 0);
-      assert.match(seam.gradient, /rgb\(255, 255, 255\).*rgb\(237, 245, 252\)/);
+      assert.equal(seam.gradient, "none");
       console.log("Desktop landing footer fade:", seam);
       await page.close();
     } finally { await browser.close(); }

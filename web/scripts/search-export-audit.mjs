@@ -45,10 +45,10 @@ const robots=read("robots.txt");
 const sitemap=read("sitemap.xml");
 if(mode==="staging"){assert.match(robots,/Disallow: \//);assert.ok(!sitemap.includes("<loc>"));}
 else {assert.ok(robots.includes("Sitemap: https://minglos.in/sitemap.xml"));for(const p of pages)assert.ok(sitemap.includes(expected+"/"+p+"/"),"sitemap guide: "+p);}
-// Production merchandise remains accessible; staging stays non-indexable.
-assert.ok(fs.existsSync(path.join(root,"merch","index.html")), "preserved merchandise page");
-assert.ok(fs.existsSync(path.join(root,"images","merch")), "preserved merchandise assets");
-if (mode === "production") assert.ok(sitemap.includes(expected+"/merch/"), "preserved merchandise sitemap route");
+  assert.ok(!/\/merch\//.test(sitemap), "retired merchandise sitemap routes");
+  for (const retired of ["merch", "images/merch", "share/section-merch"]) assert.ok(!fs.existsSync(path.join(root, retired)), "retired export: " + retired);
+  assert.ok(!fs.existsSync(path.join(root, "share")) || !fs.readdirSync(path.join(root, "share")).some(name => name.startsWith("merch-")), "retired merchandise share images");
+  assert.ok(!home.includes('/merch/'), "retired merchandise home link");
 // Every canonical event in the sitemap must have indexable HTML in this very export.
 if (mode === "production") {
   const allUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
@@ -156,13 +156,13 @@ if (mode === "production") {
   }
   const eventDescriptions = eventUrls.map(url => read(new URL(url).pathname.slice(1) + "index.html").match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "");
   assert.ok(eventDescriptions.every(x => x.length > 0 && x.replace(/&(?:amp|quot|apos|#x27|#39|lt|gt);/g, "x").length <= 158), "event search description length");
-  const artworkUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => /^\/(games|merch)\/[^/]+\/$/.test(new URL(url).pathname));
+  const artworkUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => /^\/games\/[^/]+\/$/.test(new URL(url).pathname));
   for (const url of artworkUrls) {
     const [section, id] = new URL(url).pathname.split("/").filter(Boolean);
     const html = read(section + "/" + id + "/index.html");
     const file = await checkShare(html, url);
-    if (section === "games") assert.ok([...html.matchAll(/<img\b[^>]*>/g)].some(([tag]) => tag.includes(`/images/games/${id}.webp"`) && /\balt="[^"]+"/.test(tag)), "missing visible game cover " + url);
-    const source = path.join(root, "images", section, section === "games" ? id+".webp" : id+"-cover.webp");
+    assert.ok([...html.matchAll(/<img\b[^>]*>/g)].some(([tag]) => tag.includes(`/images/games/${id}.webp"`) && /\balt="[^"]+"/.test(tag)), "missing visible game cover " + url);
+    const source = path.join(root, "images", section, id+".webp");
     assert.ok(fs.readFileSync(file).equals(await jpegFrom(source)), "share card differs from original artwork " + url);
     assert.ok(!fs.readFileSync(file).equals(logo), "logo used instead of artwork " + url);
   }
@@ -174,7 +174,7 @@ if (mode === "production") {
     assert.ok(description.length > 50 && description.replace(/&#x27;/g,"\x27").replace(/&amp;/g,"&").length <= 160,"game snippet length "+id);
     assert.ok(llms.includes(expected+`/games/${id}/`),"AI game navigation "+id);
   }
-  console.log("Checked " + artworkUrls.length + " game and merch previews against source artwork; event logo fallbacks: " + eventLogoFallbacks);
+  console.log("Checked " + artworkUrls.length + " game previews against source artwork; event logo fallbacks: " + eventLogoFallbacks);
   const cityUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).filter(url => url.startsWith(expected + "/meetups/"));
   for (const url of cityUrls) {
     if (/\/meetups\/[^/]+\/(?:strangers|make-friends|blind-date|couples|solo)\/$/.test(url)) assert.ok(llms.includes(url), "AI city topic link: "+url);
@@ -247,7 +247,6 @@ console.log("Search export audit passed: "+pages.length+" guides, schema, crawl 
  }
  assert.ok(read("refunds/index.html").includes("3–5 working days"), "Refund initiation period");
  const terms = read("terms/index.html");
- // Retain the current production operator and independent-host disclosures; this UI release does not change business terms.
- assert.ok(terms.includes("Minglos is operated by AKASH as an individual."), "Production operator disclosure");
- assert.ok(terms.includes("Independent hosts organise events listed on Minglos."), "Independent host disclosure");
- assert.ok(terms.includes("Minglos collects the booking payment on behalf of the host and settles with the host later."), "Independent host payment settlement disclosure");
+ assert.ok(terms.includes("Minglos and its team organise and host their own events."), "Minglos-hosted events disclosure");
+ assert.ok(terms.includes("Independent hosts may also organise events listed on Minglos."), "Independent host disclosure");
+ assert.ok(terms.includes("Where Minglos collects a booking payment on behalf of an independent host, Minglos settles with that host later."), "Independent host payment settlement disclosure");

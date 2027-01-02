@@ -46,13 +46,16 @@ test("only the selected city can show an event or collection",()=>{
   expect(matchesBrowsingCity("all","all")).toBe(false);
 });
 
-import { crossCityBookingError, CROSS_CITY_MESSAGE, PROFILE_CITY_MESSAGE } from "../../src/lib/cross-city-booking";
-test("booking city uses member profile and exact seven-day lead time", () => {
+import { crossCityBookingError, CROSS_CITY_MIN_LEAD_MS, CROSS_CITY_MESSAGE, PROFILE_CITY_MESSAGE } from "../../src/lib/cross-city-booking";
+test("approved staging booking rule allows other cities while requiring profile city", () => {
   const now = Date.parse("2026-12-24T12:00:00+05:30"), day = 86400000;
+  expect(CROSS_CITY_MIN_LEAD_MS).toBe(0);
+  expect(CROSS_CITY_MESSAGE).toBe("");
   expect(crossCityBookingError("bhilwara","bhilwara",now+day,now)).toBeNull();
-  expect(crossCityBookingError("bhilwara","ahmedabad",now+7*day-1,now)).toBe(CROSS_CITY_MESSAGE);
-  expect(crossCityBookingError("bhilwara","ahmedabad",now+7*day,now)).toBeNull();
-  expect(crossCityBookingError("bhilwara","ahmedabad",now+8*day,now)).toBeNull();
-  expect(crossCityBookingError(null,"ahmedabad",now+8*day,now)).toBe(PROFILE_CITY_MESSAGE);
-  expect(crossCityBookingError("bhilwara","ahmedabad",NaN,now)).toBe(CROSS_CITY_MESSAGE);
+  for (const start of [now+day, now+7*day-1, now+7*day, now+8*day, NaN]) {
+    expect(crossCityBookingError("bhilwara","ahmedabad",start,now)).toBeNull();
+  }
+  for (const city of [null, undefined, "", " "]) {
+    expect(crossCityBookingError(city,"ahmedabad",now+day,now)).toBe(PROFILE_CITY_MESSAGE);
+  }
 });

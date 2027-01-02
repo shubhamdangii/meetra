@@ -1653,11 +1653,9 @@ let passed=0;async function check(name,fn){if(process.env.PROFILE_FILTER&&!new R
     await p.addInitScript(userId=>{localStorage.setItem('mt-browsing-city',JSON.stringify('jaipur'));localStorage.setItem('minglos-notify-dismissed:'+userId,'1');},uid[0]);
     await p.goto(base+'/event/?id=memory-804');
     const book=p.locator('#book'), v=expect.configure({timeout:20000});
-    const restrictionTitle=book.getByText('Registration unavailable',{exact:true});
-    const restrictionReason=book.getByText('You can only register for events in another city at least 7 days before they start.',{exact:true});
-    if(blocked){await v(restrictionTitle).toBeVisible();await v(restrictionReason).toBeVisible();await v(book.locator('button[type=submit]')).toHaveCount(0);}
-    else if(existing){await v(book.getByRole('button',{name:'Cancel my request'})).toBeVisible();await v(restrictionTitle).toHaveCount(0);await v(restrictionReason).toHaveCount(0);}
-    else {await v(book.locator('button[type=submit]')).toBeVisible();await v(restrictionTitle).toHaveCount(0);await v(restrictionReason).toHaveCount(0);}
+    if(blocked){await v(book.getByText('Other-city registration closed')).toBeVisible();await v(book.locator('button[type=submit]')).toHaveCount(0);}
+    else if(existing){await v(book.getByRole('button',{name:'Cancel my request'})).toBeVisible();await v(book.getByText('Other-city registration closed')).toHaveCount(0);}
+    else {await v(book.locator('button[type=submit]')).toBeVisible();await v(book.getByText('Other-city registration closed')).toHaveCount(0);}
     expect(s.writes).toHaveLength(0);
    }finally{await close(f);}
  });
