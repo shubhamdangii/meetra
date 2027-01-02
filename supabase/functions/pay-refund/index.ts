@@ -4,7 +4,8 @@
 // Every refund is a row in public.refunds with status "processing". Each row is claimed once (sent_at), so a
 // repeated call never refunds twice. Razorpay's answer (refund id + status) or its error is stored on the row;
 // the razorpay-webhook function later moves "processing" to "processed" / "failed".
-import { admin, safeEqual } from "../_shared/common.ts";
+import { admin, safeEqual, SUPABASE_URL } from "../_shared/common.ts";
+import { canUsePaymentKey, canUsePaymentPlan } from "../_shared/payment-stage-scope.ts";
 
 const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID") ?? "";
 const KEY_SECRET = Deno.env.get("RAZORPAY_KEY_SECRET") ?? "";
@@ -13,7 +14,7 @@ const RZP = "https://api.razorpay.com/v1";
 const AUTH = "Basic " + btoa(`${KEY_ID}:${KEY_SECRET}`);
 
 type Refund = { id: number; payment_id: number; amount: number; reason: string; source: string };
-type Payment = { id: number; amount: number; rzp_payment_id: string | null; request_id: number | null };
+type Payment = { id: number; amount: number; rzp_payment_id: string | null; request_id: number | null; plan_ref: string | null };
 
 const errText = (j: Record<string, any>, status: number) =>
   [j?.error?.description, j?.error?.field && `field: ${j.error.field}`, j?.error?.reason && `reason: ${j.error.reason}`, `http ${status}`]
@@ -24,11 +25,15 @@ async function log(action: string, refundId: number, summary: string, details: R
 }
 
 async function sendOne(r: Refund): Promise<"ok" | "failed" | "skipped"> {
+  // Check scope before claiming the refund; no non-QA row is changed on staging.
+  const { data: p, error: lookupError } = await admin.from("payments").select("id, amount, rzp_payment_id, request_id, plan_ref").eq("id", r.payment_id).single<Payment>();
+  if (lookupError || !p || !canUsePaymentPlan(SUPABASE_URL, p.plan_ref)) return "failed";
+  if (!Number.isSafeInteger(r.amount) || r.amount <= 0 || r.amount > p.amount) return "failed";
   // claim the row: only one call may ever send it
-  const { data: claimed } = await admin.from("refunds").update({ sent_at: new Date().toISOString() })
+  const { data: claimed, error: claimError } = await admin.from("refunds").update({ sent_at: new Date().toISOString() })
     .eq("id", r.id).eq("status", "processing").is("sent_at", null).is("rzp_refund_id", null).select("id");
+  if (claimError) return "failed";
   if (!claimed?.length) return "skipped";
-  const { data: p } = await admin.from("payments").select("id, amount, rzp_payment_id, request_id").eq("id", r.payment_id).single<Payment>();
   const fail = async (msg: string) => {
     await admin.from("refunds").update({ status: "failed", error: msg.slice(0, 300) }).eq("id", r.id).eq("status", "processing");
     await log("failed", r.id, `Refund #${r.id} failed: ${msg}`.slice(0, 300), { amount: r.amount, payment_id: r.payment_id });
@@ -38,8 +43,11 @@ async function sendOne(r: Refund): Promise<"ok" | "failed" | "skipped"> {
   try {
     // already made at Razorpay (e.g. an earlier call timed out after Razorpay accepted it)? then reuse it
     const lr = await fetch(`${RZP}/payments/${p.rzp_payment_id}/refunds?count=100`, { headers: { Authorization: AUTH } });
-    const lj = await lr.json().catch(() => ({}));
-    let made = (lj?.items ?? []).find((x: Record<string, any>) => String(x?.notes?.refund_row ?? "") === String(r.id));
+    if (!lr.ok) throw new Error("Existing refund lookup unavailable; no refund submitted");
+    const lj = await lr.json();
+    if (!Array.isArray(lj?.items)) throw new Error("Invalid provider refund list; no refund submitted");
+    let made = lj.items.find((x: Record<string, any>) => String(x?.notes?.refund_row ?? "") === String(r.id));
+    if (made && (made.payment_id !== p.rzp_payment_id || Number(made.amount) !== r.amount)) throw new Error("Existing refund identity mismatch");
     if (!made) {
       // a payment that isn't captured yet can't be refunded: capture it first
       const cur = await (await fetch(`${RZP}/payments/${p.rzp_payment_id}`, { headers: { Authorization: AUTH } })).json().catch(() => ({}));
@@ -79,7 +87,7 @@ async function sendOne(r: Refund): Promise<"ok" | "failed" | "skipped"> {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Use POST", { status: 405 });
   if (!HOOK || !safeEqual(req.headers.get("x-push-secret") ?? "", HOOK)) return new Response("Forbidden", { status: 403 });
-  if (!KEY_ID || !KEY_SECRET) return new Response("Payments aren't set up", { status: 503 });
+  if (!KEY_ID || !KEY_SECRET || !canUsePaymentKey(SUPABASE_URL, KEY_ID)) return new Response("Payments aren't set up", { status: 503 });
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* ignore */ }
   const refundId = Number(body.refund_id) || 0, requestId = Number(body.request_id) || 0;

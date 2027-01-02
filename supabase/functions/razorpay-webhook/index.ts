@@ -3,7 +3,9 @@
 // and each event id is stored once in public.payment_events (repeats are ignored).
 // Events: payment.captured, payment.failed, refund.created, refund.processed, refund.failed.
 // Secret: RAZORPAY_WEBHOOK_SECRET (set in Razorpay Dashboard > Webhooks, and in Supabase secrets). Never in the website.
-import { admin, safeEqual } from "../_shared/common.ts";
+import { admin, safeEqual, SUPABASE_URL } from "../_shared/common.ts";
+import { canUsePaymentKey, canUsePaymentPlan } from "../_shared/payment-stage-scope.ts";
+const KEY_ID = Deno.env.get("RAZORPAY_KEY_ID") ?? "";
 
 const SECRET = Deno.env.get("RAZORPAY_WEBHOOK_SECRET") ?? "";
 const ok = (msg = "ok") => new Response(msg, { status: 200 });
@@ -25,8 +27,8 @@ async function log(action: string, entity: string, id: string, summary: string, 
 
 // deno-lint-ignore no-explicit-any
 async function onPayment(event: string, p: any) {
-  const { data: pay } = await admin.from("payments").select("id, status, rzp_payment_id").eq("rzp_order_id", String(p.order_id ?? "")).maybeSingle();
-  if (!pay) return;   // not one of our orders
+  const { data: pay } = must(await admin.from("payments").select("id, status, rzp_payment_id, plan_ref").eq("rzp_order_id", String(p.order_id ?? "")).maybeSingle());
+  if (!pay || !canUsePaymentPlan(SUPABASE_URL, pay.plan_ref)) return;   // not one of our orders
   const extra = { method: cut(p.method, 40), rzp_email: cut(p.email, 200), rzp_contact: cut(p.contact, 40) };
   if (event === "payment.captured") {
     const captured = must(await admin.rpc("payment_finalize_capture", {
@@ -50,24 +52,31 @@ async function onPayment(event: string, p: any) {
 async function onRefund(event: string, r: any) {
   const map: Record<string, string> = { "refund.created": "processing", "refund.processed": "processed", "refund.failed": "failed" };
   const next = map[event]; if (!next) return;
+  const refundId = String(r?.id ?? ""), providerPayment = String(r?.payment_id ?? ""), amount = Number(r?.amount);
+  if (!/^rfnd_[A-Za-z0-9]+$/.test(refundId) || !/^pay_[A-Za-z0-9]+$/.test(providerPayment) || !Number.isSafeInteger(amount) || amount <= 0) throw new Error("Invalid refund entity");
+  const { data: pay } = must(await admin.from("payments").select("id, amount, plan_ref").eq("rzp_payment_id", providerPayment).maybeSingle());
+  if (!pay || !canUsePaymentPlan(SUPABASE_URL, pay.plan_ref)) return;
+  if (amount > pay.amount) throw new Error("Refund exceeds payment amount");
   const rowId = Number(r?.notes?.refund_row) || 0;
-  let q = admin.from("refunds").select("id, status, amount, payment_id").limit(1);
-  q = rowId ? q.or(`rzp_refund_id.eq.${String(r.id).replace(/[^A-Za-z0-9_]/g, "")},id.eq.${rowId}`) : q.eq("rzp_refund_id", String(r.id));
-  const { data: rows } = must(await q);
-  let row = rows?.[0];
+  const fields = "id, status, amount, payment_id, rzp_refund_id";
+  let { data: row } = must(await admin.from("refunds").select(fields).eq("rzp_refund_id", refundId).maybeSingle());
+  if (!row && Number.isSafeInteger(rowId) && rowId > 0) {
+    const lookup = must(await admin.from("refunds").select(fields).eq("id", rowId).maybeSingle());
+    row = lookup.data;
+    if (!row) throw new Error("Refund row not found");
+  }
+  if (row && (row.payment_id !== pay.id || row.amount !== amount || (row.rzp_refund_id && row.rzp_refund_id !== refundId))) throw new Error("Refund identity or amount mismatch");
   if (!row) {
     // made outside the dashboard (e.g. in the Razorpay dashboard): record it once it is final, so balances stay right
     // (refund.created is skipped: an open admin refund on the same payment would block a second "processing" row)
     if (next === "processing") return;
-    const { data: pay } = await admin.from("payments").select("id").eq("rzp_payment_id", String(r.payment_id ?? "")).maybeSingle();
-    if (!pay) return;
     const { data: ins, error } = await admin.from("refunds").insert({
       payment_id: pay.id, amount: Number(r.amount), reason: "Made in the Razorpay dashboard", source: "razorpay",
       status: next, rzp_refund_id: String(r.id), rzp_status: cut(r.status, 40), decided_at: new Date().toISOString(), sent_at: new Date().toISOString(),
       processed_at: next === "processed" ? new Date().toISOString() : null,
     }).select("id, status, amount, payment_id").single();
     if (error?.code === "23505") return;   // recorded already (same Razorpay refund id)
-    if (error) { await log("error", "refund", String(r.id), `Razorpay refund ${r.id} could not be recorded: ${error.message}`, { refund: r }); return; }
+    if (error) throw new Error("Refund reconciliation could not be recorded");
     await log(next, "refund", String(ins.id), `Refund #${ins.id} (${rs(r.amount)}) made in the Razorpay dashboard: ${next}`, { rzp_refund_id: r.id });
     return;
   }
@@ -85,7 +94,7 @@ async function onRefund(event: string, r: any) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Use POST", { status: 405 });
-  if (!SECRET) return new Response("Webhook not set up", { status: 503 });
+  if (!SECRET || !canUsePaymentKey(SUPABASE_URL, KEY_ID)) return new Response("Webhook not set up", { status: 503 });
   const raw = await req.text();
   if (!safeEqual(await hmacHex(raw), req.headers.get("x-razorpay-signature") ?? "")) return new Response("Bad signature", { status: 401 });
   // deno-lint-ignore no-explicit-any
