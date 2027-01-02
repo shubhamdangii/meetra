@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useAuth } from "../AuthProvider";
 import { useApp } from "../AppProvider";
 import { fmtDT } from "./shared";
+import { CONFIG, IS_STAGING } from "@/lib/config";
+import { canUseStagingQaAdmin } from "./staging-access";
 
 type Status = { eligible:boolean; unlocked:boolean; enforced:boolean; expires_at:string|null; recent:boolean };
 type Factor = { id:string; friendly_name?:string; status:string };
@@ -329,6 +331,9 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
   if(!ready)return <section data-page-pending="true" className="wrap admin-security-page"><p>Checking your admin access…</p></section>;
   if(!session || !team)return <>{children}</>;
   if(checkedFor!==scope || !status || !status.eligible)return <section data-page-pending={!statusError && !error && (checkedFor!==scope || !status) ? "true" : undefined} className="wrap admin-security-page"><h1>Admin security</h1><p role="alert">{statusError || error || (status && !status.eligible ? "Admin access is not available for this account." : "Checking your admin access…")}</p><button className="btn btn-white" onClick={()=>void load().catch(()=>setError("Could not verify admin access."))}>Retry</button><button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
+  // The server status and current team/session check above must succeed first.
+  const stagingQaAccess=canUseStagingQaAdmin(IS_STAGING,CONFIG.supabaseUrl,session.user.email,status.eligible,status.enforced);
+  if(!valid && stagingQaAccess && !open)return <>{children}</>;
   const verifyPanel=<section className="admin-security-panel">
     <h2>{valid?"Verify again":"Unlock admin access"}</h2>
     <p>{valid?"Recent verification is required for financial and team changes.":"Use the six-digit code from your authenticator app. Admin access expires after 30 minutes."}</p>
@@ -341,7 +346,7 @@ export function AdminSecurityGate({children}:{children:ReactNode}) {
     <button className="btn btn-white" disabled={busy || !!deviceFlow} onClick={()=>void factorsLoad().catch(()=>setError("Could not load factors."))}>Reload authenticators</button>
     <p className="muted">Lost your authenticator? Contact the project owner for identity-verified recovery. There is no bypass code.</p>
   </section>;
-  if(!valid)return <section className="wrap admin-security-page"><h1>Admin security</h1>{!status.enforced && <p className="adm-note">Enrollment stage: database enforcement has not been activated yet.</p>}{error && <p role="alert">{error}</p>}{verifyPanel}<button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
+  if(!valid)return <section className="wrap admin-security-page"><h1>Admin security</h1>{!status.enforced && <p className="adm-note">Enrollment stage: database enforcement has not been activated yet.</p>}{error && <p role="alert">{error}</p>}{verifyPanel}{stagingQaAccess && <button className="btn btn-white" onClick={()=>{setOpen(false);setCode("");setEnrollment(null);setError("");}}>Back to testing</button>}<button className="btn btn-white" onClick={()=>void logout()}>Sign out</button></section>;
   return <>{children}
     {open && <div className="admin-security-backdrop"><section ref={dialogRef} role="dialog" aria-modal="true" aria-label="Admin security" className="admin-security-dialog"><div className="admin-security-heading"><h2>Admin security</h2><button className="btn btn-white btn-sm" disabled={busy || !!deviceFlow} onClick={()=>{setOpen(false);setEnrollment(null);setCode("");setDeviceFlow(null);setDeviceCode("")}}>Close</button></div>
       <p>{status.enforced?"Database enforcement active.":"Enrollment stage: database enforcement is not yet active."}</p><p>Verified until {fmtDT(status.expires_at!)}.</p>{error && <p role="alert">{error}</p>}{verifyPanel}
