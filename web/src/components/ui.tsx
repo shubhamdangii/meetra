@@ -172,12 +172,14 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
   const animated = !compact && !ended;
   const tilt = useTilt(6);
   const facts = ticket ? ticketFacts(e) : null;
+  const simpleExplore = compact && ticket;
+  const shownPlace = simpleExplore ? (e.area || cityLabel) : (facts?.place ?? place);
   const bookingDetails = !ended && (
     <div className={`card-foot${compact ? ` ${exploreCard.booking}` : ""}`} data-plan-booking={ticket ? "" : undefined}>
-      {facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
-      {free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>}
+      {!simpleExplore && facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
+      {!simpleExplore && (free ? <span className="cf-price free-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></span> : <CardDetail compact={compact} group="card-price" floor={11} min={8.5} className="cf-price"><b>{bookingPriceText(e)}</b><span>{bookingPriceLabel(e)}</span></CardDetail>)}
       {st === "open" && <CardDetail compact={compact} group="card-stats" floor={10.5} as="p" className={`card-stats${low ? " low" : ""}${left === 0 ? " full" : ""}`}><i className="dot" aria-hidden="true" /><b>{!hasCapacity ? "Check availability" : left === 0 ? "Full · join the waitlist" : `${left} of ${e.seats} seats left`}</b>
-        {cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
+        {!simpleExplore && cnt && cnt.waitlisted > 0 && <> · {cnt.waitlisted} waiting</>}</CardDetail>}
     </div>
   );
   return (
@@ -188,23 +190,23 @@ export function EventCard({ e, index = 0, extra, compact = false, showCity = fal
       <span className="glare" aria-hidden="true" />
       <Poster e={e} badge={!ticket} className={compact ? exploreCard.cover : undefined} freeBooking={false} />
       {ticket && <span data-ticket-perforation aria-hidden="true" />}
-      {!ended && <SaveButton id={e.id} />}
+      {!ended && !simpleExplore && <SaveButton id={e.id} />}
       <div className="card-body">
         {st === "open" ? extra : <span className={`card-event-status${live ? " is-live" : ""}`}>{ended ? "Ended" : live ? "Live · booking closed" : "Booking closed"}</span>}
-        {isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
+        {!simpleExplore && isSoloEvent(e) && <span className="solo-event-label">Come Alone Club</span>}
         <div className="event-card-heading">
           <span className="when" data-plan-time={ticket ? "" : undefined}>{facts?.time ?? e.time}</span>
           <h3 className="event-card-line" title={e.title}>{e.title}</h3>
         </div>
-        <div className="event-card-line card-place" title={facts?.place ?? place} data-plan-place={ticket ? "" : undefined}>{facts?.place ?? place}</div>
-        {ended && facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
-        {!ended && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
+        <div className="event-card-line card-place" title={shownPlace} data-plan-place={ticket ? "" : undefined}>{shownPlace}</div>
+        {!simpleExplore && ended && facts?.description && <p className="ticket-description" data-plan-description>{facts.description}</p>}
+        {!ended && !simpleExplore && <>{(e.audience === "women" || e.audience === "men") && <span className="event-audience">{e.audience === "women" ? "Women only" : "Men only"}</span>}
         <CardDetail compact={compact} group="card-by" floor={11} min={8.5} className={`by ${hostTba(e) ? "tba" : ""}`}><span className="by-ic" aria-hidden="true">{hostTba(e) ? "🎙️" : "✓"}</span>{hostLine(e)}</CardDetail>
         {!compact && bookingDetails}</>}
       </div>
       {ticket && <TicketDate date={e.date}/>}
       {compact && bookingDetails}
-      <Link prefetch={false} className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
+      <Link prefetch={false} className="card-link" href={publicPath} aria-label={free && st === "open" ? `${e.title}, free booking` : e.title}>{compact && !simpleExplore && <span className="x-card-action" aria-hidden="true">{free && st === "open" ? left === 0 ? "Join waitlist" : "View free booking" : "View details"} →</span>}</Link>
     </motion.article>
   );
 }
