@@ -1,5 +1,10 @@
 # Minglos project handoff
 
+## CONTINUE • 2 January 2027 IST • Approved — Shubham: six mobile UX fixes
+- Shubham explicitly approved the six phone-only fixes. Isolated candidate `b26d01756bc103916765a586dcd081a87b08fe79`; normal staging workflow-only pin commit `1a690695fbe96357e70ee4b2713128e96d3603ba`. Release [run 53251721941](https://github.com/shubhamdangii/meetra-staging/actions/runs/53251721941) started; build/typecheck/unit checks PASS. Chromium, WebKit and booking regression jobs pending as of this entry. Publish is gated on all three; do not claim released until deploy and exact revision check succeed.
+- Preserve previously published `3c14c25891f1bc651917986a21b9f7318b4e3157` if tests fail; review failed assertion only, keep approved UI and desktop/tablet/Design/live/Akash's work unchanged. Review mobile proof artifacts (actual physical device testing not performed by this workflow), verify normal staging revision and screenshot comparisons. No real application or data writes. Continue entry after CI result.
+
+
 ## CONTINUE • 2 January 2027 IST • Shubham — Six mobile-only UX fixes
 - Owner Shubham; base exact published normal staging source 3c14c25891f1bc651917986a21b9f7318b4e3157. Work isolated; do not modify production, Akash's branches, design previews or desktop/tablet behavior.
 - Candidate: reduce footer padding while retaining dock clearance; city archive shows only genuine photo albums on phones (desktop listings preserved); stop forced host wizard scroll, display successful submit in place on phones; compact profile via optional disclosures (keep scoring, features, saving, account settings); compact city selector with search and two-column cards; always render Request your plan immediately after Explore all events on phone, even catalogue loading/error.
