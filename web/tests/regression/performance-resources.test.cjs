@@ -8,7 +8,11 @@ assert.match(images,/\[96,160,224,320,480,720,960\]/);
 assert.match(images,/\[96,128,160,192\]/);
 assert.match(read('src/components/CityCarousel.tsx'),/min\(297px, calc\(92vw - 45px\)\)/);
 assert.match(read('src/components/Home.tsx'),/lazy\(\(\) => import\(".\/vendor\/reactbits\/CircularCarousel"\)\)/);
-assert.match(read('src/components/Home.tsx'),/near && ready && customLoaded \? landingCards/);
+const home=read('src/components/Home.tsx');
+assert.match(home,/const \[deckRef, near\] = useNearby<HTMLElement>\(80\)/);
+assert.match(home,/const cards = useMemo\(\(\) => near && ready && customLoaded && !catalogError \? landingCards\(list, now\) : \[\], \[near, ready, customLoaded, catalogError, list, now\]\)/);
+assert.match(home,/<section id="deck" className="feed-deck" ref=\{deckRef\}>/);
+assert.match(home,/!ready \|\| !customLoaded \|\| !near \? <div className="skeleton deck-skel"/);
 for(const f of ['src/components/plans.tsx','src/components/pages/LoginPage.tsx']){
  assert.doesNotMatch(read(f),/^import QRCode from/m);assert.match(read(f),/import\("qrcode"\)/);
 }
