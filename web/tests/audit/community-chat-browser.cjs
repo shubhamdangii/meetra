@@ -44,12 +44,13 @@ for (const {page:p} of [a,b]) {
   await p.goto(base+sitePath+'/');
   const avatar=p.getByRole('button',{name:/Your account/});
   const inbox=p.getByRole('dialog',{name:'Notifications',exact:true});
+  const note=inbox.locator('details.note-detail').filter({hasText:/Test notification 1\b/}).first();
   const open=async()=>{
    await expect(avatar).toBeVisible();
    await avatar.click();
    await p.getByRole('menuitem',{name:/Notifications/}).click();
    await expect(inbox).toBeVisible();
-   await expect(inbox.getByRole('link',{name:/Test notification 1\b/}).first()).toBeVisible();
+   await expect(note.locator('summary')).toBeVisible();
    const bounds=await inbox.evaluate(el=>{const r=el.getBoundingClientRect();return {inside:r.top>=-1&&r.left>=-1&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1,backdrop:getComputedStyle(el.parentElement).position,locked:document.body.style.overflow==='hidden'&&document.documentElement.style.overflow==='hidden'};});
    expect(bounds).toEqual({inside:true,backdrop:'fixed',locked:true});
   };
@@ -69,7 +70,7 @@ for (const {page:p} of [a,b]) {
   await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await open(); await p.keyboard.press('Escape');await unlocked();
   await open();await p.locator('[data-notification-backdrop]').click({position:{x:3,y:3}});await unlocked();
-  await open();await inbox.getByRole('link',{name:/Test notification 1\b/}).first().click();
+  await open();await note.locator('summary').click();await expect(note.locator('p')).toBeVisible();await note.getByRole('link').click();
   await p.waitForURL('**/chat/');await unlocked();
   await open();await inbox.getByRole('button',{name:'Done',exact:true}).click();await unlocked();
  });
